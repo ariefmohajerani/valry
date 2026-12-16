@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.valry.app.core.designsystem.theme.ValryTheme
+import com.valry.app.core.designsystem.theme.rememberDynamicColorController
 import com.valry.app.ui.ValryRootScreen
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -14,8 +15,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            ValryTheme {
-                ValryRootScreen()
+            val dynamicColorController = rememberDynamicColorController()
+            ValryTheme(dynamicColor = dynamicColorController.enabled) {
+                ValryRootScreen(
+                    isDynamicColorEnabled = dynamicColorController.enabled,
+                    onToggleDynamicColor = dynamicColorController.onToggle,
+                )
             }
         }
     }

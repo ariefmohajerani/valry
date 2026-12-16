@@ -6,7 +6,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object DateRangeHelper {
-    private val indonesianLocale = Locale("in", "ID")
+    private val indonesianLocale = Locale.forLanguageTag("id-ID")
     private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", indonesianLocale)
     private val shortDateFormatter = DateTimeFormatter.ofPattern("d MMM", indonesianLocale)
     private val fullDayDateFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", indonesianLocale)

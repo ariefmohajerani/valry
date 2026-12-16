@@ -1,24 +1,25 @@
 # Valry
 
-Offline-first Native Android daily personal finance ledger built with **Kotlin**, **Jetpack Compose**, **Material Design 3**, and **Chris Banes Haze 2.2.0** Liquid Glass navigation surfaces.
+Offline-first Native Android daily personal finance ledger built with **Kotlin**, **Jetpack Compose**, **Android 17 Material Design 3 Expressive**, and **Chris Banes Haze 2.2.0** interactive Liquid Glass navigation surfaces.
 
 ---
 
 ## Features
 
 - **Fast Daily Transaction Logging (`< 3s`)**
-  - Custom tactile numeric keypad (`TactileAmountKeypad`) with instant tabular IDR currency formatting (`tnum`).
-  - Switch between **Expense** and **Income**, pick a category chip, attach an optional note, and save.
-  - Slide-to-edit or remove entries grouped by date (`DailyTransactionSection`).
+  - Tactile numeric keypad (`TactileAmountKeypad`) with press-morphing key geometry, spring-rolling hero IDR counter (`AnimatedHeroAmount`), and tabular figures (`tnum`).
+  - Switch between **Expense** and **Income** with fluid directional motion, pick shape-badged categories, attach an optional note, and save.
+  - Connected grouped daily ledger rows (`DailyTransactionSection`) with swipe-to-delete and undo snackbar.
 
 - **Interactive Spending Analytics**
-  - Switchable **7D**, **30D**, and **Monthly** views (`AnalyticsScreen`).
-  - Cubic Bezier **Spending Trend Chart** with touch scrubbing to inspect daily totals.
-  - Interactive **Category Breakdown Donut Chart** with tap-to-highlight slices and percentage shares.
+  - Smooth spring-sliding segmented controls for **Keluar/Masuk** and **7 Hari / Bulan Ini / 3 Bulan** (`AnalyticsScreen`).
+  - Cubic Bezier **Spending Trend Chart** with touch scrubbing and spring-animated reveal.
+  - Interactive **Category Breakdown Donut Chart** with tap-to-highlight slices and connected breakdown rows.
 
-- **Customizable Categories**
+- **Customizable Categories & Material You**
   - Create, edit, or soft-archive categories without altering historical transactions (`CategoryManageScreen`).
-  - 24 Material Rounded icons and 12 WCAG AA verified Material 3 color tokens (`CategoryCatalog`).
+  - 24 Material Rounded glyphs rendered in expressive `MaterialShapes` containers (`Cookie9Sided`, `SoftBurst`, `Clover4Leaf`, etc.) paired with 12 desaturated WCAG AA tokens (`CategoryCatalog`).
+  - 1-tap toggle to switch between Valry's Warm Slate-Indigo M3 Expressive palette and **Android Material You Dynamic Color** (Android 12+).
 
 - **100% Offline and Private**
   - Zero trackers, zero ads, and zero network permissions.
@@ -26,15 +27,13 @@ Offline-first Native Android daily personal finance ledger built with **Kotlin**
 
 ---
 
-## Material Design 3 + Liquid Glass Architecture
+## Material Design 3 Expressive + Liquid Glass Architecture
 
-Valry powers its floating bottom navigation dock (`GlassBottomDock`) with Chris Banes' official **Haze `2.2.0`** (`dev.chrisbanes.haze:haze-glass` and `haze-glass-material3`):
+Valry combines authentic Android 17 Material 3 Expressive geometry with official **Haze `2.2.0`** (`dev.chrisbanes.haze:haze-glass` and `haze-glass-material3`):
 
-- Shared retained stage graph (`hazeGlassContainer`) over `hazeSource(hazeState)` captured from `NavHost`.
-- Optical edge refraction, depth blur, Fresnel ambient lift, continuous corners (`ContinuousRoundedCornerShape`), and subtle chromatic dispersion via `GlassStyle.regular.material3(...)`.
-- Interactive press, focus, and hover optics with `GlassReducedMotionPolicy.System` and graceful platform fallbacks across Android 8.0+ (API 26+).
-
-Light and dark themes use a **Warm Alabaster & Deep Jade** / **Obsidian Slate & Sage-Jade** palette checked for WCAG AA contrast (`>= 4.5:1`).
+- `MaterialExpressiveTheme` powered by `MotionScheme.expressive()` with directional spatial-spring tab navigation (`ValryRootScreen`).
+- Borderless tonal surface layering (`surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`), Connected Group Geometry (`groupedItemShape`), and press/selection corner morphing (`Shape.kt`, `MotionSpecs.kt`).
+- Floating `GlassBottomDock` inside `hazeGlassContainer(mergeDistance = 20.dp)` over `hazeSource(hazeState)`, featuring shared optical refraction, pointer-pivoted press highlights, proximity drop merging between the dock and `+` orb, and a two-spring velocity-stretching tab indicator.
 
 ---
 
@@ -42,7 +41,7 @@ Light and dark themes use a **Warm Alabaster & Deep Jade** / **Obsidian Slate & 
 
 Design direction, library usage, and anti-slop enforcement are stored in the repository:
 
-- [DESIGN.md](./DESIGN.md): Brand direction, Liveliness dials, three-tier corner radius hierarchy, and Purpose-Gate reasons.
+- [DESIGN.md](./DESIGN.md): Brand direction, Liveliness dials, M3 Expressive shape architecture, and Purpose-Gate reasons.
 - [AGENTS.md](./AGENTS.md): Agent routing rules plus installed `.agents/skills/haze` and `.agents/skills/antislop*` skills.
 - Automated checks cover WCAG 2.1 contrast verification (`contrast-check.py`), unit tests, Android Lint, and APK build verification.
 
@@ -53,7 +52,7 @@ Design direction, library usage, and anti-slop enforcement are stored in the rep
 | Layer | Technology |
 | :--- | :--- |
 | **Language** | Kotlin `2.4.21` (JVM `17`) |
-| **UI and Motion** | Jetpack Compose (BOM `2026.12.00`), Material Design 3, Haze Glass `2.2.0` |
+| **UI and Motion** | Jetpack Compose (BOM `2026.12.00`), Material 3 Expressive `1.5.0`, `graphics-shapes 1.0.1`, Haze Glass `2.2.0` |
 | **Architecture** | Unidirectional Data Flow, `ViewModel` + `StateFlow`, Navigation Compose `2.9.8` |
 | **Persistence** | Room `2.8.5` + KSP `2.3.15` |
 | **Dependency Injection** | Hilt `2.61` |
@@ -69,9 +68,10 @@ Design direction, library usage, and anti-slop enforcement are stored in the rep
 app/src/main/java/com/valry/app/
 ├── core/
 │   ├── designsystem/
+│   │   ├── component/    # ExpressiveSegmentedControl & AnimatedHeroAmount
 │   │   ├── icon/         # CategoryCatalog (24 icons, 12 WCAG AA color tokens)
-│   │   ├── motion/       # Spring specs, tactilePress & reduced-motion support
-│   │   └── theme/        # Color, Typography (tnum), Theme
+│   │   ├── motion/       # Expressive springs, liquid pill & press-morph modifiers
+│   │   └── theme/        # M3 Expressive Color, Shape, Typography (tnum), Theme
 │   └── util/             # CurrencyFormatter, DateRangeHelper
 ├── data/
 │   ├── local/            # ValryDatabase, DAOs, Entities, DefaultCategories
@@ -83,9 +83,9 @@ app/src/main/java/com/valry/app/
 └── ui/
     ├── analytics/        # Trend chart, Category breakdown donut & AnalyticsScreen
     ├── category/         # Category management & CategoryEditorSheet
-    ├── home/             # Cashflow header, grouped daily feed & HomeScreen
-    ├── navigation/       # Destinations & official Haze 2.2.0 GlassBottomDock
-    └── transaction/      # Add/Edit bottom sheet & TactileAmountKeypad
+    ├── home/             # Connected bento hero, daily ledger & HomeScreen
+    ├── navigation/       # Destinations & Haze 2.2.0 interactive GlassBottomDock
+    └── transaction/      # Spring-animated Add/Edit sheet & morphing TactileAmountKeypad
 ```
 
 ---
@@ -94,7 +94,7 @@ app/src/main/java/com/valry/app/
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release).
-2. Download **`valry-v1.1.0-debug.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+2. Download **`valry-v1.2.0-debug.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
 3. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 
 ### Option 2: Build from Source

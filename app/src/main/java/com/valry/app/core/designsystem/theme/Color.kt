@@ -1,75 +1,82 @@
 package com.valry.app.core.designsystem.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-val ValryLightBackground = Color(0xFFF6F7F5)
-val ValryLightSurface = Color(0xFFF6F7F5)
+val ValryLightBackground = Color(0xFFF8F9FE)
+val ValryLightSurface = Color(0xFFF8F9FE)
 val ValryLightSurfaceLowest = Color(0xFFFFFFFF)
-val ValryLightSurfaceLow = Color(0xFFF1F3F0)
-val ValryLightSurfaceContainer = Color(0xFFEBECE8)
-val ValryLightSurfaceHigh = Color(0xFFE4E6E1)
-val ValryLightSurfaceHighest = Color(0xFFDDE0DA)
+val ValryLightSurfaceLow = Color(0xFFF2F3F9)
+val ValryLightSurfaceContainer = Color(0xFFECEEF5)
+val ValryLightSurfaceHigh = Color(0xFFE6E8EF)
+val ValryLightSurfaceHighest = Color(0xFFE0E2EA)
 
-val ValryLightPrimary = Color(0xFF0D6B55)
+val ValryLightPrimary = Color(0xFF44538F)
 val ValryLightOnPrimary = Color(0xFFFFFFFF)
-val ValryLightPrimaryContainer = Color(0xFFC8EFE1)
-val ValryLightOnPrimaryContainer = Color(0xFF032A20)
+val ValryLightPrimaryContainer = Color(0xFFDCE1FF)
+val ValryLightOnPrimaryContainer = Color(0xFF0E1B54)
+val ValryLightInversePrimary = Color(0xFFB8C4FF)
 
-val ValryLightSecondary = Color(0xFF3E564E)
+val ValryLightSecondary = Color(0xFF585E74)
 val ValryLightOnSecondary = Color(0xFFFFFFFF)
-val ValryLightSecondaryContainer = Color(0xFFD5E6DF)
-val ValryLightOnSecondaryContainer = Color(0xFF142620)
+val ValryLightSecondaryContainer = Color(0xFFDCE2F9)
+val ValryLightOnSecondaryContainer = Color(0xFF151B2E)
 
-val ValryLightTertiary = Color(0xFF8C5A2B)
+val ValryLightTertiary = Color(0xFF765165)
 val ValryLightOnTertiary = Color(0xFFFFFFFF)
-val ValryLightTertiaryContainer = Color(0xFFF9DFC7)
-val ValryLightOnTertiaryContainer = Color(0xFF2F1905)
+val ValryLightTertiaryContainer = Color(0xFFFFD8EA)
+val ValryLightOnTertiaryContainer = Color(0xFF2C1121)
 
-val ValryLightOnSurface = Color(0xFF111514)
-val ValryLightOnSurfaceVariant = Color(0xFF4F5A56)
-val ValryLightOutline = Color(0xFF77827E)
-val ValryLightOutlineVariant = Color(0xFFD4DAD7)
+val ValryLightOnSurface = Color(0xFF17181E)
+val ValryLightOnSurfaceVariant = Color(0xFF464954)
+val ValryLightOutline = Color(0xFF757783)
+val ValryLightOutlineVariant = Color(0xFFC6C8D4)
+val ValryLightInverseSurface = Color(0xFF2C2E36)
+val ValryLightInverseOnSurface = Color(0xFFF1F2F8)
 
-val ValryLightError = Color(0xFFB33A2E)
+val ValryLightError = Color(0xFFAE362C)
 val ValryLightOnError = Color(0xFFFFFFFF)
-val ValryLightErrorContainer = Color(0xFFFADAD6)
-val ValryLightOnErrorContainer = Color(0xFF3F0D09)
+val ValryLightErrorContainer = Color(0xFFFFDAD5)
+val ValryLightOnErrorContainer = Color(0xFF3E0905)
 
-val ValryDarkBackground = Color(0xFF0C0F0E)
-val ValryDarkSurface = Color(0xFF0C0F0E)
-val ValryDarkSurfaceLowest = Color(0xFF070908)
-val ValryDarkSurfaceLow = Color(0xFF141918)
-val ValryDarkSurfaceContainer = Color(0xFF1A201E)
-val ValryDarkSurfaceHigh = Color(0xFF222927)
-val ValryDarkSurfaceHighest = Color(0xFF2C3431)
+val ValryDarkBackground = Color(0xFF121318)
+val ValryDarkSurface = Color(0xFF121318)
+val ValryDarkSurfaceLowest = Color(0xFF0D0E13)
+val ValryDarkSurfaceLow = Color(0xFF1A1B21)
+val ValryDarkSurfaceContainer = Color(0xFF1E2027)
+val ValryDarkSurfaceHigh = Color(0xFF282A32)
+val ValryDarkSurfaceHighest = Color(0xFF33353E)
 
-val ValryDarkPrimary = Color(0xFF63D6B7)
-val ValryDarkOnPrimary = Color(0xFF00382B)
-val ValryDarkPrimaryContainer = Color(0xFF095140)
-val ValryDarkOnPrimaryContainer = Color(0xFFA9F4DC)
+val ValryDarkPrimary = Color(0xFFB8C4FF)
+val ValryDarkOnPrimary = Color(0xFF16235C)
+val ValryDarkPrimaryContainer = Color(0xFF2D3B76)
+val ValryDarkOnPrimaryContainer = Color(0xFFDEE1FF)
+val ValryDarkInversePrimary = Color(0xFF44538F)
 
-val ValryDarkSecondary = Color(0xFFA8C1B8)
-val ValryDarkOnSecondary = Color(0xFF193029)
-val ValryDarkSecondaryContainer = Color(0xFF2B413A)
-val ValryDarkOnSecondaryContainer = Color(0xFFCDE2DA)
+val ValryDarkSecondary = Color(0xFFC0C6DD)
+val ValryDarkOnSecondary = Color(0xFF2A3044)
+val ValryDarkSecondaryContainer = Color(0xFF40465B)
+val ValryDarkOnSecondaryContainer = Color(0xFFDCE2F9)
 
-val ValryDarkTertiary = Color(0xFFE4B487)
-val ValryDarkOnTertiary = Color(0xFF42260A)
-val ValryDarkTertiaryContainer = Color(0xFF5D3A18)
-val ValryDarkOnTertiaryContainer = Color(0xFFFFDFC3)
+val ValryDarkTertiary = Color(0xFFE6B7CE)
+val ValryDarkOnTertiary = Color(0xFF452437)
+val ValryDarkTertiaryContainer = Color(0xFF5D3A4D)
+val ValryDarkOnTertiaryContainer = Color(0xFFFFD8EA)
 
-val ValryDarkOnSurface = Color(0xFFECF0EE)
-val ValryDarkOnSurfaceVariant = Color(0xFFA2AEA9)
-val ValryDarkOutline = Color(0xFF6B7773)
-val ValryDarkOutlineVariant = Color(0xFF2B3330)
+val ValryDarkOnSurface = Color(0xFFE4E5EE)
+val ValryDarkOnSurfaceVariant = Color(0xFFA2A5B4)
+val ValryDarkOutline = Color(0xFF6E7180)
+val ValryDarkOutlineVariant = Color(0xFF2E303A)
+val ValryDarkInverseSurface = Color(0xFFE4E5EE)
+val ValryDarkInverseOnSurface = Color(0xFF1B1C22)
 
-val ValryDarkError = Color(0xFFF08A7E)
-val ValryDarkOnError = Color(0xFF55140E)
-val ValryDarkErrorContainer = Color(0xFF70221A)
+val ValryDarkError = Color(0xFFFFB4AB)
+val ValryDarkOnError = Color(0xFF56140E)
+val ValryDarkErrorContainer = Color(0xFF73231B)
 val ValryDarkOnErrorContainer = Color(0xFFFFDAD5)
 
 val ValryLightColorScheme = lightColorScheme(
@@ -77,6 +84,7 @@ val ValryLightColorScheme = lightColorScheme(
     onPrimary = ValryLightOnPrimary,
     primaryContainer = ValryLightPrimaryContainer,
     onPrimaryContainer = ValryLightOnPrimaryContainer,
+    inversePrimary = ValryLightInversePrimary,
     secondary = ValryLightSecondary,
     onSecondary = ValryLightOnSecondary,
     secondaryContainer = ValryLightSecondaryContainer,
@@ -96,6 +104,8 @@ val ValryLightColorScheme = lightColorScheme(
     surfaceContainer = ValryLightSurfaceContainer,
     surfaceContainerHigh = ValryLightSurfaceHigh,
     surfaceContainerHighest = ValryLightSurfaceHighest,
+    inverseSurface = ValryLightInverseSurface,
+    inverseOnSurface = ValryLightInverseOnSurface,
     outline = ValryLightOutline,
     outlineVariant = ValryLightOutlineVariant,
     error = ValryLightError,
@@ -109,6 +119,7 @@ val ValryDarkColorScheme = darkColorScheme(
     onPrimary = ValryDarkOnPrimary,
     primaryContainer = ValryDarkPrimaryContainer,
     onPrimaryContainer = ValryDarkOnPrimaryContainer,
+    inversePrimary = ValryDarkInversePrimary,
     secondary = ValryDarkSecondary,
     onSecondary = ValryDarkOnSecondary,
     secondaryContainer = ValryDarkSecondaryContainer,
@@ -128,6 +139,8 @@ val ValryDarkColorScheme = darkColorScheme(
     surfaceContainer = ValryDarkSurfaceContainer,
     surfaceContainerHigh = ValryDarkSurfaceHigh,
     surfaceContainerHighest = ValryDarkSurfaceHighest,
+    inverseSurface = ValryDarkInverseSurface,
+    inverseOnSurface = ValryDarkInverseOnSurface,
     outline = ValryDarkOutline,
     outlineVariant = ValryDarkOutlineVariant,
     error = ValryDarkError,
@@ -148,26 +161,37 @@ data class ValryExtendedColors(
     val chartBarMuted: Color,
 )
 
-val LightValryExtendedColors = ValryExtendedColors(
-    isDark = false,
-    positive = Color(0xFF0E7C5F),
-    positiveContainer = Color(0xFFDDF5EC),
-    negative = Color(0xFFB33A2E),
-    negativeContainer = Color(0xFFFCE6E3),
-    glassTint = Color(0x38FFFFFF),
-    chartGrid = Color(0xFFE3E7E4),
-    chartBarMuted = Color(0xFFCED8D3),
-)
+fun valryExtendedColorsFor(
+    colorScheme: ColorScheme,
+    isDark: Boolean,
+): ValryExtendedColors {
+    return if (isDark) {
+        ValryExtendedColors(
+            isDark = true,
+            positive = Color(0xFF97CFA9),
+            positiveContainer = Color(0xFF1E3E2B),
+            negative = Color(0xFFF2B2AA),
+            negativeContainer = Color(0xFF4E201B),
+            glassTint = colorScheme.surfaceContainerHigh.copy(alpha = 0.24f),
+            chartGrid = colorScheme.outlineVariant.copy(alpha = 0.55f),
+            chartBarMuted = colorScheme.surfaceContainerHighest,
+        )
+    } else {
+        ValryExtendedColors(
+            isDark = false,
+            positive = Color(0xFF1F6A47),
+            positiveContainer = Color(0xFFDAF3E4),
+            negative = Color(0xFFAE362C),
+            negativeContainer = Color(0xFFFCE3DF),
+            glassTint = colorScheme.surfaceContainerHigh.copy(alpha = 0.32f),
+            chartGrid = colorScheme.outlineVariant.copy(alpha = 0.6f),
+            chartBarMuted = colorScheme.surfaceContainerHighest,
+        )
+    }
+}
 
-val DarkValryExtendedColors = ValryExtendedColors(
-    isDark = true,
-    positive = Color(0xFF63D6B7),
-    positiveContainer = Color(0xFF0D3D30),
-    negative = Color(0xFFF08A7E),
-    negativeContainer = Color(0xFF4A1B16),
-    glassTint = Color(0x2E1A2421),
-    chartGrid = Color(0xFF242B29),
-    chartBarMuted = Color(0xFF2E3A36),
-)
+val LightValryExtendedColors = valryExtendedColorsFor(ValryLightColorScheme, isDark = false)
+
+val DarkValryExtendedColors = valryExtendedColorsFor(ValryDarkColorScheme, isDark = true)
 
 val LocalValryColors = staticCompositionLocalOf { LightValryExtendedColors }

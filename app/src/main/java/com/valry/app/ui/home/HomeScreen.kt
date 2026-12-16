@@ -1,12 +1,21 @@
 package com.valry.app.ui.home
 
+import android.animation.ValueAnimator
+import android.os.Build
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,50 +36,59 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
+import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.ui.home.components.CashflowSummaryHeader
 import com.valry.app.ui.home.components.DailyTransactionSection
+import java.time.YearMonth
 
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    isDynamicColorEnabled: Boolean,
+    onToggleDynamicColor: () -> Unit,
     onAddFirstTransaction: () -> Unit,
     onEditTransaction: (Transaction) -> Unit,
     onTransactionDeleted: () -> Unit,
@@ -90,11 +108,18 @@ fun HomeScreen(
             top = 12.dp,
             bottom = bottomNavReserve,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header_bar") {
             HomeTopBar(
-                monthLabel = state.selectedMonthLabel,
+                isDynamicColorEnabled = isDynamicColorEnabled,
+                onToggleDynamicColor = onToggleDynamicColor,
+            )
+        }
+
+        item(key = "month_switcher") {
+            HomeMonthSwitcher(
+                selectedMonth = state.selectedMonth,
                 canAdvanceMonth = state.canAdvanceMonth,
                 onPreviousMonth = viewModel::previousMonth,
                 onNextMonth = viewModel::nextMonth,
@@ -141,10 +166,10 @@ fun HomeScreen(
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(18.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                         ),
@@ -181,19 +206,22 @@ fun HomeScreen(
                         viewModel.deleteTransaction(tx)
                         onTransactionDeleted()
                     },
+                    modifier = Modifier.animateItem(
+                        placementSpec = MotionSpecs.PlacementSpring,
+                    ),
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun JournalLoadingState() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
             modifier = Modifier
@@ -202,10 +230,7 @@ private fun JournalLoadingState() {
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.5.dp,
-            )
+            ContainedLoadingIndicator(modifier = Modifier.size(38.dp))
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = "Memuat jurnal transaksi...",
@@ -216,21 +241,20 @@ private fun JournalLoadingState() {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HomeTopBar(
-    monthLabel: String,
-    canAdvanceMonth: Boolean,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
+    isDynamicColorEnabled: Boolean,
+    onToggleDynamicColor: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Valry",
                 style = MaterialTheme.typography.headlineMedium.copy(
@@ -245,57 +269,134 @@ private fun HomeTopBar(
             )
         }
 
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .tactilePress(onClick = onPreviousMonth)
-                        .semantics { role = Role.Button },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronLeft,
-                        contentDescription = "Bulan sebelumnya",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val containerColor by animateColorAsState(
+                targetValue = if (isDynamicColorEnabled) {
+                    MaterialTheme.colorScheme.tertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+                animationSpec = MotionSpecs.gentleSpring(),
+                label = "dynamic_palette_bg",
+            )
+            val iconColor by animateColorAsState(
+                targetValue = if (isDynamicColorEnabled) {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = MotionSpecs.gentleSpring(),
+                label = "dynamic_palette_fg",
+            )
 
-                Text(
-                    text = monthLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 6.dp),
-                )
-
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .tactilePress(enabled = canAdvanceMonth, onClick = onNextMonth)
-                        .semantics { role = Role.Button },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Bulan berikutnya",
-                        tint = if (canAdvanceMonth) {
-                            MaterialTheme.colorScheme.onSurface
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(MaterialShapes.Cookie9Sided.toShape())
+                    .background(containerColor)
+                    .tactilePress(withHaptic = true, onClick = onToggleDynamicColor)
+                    .semantics {
+                        role = Role.Switch
+                        selected = isDynamicColorEnabled
+                        contentDescription = if (isDynamicColorEnabled) {
+                            "Matikan warna dinamis Material You"
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                        },
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                            "Aktifkan warna dinamis Material You"
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Palette,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeMonthSwitcher(
+    selectedMonth: YearMonth,
+    canAdvanceMonth: Boolean,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+) {
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .tactilePress(withHaptic = true, onClick = onPreviousMonth)
+                    .semantics { role = Role.Button },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronLeft,
+                    contentDescription = "Bulan sebelumnya",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+
+            AnimatedContent(
+                targetState = selectedMonth,
+                transitionSpec = {
+                    if (!animationsEnabled) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        val direction = if (targetState.isAfter(initialState)) 1 else -1
+                        (slideInHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (it * 0.45f * direction).toInt() } +
+                            fadeIn(MotionSpecs.TabEffectsSpring))
+                            .togetherWith(
+                                slideOutHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (-it * 0.45f * direction).toInt() } +
+                                    fadeOut(MotionSpecs.TabEffectsSpring),
+                            )
+                            .using(SizeTransform(clip = false))
+                    }
+                },
+                label = "home_month_label",
+            ) { month ->
+                Text(
+                    text = DateRangeHelper.formatMonthYear(month),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .tactilePress(enabled = canAdvanceMonth, withHaptic = true, onClick = onNextMonth)
+                    .semantics { role = Role.Button },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = "Bulan berikutnya",
+                    tint = if (canAdvanceMonth) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                    },
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
     }
@@ -308,9 +409,35 @@ private fun FilterChipsRow(
     onSelectFilter: (TransactionType?) -> Unit,
     onToggleSearch: () -> Unit,
 ) {
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val animatedSearchCorner by animateDpAsState(
+        targetValue = if (isSearchOpen) 22.dp else 14.dp,
+        animationSpec = MotionSpecs.ShapeMorphSpring,
+        label = "search_toggle_corner",
+    )
+    val searchCorner = if (animationsEnabled) animatedSearchCorner else if (isSearchOpen) 22.dp else 14.dp
+    val searchBg by animateColorAsState(
+        targetValue = if (isSearchOpen) {
+            MaterialTheme.colorScheme.tertiaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "search_toggle_bg",
+    )
+    val searchTint by animateColorAsState(
+        targetValue = if (isSearchOpen) {
+            MaterialTheme.colorScheme.onTertiaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "search_toggle_fg",
+    )
+
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FilterPillChip(
@@ -334,32 +461,16 @@ private fun FilterChipsRow(
         Surface(
             modifier = Modifier
                 .size(44.dp)
-                .tactilePress(onClick = onToggleSearch)
+                .tactilePress(withHaptic = true, onClick = onToggleSearch)
                 .semantics { role = Role.Button },
-            shape = CircleShape,
-            color = if (isSearchOpen) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLowest
-            },
-            border = BorderStroke(
-                1.dp,
-                if (isSearchOpen) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                },
-            ),
+            shape = RoundedCornerShape(searchCorner),
+            color = searchBg,
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = if (isSearchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
                     contentDescription = if (isSearchOpen) "Tutup pencarian" else "Cari transaksi",
-                    tint = if (isSearchOpen) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    tint = searchTint,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -373,45 +484,61 @@ private fun FilterPillChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val animatedCorner by animateDpAsState(
+        targetValue = if (selected) 24.dp else 12.dp,
+        animationSpec = MotionSpecs.ShapeMorphSpring,
+        label = "filter_chip_corner",
+    )
+    val cornerRadius = if (animationsEnabled) animatedCorner else if (selected) 24.dp else 12.dp
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "filter_chip_bg",
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "filter_chip_fg",
+    )
+
     Surface(
         modifier = Modifier
             .heightIn(min = 44.dp)
-            .tactilePress(onClick = onClick)
+            .tactilePress(withHaptic = true, onClick = onClick)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
             },
-        shape = RoundedCornerShape(100.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
-        },
-        border = if (selected) {
-            null
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-        },
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
     ) {
         Box(
             modifier = Modifier
                 .heightIn(min = 44.dp)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = 13.dp, vertical = 9.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                color = labelColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun JournalEmptyState(
     hasAnyTransactionsInMonth: Boolean,
@@ -419,17 +546,12 @@ private fun JournalEmptyState(
     onLoadSampleData: () -> Unit,
     onClearFilters: () -> Unit,
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val containerColor = MaterialTheme.colorScheme.primaryContainer
-    val outlineColor = MaterialTheme.colorScheme.outlineVariant
-
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp),
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, outlineColor.copy(alpha = 0.55f)),
+            .padding(top = 4.dp),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
@@ -437,39 +559,30 @@ private fun JournalEmptyState(
                 .padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Canvas(modifier = Modifier.size(84.dp)) {
-                drawCircle(
-                    color = containerColor.copy(alpha = 0.55f),
-                    radius = size.minDimension * 0.45f,
-                )
-                drawRoundRect(
-                    color = primaryColor.copy(alpha = 0.20f),
-                    topLeft = Offset(size.width * 0.22f, size.height * 0.26f),
-                    size = Size(size.width * 0.56f, size.height * 0.48f),
-                    cornerRadius = CornerRadius(18f, 18f),
-                )
-                drawRoundRect(
-                    color = primaryColor,
-                    topLeft = Offset(size.width * 0.22f, size.height * 0.26f),
-                    size = Size(size.width * 0.56f, size.height * 0.48f),
-                    cornerRadius = CornerRadius(18f, 18f),
-                    style = Stroke(width = 3.5f),
-                )
-                drawLine(
-                    color = primaryColor,
-                    start = Offset(size.width * 0.34f, size.height * 0.44f),
-                    end = Offset(size.width * 0.66f, size.height * 0.44f),
-                    strokeWidth = 3.5f,
-                )
-                drawLine(
-                    color = primaryColor.copy(alpha = 0.6f),
-                    start = Offset(size.width * 0.34f, size.height * 0.56f),
-                    end = Offset(size.width * 0.54f, size.height * 0.56f),
-                    strokeWidth = 3.5f,
-                )
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(MaterialShapes.Cookie9Sided.toShape())
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(MaterialShapes.SoftBurst.toShape())
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             if (hasAnyTransactionsInMonth) {
                 Text(
@@ -506,28 +619,32 @@ private fun JournalEmptyState(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(22.dp))
                 Button(
                     onClick = onAddClick,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                 ) {
                     Text(
                         text = "Catat Transaksi Pertama",
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                TextButton(
+                Spacer(modifier = Modifier.height(8.dp))
+                FilledTonalButton(
                     onClick = onLoadSampleData,
                     modifier = Modifier.heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(20.dp),
                 ) {
-                    Text("Muat Contoh Data")
+                    Text(
+                        text = "Muat Contoh Data",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
         }

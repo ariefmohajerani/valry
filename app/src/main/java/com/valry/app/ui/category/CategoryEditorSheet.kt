@@ -1,6 +1,8 @@
 package com.valry.app.ui.category
 
-import androidx.compose.foundation.BorderStroke
+import android.animation.ValueAnimator
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -46,9 +47,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.icon.CategoryCatalog
+import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.designsystem.theme.categoryExpressiveShape
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.TransactionType
 
@@ -62,6 +66,7 @@ fun CategoryEditorSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDark = ValryThemeTokens.colors.isDark
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     var name by remember(editingCategory) {
         mutableStateOf(editingCategory?.name.orEmpty())
@@ -78,14 +83,23 @@ fun CategoryEditorSheet(
     var showNameError by remember { mutableStateOf(false) }
 
     val previewToken = CategoryCatalog.colorFor(selectedColorKey)
-    val previewAccent = previewToken.accent(isDark)
-    val previewContainer = previewToken.container(isDark)
+    val previewAccent by animateColorAsState(
+        targetValue = previewToken.accent(isDark),
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "editor_preview_accent",
+    )
+    val previewContainer by animateColorAsState(
+        targetValue = previewToken.container(isDark),
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "editor_preview_container",
+    )
+    val previewBadgeShape = categoryExpressiveShape(selectedIconKey)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
         Column(
             modifier = Modifier
@@ -108,21 +122,28 @@ fun CategoryEditorSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(100.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = previewContainer,
-                    border = BorderStroke(1.25.dp, previewAccent.copy(alpha = 0.6f)),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = CategoryCatalog.iconFor(selectedIconKey),
-                            contentDescription = null,
-                            tint = previewAccent,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(previewBadgeShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = CategoryCatalog.iconFor(selectedIconKey),
+                                contentDescription = null,
+                                tint = previewAccent,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = name.trim().ifEmpty { "Nama Kategori" },
                             style = MaterialTheme.typography.titleSmall,
@@ -134,51 +155,16 @@ fun CategoryEditorSheet(
 
             // Type is locked while editing to keep existing transactions consistent.
             if (editingCategory == null) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ExpressiveSegmentedControl(
+                    items = TransactionType.entries,
+                    selectedItem = selectedType,
+                    onItemSelected = { selectedType = it },
+                    label = { it.label },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                    ) {
-                        TransactionType.entries.forEach { type ->
-                            val isSelected = type == selectedType
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 44.dp)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(
-                                        if (isSelected) {
-                                            MaterialTheme.colorScheme.surfaceContainerLowest
-                                        } else {
-                                            androidx.compose.ui.graphics.Color.Transparent
-                                        },
-                                    )
-                                    .tactilePress(onClick = { selectedType = type })
-                                    .semantics {
-                                        role = Role.Tab
-                                        selected = isSelected
-                                    }
-                                    .padding(vertical = 9.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = type.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onSurface
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
+                )
             }
 
             OutlinedTextField(
@@ -199,10 +185,10 @@ fun CategoryEditorSheet(
                     null
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                 ),
             )
 
@@ -221,6 +207,19 @@ fun CategoryEditorSheet(
                             val isSelected = token.key == selectedColorKey
                             val swatchAccent = token.accent(isDark)
                             val swatchContainer = token.container(isDark)
+                            val animatedRadius by animateDpAsState(
+                                targetValue = if (isSelected) 24.dp else 12.dp,
+                                animationSpec = MotionSpecs.ShapeMorphSpring,
+                                label = "swatch_corner",
+                            )
+                            val cornerRadius = if (animationsEnabled) {
+                                animatedRadius
+                            } else if (isSelected) {
+                                24.dp
+                            } else {
+                                12.dp
+                            }
+
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
@@ -234,12 +233,8 @@ fun CategoryEditorSheet(
                                         selected = isSelected
                                         contentDescription = "Warna ${token.label}"
                                     },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(cornerRadius),
                                 color = swatchContainer,
-                                border = BorderStroke(
-                                    width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) swatchAccent else swatchAccent.copy(alpha = 0.28f),
-                                ),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     if (isSelected) {
@@ -247,7 +242,7 @@ fun CategoryEditorSheet(
                                             imageVector = Icons.Rounded.Check,
                                             contentDescription = null,
                                             tint = swatchAccent,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(20.dp),
                                         )
                                     } else {
                                         Box(
@@ -277,6 +272,28 @@ fun CategoryEditorSheet(
                     ) {
                         rowIcons.forEach { option ->
                             val isSelected = option.key == selectedIconKey
+                            val animatedRadius by animateDpAsState(
+                                targetValue = if (isSelected) 24.dp else 12.dp,
+                                animationSpec = MotionSpecs.ShapeMorphSpring,
+                                label = "icon_tile_corner",
+                            )
+                            val cornerRadius = if (animationsEnabled) {
+                                animatedRadius
+                            } else if (isSelected) {
+                                24.dp
+                            } else {
+                                12.dp
+                            }
+                            val tileBg by animateColorAsState(
+                                targetValue = if (isSelected) {
+                                    previewContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainer
+                                },
+                                animationSpec = MotionSpecs.gentleSpring(),
+                                label = "icon_tile_bg",
+                            )
+
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
@@ -290,20 +307,8 @@ fun CategoryEditorSheet(
                                         selected = isSelected
                                         contentDescription = "Ikon ${option.label}"
                                     },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) {
-                                    previewContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                },
-                                border = BorderStroke(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) {
-                                        previewAccent
-                                    } else {
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                    },
-                                ),
+                                shape = RoundedCornerShape(cornerRadius),
+                                color = tileBg,
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
@@ -336,8 +341,8 @@ fun CategoryEditorSheet(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
+                    .height(54.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,

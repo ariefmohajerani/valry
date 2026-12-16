@@ -1,7 +1,9 @@
 package com.valry.app.ui.navigation
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -54,6 +57,7 @@ import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 import dev.chrisbanes.haze.glass.GlassOptics
 import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
 import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.GlassTransformPivot
 import dev.chrisbanes.haze.glass.GlassTransformTarget
 import dev.chrisbanes.haze.glass.SurfaceProfile
 import dev.chrisbanes.haze.glass.hazeGlass
@@ -64,6 +68,7 @@ import dev.chrisbanes.haze.glass.material3.material3
 fun GlassBottomDock(
     hazeState: HazeState,
     selectedTab: ValryTab,
+    isQuickAddExpanded: Boolean,
     onSelectTab: (ValryTab) -> Unit,
     onQuickAddClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,6 +76,7 @@ fun GlassBottomDock(
     val colorScheme = MaterialTheme.colorScheme
     val valryColors = ValryThemeTokens.colors
     val haptic = LocalHapticFeedback.current
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val backdropInput = remember(hazeState) { HazeInput.Backdrop(hazeState) }
 
     val dockShape = remember {
@@ -82,63 +88,75 @@ fun GlassBottomDock(
         )
     }
 
+    val sharedOptics = remember {
+        GlassOptics.regular.copy(
+            refractionStrength = 0.78f,
+            refractionDisplacement = 28.dp,
+        )
+    }
+
     val dockBaseStyle = GlassStyle.regular.material3(
-        containerColor = colorScheme.surface.copy(alpha = if (valryColors.isDark) 0.42f else 0.56f),
+        containerColor = colorScheme.surface.copy(alpha = if (valryColors.isDark) 0.44f else 0.60f),
         tint = valryColors.glassTint,
     )
-    val dockStyle = remember(dockBaseStyle, dockShape) {
+    val dockStyle = remember(dockBaseStyle, dockShape, sharedOptics) {
         dockBaseStyle.then {
             shape(dockShape)
             surfaceProfile(SurfaceProfile.Squircle)
-            optics(
-                GlassOptics.regular.copy(
-                    refractionStrength = 0.78f,
-                    refractionDisplacement = 28.dp,
-                ),
-            )
-            chromaticAberrationStrength(0.12f)
+            optics(sharedOptics)
+            chromaticAberrationStrength(0.10f)
+            pressed {
+                lightingIntensity(0.72f)
+                refractionMultiplier(1.05f)
+                whitePointDelta(0.03f)
+                scale(1.015f)
+            }
         }
     }
 
     val orbBaseStyle = GlassStyle.regular.material3(
-        containerColor = colorScheme.primary.copy(alpha = 0.78f),
-        tint = colorScheme.primary.copy(alpha = 0.22f),
+        containerColor = colorScheme.primaryContainer.copy(alpha = if (valryColors.isDark) 0.76f else 0.84f),
+        tint = colorScheme.primary.copy(alpha = 0.16f),
     )
-    val orbStyle = remember(orbBaseStyle) {
+    val orbStyle = remember(orbBaseStyle, sharedOptics) {
         orbBaseStyle.then {
             shape(CircleShape)
-            optics(
-                GlassOptics.regular.copy(
-                    refractionStrength = 0.84f,
-                    refractionDisplacement = 24.dp,
-                ),
-            )
-            chromaticAberrationStrength(0.14f)
+            surfaceProfile(SurfaceProfile.Squircle)
+            optics(sharedOptics)
+            chromaticAberrationStrength(0.10f)
             hovered {
-                lightingIntensity(0.35f)
-                refractionMultiplier(1.02f)
+                lightingIntensity(0.40f)
+                refractionMultiplier(1.03f)
             }
             focused {
-                lightingIntensity(0.5f)
+                lightingIntensity(0.55f)
                 whitePointDelta(0.03f)
             }
             pressed {
-                lightingIntensity(0.95f)
+                lightingIntensity(0.92f)
                 refractionMultiplier(1.08f)
                 whitePointDelta(0.04f)
-                scale(0.95f)
+                scale(1.08f)
             }
         }
     }
     val orbInteractionSource = remember { MutableInteractionSource() }
+    val addIconRotation by animateFloatAsState(
+        targetValue = if (animationsEnabled && isQuickAddExpanded) 45f else 0f,
+        animationSpec = MotionSpecs.SpatialSpring,
+        label = "quick_add_rotation",
+    )
 
-    // Zero mergeDistance shares Haze's stage graph without blending the jade CTA tint into the tab capsule.
+    // Identical optics + 20dp mergeDistance lets the capsule and CTA orb bridge on press growth.
     Row(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 14.dp)
-            .hazeGlassContainer(mergeDistance = 0.dp),
+            .hazeGlassContainer(
+                mergeDistance = 20.dp,
+                memberReducedMotionPolicy = GlassReducedMotionPolicy.System,
+            ),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -149,29 +167,42 @@ fun GlassBottomDock(
                 .hazeGlass(
                     input = backdropInput,
                     style = dockStyle,
+                    interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
+                    interactionTransformPivot = GlassTransformPivot.Pointer,
                     interactionReducedMotionPolicy = GlassReducedMotionPolicy.System,
                 )
-                .clip(dockShape)
                 .padding(5.dp)
                 .selectableGroup(),
         ) {
             val tabs = ValryTab.entries
             val tabWidth = maxWidth / tabs.size
             val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
-            val indicatorOffset by animateDpAsState(
-                targetValue = tabWidth * selectedIndex,
-                animationSpec = MotionSpecs.spatialSpring(),
-                label = "dock_indicator_offset",
+            val targetOffset = tabWidth * selectedIndex
+            val leadOffset by animateDpAsState(
+                targetValue = targetOffset,
+                animationSpec = MotionSpecs.LiquidPillLeadSpring,
+                label = "dock_pill_lead",
             )
+            val trailOffset by animateDpAsState(
+                targetValue = targetOffset,
+                animationSpec = MotionSpecs.LiquidPillTrailSpring,
+                label = "dock_pill_trail",
+            )
+            val indicatorLeft = if (animationsEnabled) minOf(leadOffset, trailOffset) else targetOffset
+            val indicatorWidth = if (animationsEnabled) {
+                (maxOf(leadOffset, trailOffset) - indicatorLeft + tabWidth).coerceAtLeast(tabWidth)
+            } else {
+                tabWidth
+            }
 
             Box(
                 modifier = Modifier
-                    .offset(x = indicatorOffset)
-                    .width(tabWidth)
+                    .offset(x = indicatorLeft)
+                    .width(indicatorWidth)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(27.dp))
                     .background(
-                        colorScheme.primaryContainer.copy(alpha = 0.86f),
+                        colorScheme.secondaryContainer.copy(alpha = if (valryColors.isDark) 0.88f else 0.92f),
                     ),
             )
 
@@ -183,12 +214,17 @@ fun GlassBottomDock(
                     val isSelected = tab == selectedTab
                     val contentColor by animateColorAsState(
                         targetValue = if (isSelected) {
-                            colorScheme.onPrimaryContainer
+                            colorScheme.onSecondaryContainer
                         } else {
                             colorScheme.onSurfaceVariant
                         },
                         animationSpec = MotionSpecs.gentleSpring(),
                         label = "dock_tab_color",
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (animationsEnabled && isSelected) 1.12f else 1f,
+                        animationSpec = MotionSpecs.SpatialSpring,
+                        label = "dock_tab_icon_scale",
                     )
                     val tabInteractionSource = remember { MutableInteractionSource() }
 
@@ -214,7 +250,12 @@ fun GlassBottomDock(
                             imageVector = tab.icon,
                             contentDescription = null,
                             tint = contentColor,
-                            modifier = Modifier.size(21.dp),
+                            modifier = Modifier
+                                .size(21.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                },
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -241,9 +282,9 @@ fun GlassBottomDock(
                     style = orbStyle,
                     interactionSource = orbInteractionSource,
                     interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
+                    interactionTransformPivot = GlassTransformPivot.Pointer,
                     interactionReducedMotionPolicy = GlassReducedMotionPolicy.System,
                 )
-                .clip(CircleShape)
                 .focusable(interactionSource = orbInteractionSource)
                 .clickable(
                     interactionSource = orbInteractionSource,
@@ -262,8 +303,10 @@ fun GlassBottomDock(
             Icon(
                 imageVector = Icons.Rounded.Add,
                 contentDescription = "Tambah Transaksi",
-                tint = colorScheme.onPrimary,
-                modifier = Modifier.size(28.dp),
+                tint = colorScheme.onPrimaryContainer,
+                modifier = Modifier
+                    .size(28.dp)
+                    .graphicsLayer { rotationZ = addIconRotation },
             )
         }
     }

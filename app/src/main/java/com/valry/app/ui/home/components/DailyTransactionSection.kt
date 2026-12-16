@@ -1,12 +1,12 @@
 package com.valry.app.ui.home.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.designsystem.theme.categoryExpressiveShape
+import com.valry.app.core.designsystem.theme.groupedItemShape
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.domain.model.DailyTransactionGroup
 import com.valry.app.domain.model.Transaction
@@ -52,7 +53,7 @@ fun DailyTransactionSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                .padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -76,27 +77,23 @@ fun DailyTransactionSection(
             }
         }
 
-        Surface(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                group.transactions.forEachIndexed { index, tx ->
-                    SwipeableTransactionRow(
-                        transaction = tx,
-                        onClick = { onTransactionClick(tx) },
-                        onDelete = { onDeleteTransaction(tx) },
-                    )
-                    if (index < group.transactions.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 68.dp, end = 16.dp),
-                            thickness = 0.75.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                        )
-                    }
-                }
+            group.transactions.forEachIndexed { index, tx ->
+                val itemShape = groupedItemShape(
+                    index = index,
+                    count = group.transactions.size,
+                    outerRadius = 26.dp,
+                    innerRadius = 6.dp,
+                )
+                SwipeableTransactionRow(
+                    transaction = tx,
+                    shape = itemShape,
+                    onClick = { onTransactionClick(tx) },
+                    onDelete = { onDeleteTransaction(tx) },
+                )
             }
         }
     }
@@ -105,6 +102,7 @@ fun DailyTransactionSection(
 @Composable
 private fun SwipeableTransactionRow(
     transaction: Transaction,
+    shape: RoundedCornerShape,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -120,13 +118,15 @@ private fun SwipeableTransactionRow(
 
     SwipeToDismissBox(
         state = dismissState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape),
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,
         backgroundContent = {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(68.dp)
+                    .fillMaxSize()
                     .background(valryColors.negativeContainer)
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.CenterEnd,
@@ -141,6 +141,7 @@ private fun SwipeableTransactionRow(
     ) {
         TransactionRowContent(
             transaction = transaction,
+            shape = shape,
             onClick = onClick,
         )
     }
@@ -149,74 +150,82 @@ private fun SwipeableTransactionRow(
 @Composable
 private fun TransactionRowContent(
     transaction: Transaction,
+    shape: RoundedCornerShape,
     onClick: () -> Unit,
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
     val colorToken = CategoryCatalog.colorFor(transaction.category.colorKey)
     val iconVector = CategoryCatalog.iconFor(transaction.category.iconKey)
+    val badgeShape = categoryExpressiveShape(transaction.category.iconKey)
 
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .tactilePress(pressedScale = 0.985f, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .tactilePress(pressedScale = 0.985f, onClick = onClick),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(colorToken.container(valryColors.isDark)),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = iconVector,
-                contentDescription = null,
-                tint = colorToken.accent(valryColors.isDark),
-                modifier = Modifier.size(21.dp),
-            )
-        }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(badgeShape)
+                    .background(colorToken.container(valryColors.isDark)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = iconVector,
+                    contentDescription = null,
+                    tint = colorToken.accent(valryColors.isDark),
+                    modifier = Modifier.size(21.dp),
+                )
+            }
 
-        Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = transaction.category.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (transaction.note.isNotBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = transaction.note,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = transaction.category.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (transaction.note.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = transaction.note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            val amountColor = if (transaction.type == TransactionType.INCOME) {
+                valryColors.positive
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
+
+            Text(
+                text = CurrencyFormatter.formatRupiah(
+                    amount = transaction.amount,
+                    type = transaction.type,
+                    includePlusForIncome = true,
+                ),
+                style = numericType.bodyMetric,
+                color = amountColor,
+            )
         }
-
-        Spacer(modifier = Modifier.width(10.dp))
-
-        val amountColor = if (transaction.type == TransactionType.INCOME) {
-            valryColors.positive
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        }
-
-        Text(
-            text = CurrencyFormatter.formatRupiah(
-                amount = transaction.amount,
-                type = transaction.type,
-                includePlusForIncome = true,
-            ),
-            style = numericType.bodyMetric,
-            color = amountColor,
-        )
     }
 }

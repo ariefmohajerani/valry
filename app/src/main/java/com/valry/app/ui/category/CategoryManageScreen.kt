@@ -1,7 +1,6 @@
 package com.valry.app.ui.category
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -30,7 +29,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,18 +44,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.icon.CategoryCatalog
+import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.designsystem.theme.categoryExpressiveShape
+import com.valry.app.core.designsystem.theme.groupedItemShape
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.TransactionType
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CategoryManageScreen(
     viewModel: CategoryViewModel,
@@ -78,10 +82,13 @@ fun CategoryManageScreen(
             top = 12.dp,
             bottom = bottomNavReserve,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item(key = "category_header") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -112,13 +119,13 @@ fun CategoryManageScreen(
                                 onClick = { onCreateCategoryClick(state.selectedType) },
                             )
                             .semantics { role = Role.Button },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(22.dp),
                         color = MaterialTheme.colorScheme.primary,
                     ) {
                         Row(
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -137,56 +144,15 @@ fun CategoryManageScreen(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                    ),
+                ExpressiveSegmentedControl(
+                    items = TransactionType.entries,
+                    selectedItem = state.selectedType,
+                    onItemSelected = viewModel::selectType,
+                    label = { it.label },
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        TransactionType.entries.forEach { type ->
-                            val isSelected = type == state.selectedType
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        if (isSelected) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            androidx.compose.ui.graphics.Color.Transparent
-                                        },
-                                    )
-                                    .tactilePress(onClick = { viewModel.selectType(type) })
-                                    .semantics {
-                                        role = Role.Tab
-                                        selected = isSelected
-                                    }
-                                    .padding(vertical = 9.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = type.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
+                )
             }
         }
 
@@ -194,12 +160,8 @@ fun CategoryManageScreen(
             item(key = "categories_loading") {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                    ),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     Row(
                         modifier = Modifier
@@ -208,10 +170,7 @@ fun CategoryManageScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.5.dp,
-                        )
+                        ContainedLoadingIndicator(modifier = Modifier.size(38.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "Memuat daftar kategori...",
@@ -225,12 +184,8 @@ fun CategoryManageScreen(
             item(key = "categories_empty") {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                    ),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     Column(
                         modifier = Modifier
@@ -253,13 +208,20 @@ fun CategoryManageScreen(
                 }
             }
         } else {
-            items(
+            itemsIndexed(
                 items = state.activeCategories,
-                key = { it.id },
-            ) { category ->
+                key = { _, category -> category.id },
+            ) { index, category ->
                 val canDelete = state.activeCategories.size > 1
+                val rowShape = groupedItemShape(
+                    index = index,
+                    count = state.activeCategories.size,
+                    outerRadius = 26.dp,
+                    innerRadius = 6.dp,
+                )
                 CategoryRowCard(
                     category = category,
+                    shape = rowShape,
                     canDelete = canDelete,
                     onEditClick = { onEditCategoryClick(category) },
                     onDeleteClick = {
@@ -268,21 +230,20 @@ fun CategoryManageScreen(
                             onResultMessage = onShowMessage,
                         )
                     },
+                    modifier = Modifier.animateItem(
+                        placementSpec = MotionSpecs.PlacementSpring,
+                    ),
                 )
             }
         }
 
         if (state.archivedCategories.isNotEmpty()) {
             item(key = "archived_section") {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                    ),
+                    shape = RoundedCornerShape(26.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -290,7 +251,7 @@ fun CategoryManageScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .tactilePress(onClick = viewModel::toggleArchivedExpanded)
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -316,11 +277,18 @@ fun CategoryManageScreen(
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp)
                                     .padding(bottom = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                state.archivedCategories.forEach { archived ->
+                                state.archivedCategories.forEachIndexed { index, archived ->
+                                    val archivedShape = groupedItemShape(
+                                        index = index,
+                                        count = state.archivedCategories.size,
+                                        outerRadius = 18.dp,
+                                        innerRadius = 6.dp,
+                                    )
                                     ArchivedCategoryRow(
                                         category = archived,
+                                        shape = archivedShape,
                                         onRestoreClick = {
                                             viewModel.restoreCategory(
                                                 category = archived,
@@ -341,33 +309,35 @@ fun CategoryManageScreen(
 @Composable
 private fun CategoryRowCard(
     category: Category,
+    shape: RoundedCornerShape,
     canDelete: Boolean,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val isDark = ValryThemeTokens.colors.isDark
     val colorToken = CategoryCatalog.colorFor(category.colorKey)
     val accent = colorToken.accent(isDark)
     val container = colorToken.container(isDark)
+    val badgeShape = categoryExpressiveShape(category.iconKey)
 
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .tactilePress(onClick = onEditClick),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            .tactilePress(pressedScale = 0.985f, onClick = onEditClick),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 8.dp, top = 11.dp, bottom = 11.dp),
+                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(44.dp)
+                    .clip(badgeShape)
                     .background(container),
                 contentAlignment = Alignment.Center,
             ) {
@@ -422,14 +392,16 @@ private fun CategoryRowCard(
 @Composable
 private fun ArchivedCategoryRow(
     category: Category,
+    shape: RoundedCornerShape,
     onRestoreClick: () -> Unit,
 ) {
     val isDark = ValryThemeTokens.colors.isDark
     val colorToken = CategoryCatalog.colorFor(category.colorKey)
+    val badgeShape = categoryExpressiveShape(category.iconKey)
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
             modifier = Modifier
@@ -439,15 +411,15 @@ private fun ArchivedCategoryRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colorToken.container(isDark).copy(alpha = 0.65f)),
+                    .size(36.dp)
+                    .clip(badgeShape)
+                    .background(colorToken.container(isDark)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = CategoryCatalog.iconFor(category.iconKey),
                     contentDescription = null,
-                    tint = colorToken.accent(isDark).copy(alpha = 0.7f),
+                    tint = colorToken.accent(isDark),
                     modifier = Modifier.size(18.dp),
                 )
             }

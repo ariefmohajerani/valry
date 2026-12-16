@@ -8,7 +8,7 @@ import kotlin.math.abs
 object CurrencyFormatter {
     const val MAX_AMOUNT: Long = 999_999_999_999L
 
-    private val indonesianLocale = Locale("in", "ID")
+    private val indonesianLocale = Locale.forLanguageTag("id-ID")
 
     private fun groupedInteger(value: Long): String {
         val nf = NumberFormat.getIntegerInstance(indonesianLocale)

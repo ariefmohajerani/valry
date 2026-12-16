@@ -1,10 +1,14 @@
 package com.valry.app.ui.transaction.components
 
-import androidx.compose.foundation.BorderStroke
+import android.animation.ValueAnimator
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,13 +27,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 
@@ -58,31 +65,11 @@ fun TactileAmountKeypad(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             quickIncrements.forEach { (amount, label) ->
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 44.dp)
-                        .tactilePress(withHaptic = true, onClick = { onQuickIncrementTap(amount) }),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-                    ),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = ValryThemeTokens.numeric.labelMetric,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
+                QuickIncrementChip(
+                    label = label,
+                    onClick = { onQuickIncrementTap(amount) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
@@ -133,23 +120,116 @@ fun TactileAmountKeypad(
 }
 
 @Composable
+private fun QuickIncrementChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val animatedCorner by animateDpAsState(
+        targetValue = if (isPressed) 22.dp else 14.dp,
+        animationSpec = MotionSpecs.ShapeMorphSpring,
+        label = "quick_chip_corner",
+    )
+    val cornerRadius = if (animationsEnabled) animatedCorner else 14.dp
+    val containerColor by animateColorAsState(
+        targetValue = if (isPressed) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "quick_chip_bg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isPressed) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "quick_chip_fg",
+    )
+
+    Surface(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .tactilePress(
+                withHaptic = true,
+                interactionSource = interactionSource,
+                onClick = onClick,
+            ),
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
+    ) {
+        Box(
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = ValryThemeTokens.numeric.labelMetric,
+                color = contentColor,
+            )
+        }
+    }
+}
+
+@Composable
 private fun KeypadButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val animatedCorner by animateDpAsState(
+        targetValue = if (isPressed) 27.dp else 18.dp,
+        animationSpec = MotionSpecs.ShapeMorphSpring,
+        label = "keypad_corner",
+    )
+    val cornerRadius = if (animationsEnabled) animatedCorner else 18.dp
+    val keyBg by animateColorAsState(
+        targetValue = if (isPressed) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "keypad_bg",
+    )
+    val keyFg by animateColorAsState(
+        targetValue = if (isPressed) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "keypad_fg",
+    )
+
     Surface(
         modifier = modifier
-            .height(52.dp)
-            .tactilePress(pressedScale = 0.93f, withHaptic = true, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+            .height(54.dp)
+            .tactilePress(
+                pressedScale = 0.94f,
+                withHaptic = true,
+                interactionSource = interactionSource,
+                onClick = onClick,
+            ),
+        shape = RoundedCornerShape(cornerRadius),
+        color = keyBg,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
                 style = ValryThemeTokens.numeric.keypadDigit,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = keyFg,
             )
         }
     }
@@ -163,12 +243,29 @@ private fun BackspaceKeypadButton(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val animatedCorner by animateDpAsState(
+        targetValue = if (isPressed) 27.dp else 22.dp,
+        animationSpec = MotionSpecs.ShapeMorphSpring,
+        label = "backspace_corner",
+    )
+    val cornerRadius = if (animationsEnabled) animatedCorner else 22.dp
+    val scale by animateFloatAsState(
+        targetValue = if (animationsEnabled && isPressed) 0.94f else 1f,
+        animationSpec = MotionSpecs.SnappySpring,
+        label = "backspace_scale",
+    )
 
     Surface(
         modifier = modifier
-            .height(52.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .height(54.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(cornerRadius))
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -181,14 +278,14 @@ private fun BackspaceKeypadButton(
                     onLongClick()
                 },
             ),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(cornerRadius),
+        color = MaterialTheme.colorScheme.secondaryContainer,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.Backspace,
                 contentDescription = "Hapus digit",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(22.dp),
             )
         }

@@ -16,6 +16,8 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 
 object MotionSpecs {
     val SpatialSpring = spring<Float>(
@@ -38,6 +40,46 @@ object MotionSpecs {
         stiffness = Spring.StiffnessMediumLow,
     )
 
+    val TabSpatialFloatSpring: SpringSpec<Float> = spring(
+        dampingRatio = 0.82f,
+        stiffness = 340f,
+    )
+
+    val TabSpatialOffsetSpring: SpringSpec<IntOffset> = spring(
+        dampingRatio = 0.82f,
+        stiffness = 340f,
+    )
+
+    val TabEffectsSpring: SpringSpec<Float> = spring(
+        dampingRatio = 1f,
+        stiffness = 500f,
+    )
+
+    val LiquidPillLeadSpring: SpringSpec<Dp> = spring(
+        dampingRatio = 0.74f,
+        stiffness = 460f,
+    )
+
+    val LiquidPillTrailSpring: SpringSpec<Dp> = spring(
+        dampingRatio = 0.82f,
+        stiffness = 300f,
+    )
+
+    val ShapeMorphSpring: SpringSpec<Dp> = spring(
+        dampingRatio = 0.72f,
+        stiffness = 520f,
+    )
+
+    val PlacementSpring: SpringSpec<IntOffset> = spring(
+        dampingRatio = 0.80f,
+        stiffness = 380f,
+    )
+
+    val DigitRollSpring: SpringSpec<IntOffset> = spring(
+        dampingRatio = 0.78f,
+        stiffness = 520f,
+    )
+
     fun <T> spatialSpring(): SpringSpec<T> = spring(
         dampingRatio = 0.78f,
         stiffness = 420f,
@@ -53,10 +95,11 @@ fun Modifier.tactilePress(
     enabled: Boolean = true,
     pressedScale: Float = 0.96f,
     withHaptic: Boolean = false,
+    interactionSource: MutableInteractionSource? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val resolvedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
+    val isPressed by resolvedInteractionSource.collectIsPressedAsState()
     val haptic = LocalHapticFeedback.current
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val targetScale = if (animationsEnabled && isPressed && enabled) pressedScale else 1f
@@ -72,7 +115,7 @@ fun Modifier.tactilePress(
             scaleY = scale
         }
         .clickable(
-            interactionSource = interactionSource,
+            interactionSource = resolvedInteractionSource,
             indication = LocalIndication.current,
             enabled = enabled,
             onClick = {

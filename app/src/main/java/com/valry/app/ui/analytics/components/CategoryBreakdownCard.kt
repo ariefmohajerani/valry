@@ -1,9 +1,18 @@
 package com.valry.app.ui.analytics.components
 
 import android.animation.ValueAnimator
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -38,6 +47,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,6 +58,8 @@ import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.designsystem.theme.categoryExpressiveShape
+import com.valry.app.core.designsystem.theme.groupedItemShape
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.domain.model.CategorySpendSlice
 import com.valry.app.domain.model.TransactionType
@@ -106,9 +121,8 @@ fun CategoryBreakdownCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
@@ -141,20 +155,21 @@ fun CategoryBreakdownCard(
                     Surface(
                         modifier = Modifier
                             .heightIn(min = 44.dp)
-                            .tactilePress(onClick = { onSelectCategory(null) }),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            .tactilePress(withHaptic = true, onClick = { onSelectCategory(null) })
+                            .semantics { role = Role.Button },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
                     ) {
                         Box(
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = "Reset",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                         }
                     }
@@ -225,7 +240,7 @@ fun CategoryBreakdownCard(
                             val arcTopLeft = Offset(inset, inset)
 
                             drawArc(
-                                color = baseRingTrackColor.copy(alpha = 0.45f),
+                                color = baseRingTrackColor.copy(alpha = 0.65f),
                                 startAngle = 0f,
                                 sweepAngle = 360f,
                                 useCenter = false,
@@ -259,48 +274,66 @@ fun CategoryBreakdownCard(
                             }
                         }
 
-                        Column(
-                            modifier = Modifier.padding(horizontal = 36.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            if (selectedSlice != null) {
-                                val pct = (selectedSlice.percentage * 100f).roundToInt()
-                                Text(
-                                    text = selectedSlice.category.name,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Text(
-                                    text = "$pct%",
-                                    style = numericType.headlineMetric,
-                                    color = CategoryCatalog
-                                        .colorFor(selectedSlice.category.colorKey)
-                                        .accent(valryColors.isDark),
-                                )
-                                Text(
-                                    text = CurrencyFormatter.formatCompactRupiah(selectedSlice.amount),
-                                    style = numericType.labelMetric,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            } else {
-                                Text(
-                                    text = "Total",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = CurrencyFormatter.formatCompactRupiah(totalAmount),
-                                    style = numericType.headlineMetric,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "${slices.size} kategori",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                        AnimatedContent(
+                            targetState = selectedSlice,
+                            transitionSpec = {
+                                if (!animationsEnabled) {
+                                    EnterTransition.None togetherWith ExitTransition.None
+                                } else {
+                                    (fadeIn(MotionSpecs.TabEffectsSpring) +
+                                        scaleIn(initialScale = 0.90f, animationSpec = MotionSpecs.TabSpatialFloatSpring))
+                                        .togetherWith(
+                                            fadeOut(MotionSpecs.TabEffectsSpring) +
+                                                scaleOut(targetScale = 0.92f, animationSpec = MotionSpecs.TabSpatialFloatSpring),
+                                        )
+                                        .using(SizeTransform(clip = false))
+                                }
+                            },
+                            label = "donut_center_readout",
+                        ) { activeSlice ->
+                            Column(
+                                modifier = Modifier.padding(horizontal = 36.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                if (activeSlice != null) {
+                                    val pct = (activeSlice.percentage * 100f).roundToInt()
+                                    Text(
+                                        text = activeSlice.category.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text(
+                                        text = "$pct%",
+                                        style = numericType.headlineMetric,
+                                        color = CategoryCatalog
+                                            .colorFor(activeSlice.category.colorKey)
+                                            .accent(valryColors.isDark),
+                                    )
+                                    Text(
+                                        text = CurrencyFormatter.formatCompactRupiah(activeSlice.amount),
+                                        style = numericType.labelMetric,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Total",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = CurrencyFormatter.formatCompactRupiah(totalAmount),
+                                        style = numericType.headlineMetric,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "${slices.size} kategori",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
@@ -308,10 +341,17 @@ fun CategoryBreakdownCard(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    slices.forEach { slice ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    slices.forEachIndexed { index, slice ->
+                        val rowShape = groupedItemShape(
+                            index = index,
+                            count = slices.size,
+                            outerRadius = 22.dp,
+                            innerRadius = 6.dp,
+                        )
                         CategorySliceRow(
                             slice = slice,
+                            shape = rowShape,
                             isSelected = slice.category.id == selectedCategoryId,
                             dimmed = selectedCategoryId != null && slice.category.id != selectedCategoryId,
                             onClick = { onSelectCategory(slice.category.id) },
@@ -326,6 +366,7 @@ fun CategoryBreakdownCard(
 @Composable
 private fun CategorySliceRow(
     slice: CategorySpendSlice,
+    shape: RoundedCornerShape,
     isSelected: Boolean,
     dimmed: Boolean,
     onClick: () -> Unit,
@@ -335,35 +376,37 @@ private fun CategorySliceRow(
     val colorToken = CategoryCatalog.colorFor(slice.category.colorKey)
     val accent = colorToken.accent(valryColors.isDark)
     val container = colorToken.container(valryColors.isDark)
+    val badgeShape = categoryExpressiveShape(slice.category.iconKey)
 
     val animatedFraction by animateFloatAsState(
         targetValue = slice.percentage.coerceIn(0f, 1f),
         animationSpec = MotionSpecs.ChartMorphSpring,
         label = "slice_bar_fraction",
     )
+    val rowBg by animateColorAsState(
+        targetValue = if (isSelected) container else MaterialTheme.colorScheme.surfaceContainer,
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "slice_row_bg",
+    )
 
     val pct = (slice.percentage * 100f).roundToInt().coerceIn(0, 100)
+    val titleColor = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .tactilePress(withHaptic = true, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) {
-            container.copy(alpha = 0.45f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = if (dimmed) 0.55f else 0.85f)
-        },
-        border = if (isSelected) {
-            BorderStroke(1.25.dp, accent.copy(alpha = 0.7f))
-        } else {
-            null
-        },
+            .tactilePress(withHaptic = true, onClick = onClick)
+            .semantics {
+                role = Role.RadioButton
+                selected = isSelected
+            },
+        shape = shape,
+        color = rowBg,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -372,9 +415,11 @@ private fun CategorySliceRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(container),
+                        .size(36.dp)
+                        .clip(badgeShape)
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.surfaceContainerLow else container,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -391,7 +436,7 @@ private fun CategorySliceRow(
                     Text(
                         text = slice.category.name,
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dimmed) 0.6f else 1f),
+                        color = titleColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -405,14 +450,14 @@ private fun CategorySliceRow(
                 Text(
                     text = CurrencyFormatter.formatRupiah(slice.amount),
                     style = numericType.bodyMetric,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dimmed) 0.6f else 1f),
+                    color = titleColor,
                 )
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp)
+                    .height(6.dp)
                     .clip(RoundedCornerShape(100.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
@@ -421,7 +466,7 @@ private fun CategorySliceRow(
                         .fillMaxWidth(animatedFraction)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(100.dp))
-                        .background(accent.copy(alpha = if (dimmed) 0.35f else 1f)),
+                        .background(accent.copy(alpha = if (dimmed) 0.45f else 1f)),
                 )
             }
         }

@@ -1,7 +1,6 @@
 package com.valry.app.ui.home.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,22 +11,33 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.valry.app.core.designsystem.component.AnimatedHeroAmount
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.ui.home.CashflowSummary
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CashflowSummaryHeader(
     summary: CashflowSummary,
@@ -43,103 +53,146 @@ fun CashflowSummaryHeader(
         label = "expense_pace_ratio",
     )
 
-    Surface(
+    val topHeroShape = RoundedCornerShape(
+        topStart = 28.dp,
+        topEnd = 28.dp,
+        bottomStart = 8.dp,
+        bottomEnd = 8.dp,
+    )
+    val leftTileShape = RoundedCornerShape(
+        topStart = 8.dp,
+        topEnd = 8.dp,
+        bottomStart = 28.dp,
+        bottomEnd = 8.dp,
+    )
+    val rightTileShape = RoundedCornerShape(
+        topStart = 8.dp,
+        topEnd = 8.dp,
+        bottomStart = 8.dp,
+        bottomEnd = 28.dp,
+    )
+
+    Column(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = topHeroShape,
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
             ) {
-                Text(
-                    text = "Pengeluaran · $monthLabel",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(MaterialShapes.SoftBurst.toShape())
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AccountBalanceWallet,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Pengeluaran · $monthLabel",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = if (isNetPositive) {
+                            valryColors.positiveContainer
+                        } else {
+                            valryColors.negativeContainer
+                        },
+                    ) {
+                        Text(
+                            text = "Sisa ${CurrencyFormatter.formatSignedNetRupiah(summary.netBalance)}",
+                            style = numericType.labelMetric,
+                            color = if (isNetPositive) valryColors.positive else valryColors.negative,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                AnimatedHeroAmount(
+                    amount = summary.totalExpense,
+                    formattedText = CurrencyFormatter.formatRupiah(summary.totalExpense),
+                    style = numericType.displayHero,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(100.dp),
-                    color = if (isNetPositive) {
-                        valryColors.positiveContainer
-                    } else {
-                        valryColors.negativeContainer
-                    },
-                ) {
-                    Text(
-                        text = "Sisa ${CurrencyFormatter.formatSignedNetRupiah(summary.netBalance)}",
-                        style = numericType.labelMetric,
-                        color = if (isNetPositive) valryColors.positive else valryColors.negative,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = CurrencyFormatter.formatRupiah(summary.totalExpense),
-                style = numericType.displayHero,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            if (summary.totalIncome > 0L || summary.totalExpense > 0L) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(100.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                ) {
-                    val barColor = if (summary.expenseRatio > 1f) {
-                        valryColors.negative
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    }
+                if (summary.totalIncome > 0L || summary.totalExpense > 0L) {
+                    Spacer(modifier = Modifier.height(14.dp))
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(animatedRatio)
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .height(8.dp)
                             .clip(RoundedCornerShape(100.dp))
-                            .background(barColor),
-                    )
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    ) {
+                        val barColor = if (summary.expenseRatio > 1f) {
+                            valryColors.negative
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(animatedRatio)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(barColor),
+                        )
+                    }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MetricSubTile(
-                    label = "Pemasukan",
-                    value = CurrencyFormatter.formatRupiah(summary.totalIncome),
-                    accentColor = valryColors.positive,
-                    modifier = Modifier.weight(1f),
-                )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(34.dp)
-                        .align(Alignment.CenterVertically)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                )
-                MetricSubTile(
-                    label = "Rata-rata / Hari",
-                    value = CurrencyFormatter.formatRupiah(summary.dailyAverageExpense),
-                    accentColor = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            MetricSubTile(
+                label = "Pemasukan",
+                amount = summary.totalIncome,
+                formattedValue = CurrencyFormatter.formatRupiah(summary.totalIncome),
+                accentColor = valryColors.positive,
+                shape = leftTileShape,
+                modifier = Modifier.weight(1f),
+            )
+            MetricSubTile(
+                label = "Rata-rata / Hari",
+                amount = summary.dailyAverageExpense,
+                formattedValue = CurrencyFormatter.formatRupiah(summary.dailyAverageExpense),
+                accentColor = MaterialTheme.colorScheme.onSurface,
+                shape = rightTileShape,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -147,21 +200,36 @@ fun CashflowSummaryHeader(
 @Composable
 private fun MetricSubTile(
     label: String,
-    value: String,
-    accentColor: androidx.compose.ui.graphics.Color,
+    amount: Long,
+    formattedValue: String,
+    accentColor: Color,
+    shape: RoundedCornerShape,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = value,
-            style = ValryThemeTokens.numeric.titleMetric,
-            color = accentColor,
-        )
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            AnimatedHeroAmount(
+                amount = amount,
+                formattedText = formattedValue,
+                style = ValryThemeTokens.numeric.titleMetric,
+                color = accentColor,
+            )
+        }
     }
 }

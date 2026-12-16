@@ -1,10 +1,16 @@
 package com.valry.app.ui.analytics.components
 
 import android.animation.ValueAnimator
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -88,13 +94,12 @@ fun SpendingTrendChart(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     val labelMutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val surfaceBgColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    val surfaceBgColor = MaterialTheme.colorScheme.surfaceContainerLow
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(28.dp),
         color = surfaceBgColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
     ) {
         Column(
             modifier = Modifier
@@ -106,7 +111,7 @@ fun SpendingTrendChart(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (focusType == TransactionType.EXPENSE) {
                             "Tren Pengeluaran Harian"
@@ -148,19 +153,27 @@ fun SpendingTrendChart(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 val activePoint = scrubbedIndex?.let { idx -> points.getOrNull(idx) }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = activePoint != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    if (activePoint != null) {
+                AnimatedContent(
+                    targetState = activePoint,
+                    transitionSpec = {
+                        if (!animationsEnabled) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            (fadeIn(MotionSpecs.TabEffectsSpring) +
+                                scaleIn(initialScale = 0.96f, animationSpec = MotionSpecs.TabSpatialFloatSpring))
+                                .togetherWith(
+                                    fadeOut(MotionSpecs.TabEffectsSpring) +
+                                        scaleOut(targetScale = 0.96f, animationSpec = MotionSpecs.TabSpatialFloatSpring),
+                                )
+                                .using(SizeTransform(clip = false))
+                        }
+                    },
+                    label = "scrub_banner_transition",
+                ) { point ->
+                    if (point != null) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -168,30 +181,28 @@ fun SpendingTrendChart(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = activePoint.fullDateLabel,
+                                    text = point.fullDateLabel,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    text = CurrencyFormatter.formatRupiah(activePoint.amount),
+                                    text = CurrencyFormatter.formatRupiah(point.amount),
                                     style = numericType.bodyMetric,
                                     color = accentColor,
                                 )
                             }
                         }
+                    } else {
+                        Text(
+                            text = if (dailyAverage > 0L) {
+                                "Rata-rata harian: ${CurrencyFormatter.formatRupiah(dailyAverage)}"
+                            } else {
+                                "Belum ada aktivitas pada rentang ini"
+                            },
+                            style = numericType.labelMetric,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                }
-
-                if (activePoint == null) {
-                    Text(
-                        text = if (dailyAverage > 0L) {
-                            "Rata-rata harian: ${CurrencyFormatter.formatRupiah(dailyAverage)}"
-                        } else {
-                            "Belum ada aktivitas pada rentang ini"
-                        },
-                        style = numericType.labelMetric,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
 

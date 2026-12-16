@@ -1,8 +1,14 @@
 package com.valry.app.ui
 
-import androidx.compose.animation.core.tween
+import android.animation.ValueAnimator
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,13 +29,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -57,15 +65,24 @@ private data class CategoryEditorRequest(
     val linkToTransactionSheet: Boolean,
 )
 
+private fun NavDestination?.tabOrder(): Int = when {
+    this?.hasRoute(InsightsRoute::class) == true -> 1
+    this?.hasRoute(CategoriesRoute::class) == true -> 2
+    else -> 0
+}
+
 @Composable
 fun ValryRootScreen(
     modifier: Modifier = Modifier,
+    isDynamicColorEnabled: Boolean = false,
+    onToggleDynamicColor: (Boolean) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val hazeState = rememberHazeState()
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     val homeViewModel: HomeViewModel = hiltViewModel()
     val analyticsViewModel: AnalyticsViewModel = hiltViewModel()
@@ -119,8 +136,40 @@ fun ValryRootScreen(
         NavHost(
             navController = navController,
             startDestination = JournalRoute,
-            enterTransition = { fadeIn(animationSpec = tween(200)) },
-            exitTransition = { fadeOut(animationSpec = tween(160)) },
+            enterTransition = {
+                if (!animationsEnabled) {
+                    EnterTransition.None
+                } else {
+                    val direction = if (targetState.destination.tabOrder() >= initialState.destination.tabOrder()) {
+                        1
+                    } else {
+                        -1
+                    }
+                    slideInHorizontally(animationSpec = MotionSpecs.TabSpatialOffsetSpring) { width ->
+                        (width * 0.18f * direction).toInt()
+                    } + fadeIn(animationSpec = MotionSpecs.TabEffectsSpring) + scaleIn(
+                        initialScale = 0.965f,
+                        animationSpec = MotionSpecs.TabSpatialFloatSpring,
+                    )
+                }
+            },
+            exitTransition = {
+                if (!animationsEnabled) {
+                    ExitTransition.None
+                } else {
+                    val direction = if (targetState.destination.tabOrder() >= initialState.destination.tabOrder()) {
+                        1
+                    } else {
+                        -1
+                    }
+                    slideOutHorizontally(animationSpec = MotionSpecs.TabSpatialOffsetSpring) { width ->
+                        (-width * 0.14f * direction).toInt()
+                    } + fadeOut(animationSpec = MotionSpecs.TabEffectsSpring) + scaleOut(
+                        targetScale = 0.975f,
+                        animationSpec = MotionSpecs.TabSpatialFloatSpring,
+                    )
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState),
@@ -128,6 +177,18 @@ fun ValryRootScreen(
             composable<JournalRoute> {
                 HomeScreen(
                     viewModel = homeViewModel,
+                    isDynamicColorEnabled = isDynamicColorEnabled,
+                    onToggleDynamicColor = {
+                        val next = !isDynamicColorEnabled
+                        onToggleDynamicColor(next)
+                        showInfoSnackbar(
+                            if (next) {
+                                "Warna mengikuti tema Android (Material You)"
+                            } else {
+                                "Menggunakan palet M3 Expressive Valry"
+                            },
+                        )
+                    },
                     onAddFirstTransaction = ::openQuickAdd,
                     onEditTransaction = ::openEditTransaction,
                     onTransactionDeleted = ::showUndoDeleteSnackbar,
@@ -182,6 +243,7 @@ fun ValryRootScreen(
         GlassBottomDock(
             hazeState = hazeState,
             selectedTab = selectedTab,
+            isQuickAddExpanded = showTransactionSheet,
             onSelectTab = { tab ->
                 if (tab != selectedTab) {
                     navController.navigate(tab.route) {
