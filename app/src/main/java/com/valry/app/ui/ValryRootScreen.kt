@@ -30,7 +30,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.valry.app.core.designsystem.glass.LiquidGlassHost
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -48,6 +47,8 @@ import com.valry.app.ui.navigation.JournalRoute
 import com.valry.app.ui.navigation.ValryTab
 import com.valry.app.ui.transaction.AddEditTransactionSheet
 import com.valry.app.ui.transaction.TransactionSheetViewModel
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
 private data class CategoryEditorRequest(
@@ -64,6 +65,7 @@ fun ValryRootScreen(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val hazeState = rememberHazeState()
 
     val homeViewModel: HomeViewModel = hiltViewModel()
     val analyticsViewModel: AnalyticsViewModel = hiltViewModel()
@@ -114,88 +116,86 @@ fun ValryRootScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        LiquidGlassHost(
-            modifier = Modifier.fillMaxSize(),
-            overlays = {
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = 92.dp, start = 18.dp, end = 18.dp),
-                ) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        shape = RoundedCornerShape(18.dp),
-                        containerColor = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                        actionColor = MaterialTheme.colorScheme.inversePrimary,
-                    )
-                }
-
-                GlassBottomDock(
-                    selectedTab = selectedTab,
-                    onSelectTab = { tab ->
-                        if (tab != selectedTab) {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    },
-                    onQuickAddClick = ::openQuickAdd,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            },
+        NavHost(
+            navController = navController,
+            startDestination = JournalRoute,
+            enterTransition = { fadeIn(animationSpec = tween(200)) },
+            exitTransition = { fadeOut(animationSpec = tween(160)) },
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState),
         ) {
-            NavHost(
-                navController = navController,
-                startDestination = JournalRoute,
-                enterTransition = { fadeIn(animationSpec = tween(200)) },
-                exitTransition = { fadeOut(animationSpec = tween(160)) },
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                composable<JournalRoute> {
-                    HomeScreen(
-                        viewModel = homeViewModel,
-                        onAddFirstTransaction = ::openQuickAdd,
-                        onEditTransaction = ::openEditTransaction,
-                        onTransactionDeleted = ::showUndoDeleteSnackbar,
-                    )
-                }
+            composable<JournalRoute> {
+                HomeScreen(
+                    viewModel = homeViewModel,
+                    onAddFirstTransaction = ::openQuickAdd,
+                    onEditTransaction = ::openEditTransaction,
+                    onTransactionDeleted = ::showUndoDeleteSnackbar,
+                )
+            }
 
-                composable<InsightsRoute> {
-                    AnalyticsScreen(
-                        viewModel = analyticsViewModel,
-                        onEditTransaction = ::openEditTransaction,
-                    )
-                }
+            composable<InsightsRoute> {
+                AnalyticsScreen(
+                    viewModel = analyticsViewModel,
+                    onEditTransaction = ::openEditTransaction,
+                )
+            }
 
-                composable<CategoriesRoute> {
-                    CategoryManageScreen(
-                        viewModel = categoryViewModel,
-                        onCreateCategoryClick = { type ->
-                            categoryEditorRequest = CategoryEditorRequest(
-                                editingCategory = null,
-                                initialType = type,
-                                linkToTransactionSheet = false,
-                            )
-                        },
-                        onEditCategoryClick = { cat ->
-                            categoryEditorRequest = CategoryEditorRequest(
-                                editingCategory = cat,
-                                initialType = cat.type,
-                                linkToTransactionSheet = false,
-                            )
-                        },
-                        onShowMessage = ::showInfoSnackbar,
-                    )
-                }
+            composable<CategoriesRoute> {
+                CategoryManageScreen(
+                    viewModel = categoryViewModel,
+                    onCreateCategoryClick = { type ->
+                        categoryEditorRequest = CategoryEditorRequest(
+                            editingCategory = null,
+                            initialType = type,
+                            linkToTransactionSheet = false,
+                        )
+                    },
+                    onEditCategoryClick = { cat ->
+                        categoryEditorRequest = CategoryEditorRequest(
+                            editingCategory = cat,
+                            initialType = cat.type,
+                            linkToTransactionSheet = false,
+                        )
+                    },
+                    onShowMessage = ::showInfoSnackbar,
+                )
             }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 92.dp, start = 18.dp, end = 18.dp),
+        ) { data ->
+            Snackbar(
+                snackbarData = data,
+                shape = RoundedCornerShape(18.dp),
+                containerColor = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                actionColor = MaterialTheme.colorScheme.inversePrimary,
+            )
+        }
+
+        GlassBottomDock(
+            hazeState = hazeState,
+            selectedTab = selectedTab,
+            onSelectTab = { tab ->
+                if (tab != selectedTab) {
+                    navController.navigate(tab.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            },
+            onQuickAddClick = ::openQuickAdd,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
 
         if (showTransactionSheet) {
             AddEditTransactionSheet(
