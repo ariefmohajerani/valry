@@ -1,0 +1,50 @@
+package com.valry.app.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.valry.app.data.local.entity.TransactionEntity
+import com.valry.app.data.local.entity.TransactionWithCategory
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TransactionDao {
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE epochDay BETWEEN :startEpochDay AND :endEpochDay
+        ORDER BY epochDay DESC, createdAtMillis DESC
+        """,
+    )
+    fun observeTransactionsInRange(
+        startEpochDay: Long,
+        endEpochDay: Long,
+    ): Flow<List<TransactionWithCategory>>
+
+    @Transaction
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    suspend fun getTransactionById(id: Long): TransactionWithCategory?
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :categoryId")
+    suspend fun countByCategoryId(categoryId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM transactions")
+    suspend fun countAll(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransaction(transaction: TransactionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(transactions: List<TransactionEntity>)
+
+    @Update
+    suspend fun updateTransaction(transaction: TransactionEntity)
+
+    @Query("DELETE FROM transactions WHERE id = :id")
+    suspend fun deleteTransactionById(id: Long)
+}

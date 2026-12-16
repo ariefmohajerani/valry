@@ -1,0 +1,414 @@
+package com.valry.app.ui.analytics.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import com.valry.app.core.designsystem.glass.LiquidGlassSurface
+import com.valry.app.core.designsystem.motion.MotionSpecs
+import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.util.CurrencyFormatter
+import com.valry.app.domain.model.DailySpendPoint
+import com.valry.app.domain.model.TransactionType
+import kotlin.math.roundToInt
+
+@Composable
+fun SpendingTrendChart(
+    points: List<DailySpendPoint>,
+    dailyAverage: Long,
+    peakDay: DailySpendPoint?,
+    focusType: TransactionType,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val valryColors = ValryThemeTokens.colors
+    val numericType = ValryThemeTokens.numeric
+    val textMeasurer = rememberTextMeasurer()
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+
+    var scrubbedIndex by remember(points) { mutableStateOf<Int?>(null) }
+
+    val animProgress = remember(points) { Animatable(0f) }
+    LaunchedEffect(points) {
+        animProgress.snapTo(0.12f)
+        animProgress.animateTo(1f, animationSpec = MotionSpecs.ChartMorphSpring)
+    }
+
+    val maxPointAmount = points.maxOfOrNull { it.amount } ?: 0L
+    val chartMax = maxOf(maxPointAmount, dailyAverage, 10_000L)
+
+    val axisTextStyle = MaterialTheme.typography.labelSmall.copy(
+        fontFeatureSettings = "tnum",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val labelMutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val surfaceBgColor = MaterialTheme.colorScheme.surfaceContainerLowest
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(26.dp),
+        color = surfaceBgColor,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = if (focusType == TransactionType.EXPENSE) {
+                            "Tren Pengeluaran Harian"
+                        } else {
+                            "Tren Pemasukan Harian"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Geser atau ketuk grafik untuk detail",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (peakDay != null) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "Puncak · ${peakDay.shortLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = CurrencyFormatter.formatCompactRupiah(peakDay.amount),
+                            style = numericType.titleMetric,
+                            color = accentColor,
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Interactive Liquid Glass Tooltip Capsule
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                val activePoint = scrubbedIndex?.let { idx -> points.getOrNull(idx) }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = activePoint != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    if (activePoint != null) {
+                        LiquidGlassSurface(
+                            shape = RoundedCornerShape(100.dp),
+                            cornerRadiusHint = 20.dp,
+                            elevation = 6.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = activePoint.fullDateLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = CurrencyFormatter.formatRupiah(activePoint.amount),
+                                    style = numericType.bodyMetric,
+                                    color = accentColor,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (activePoint == null) {
+                    Text(
+                        text = if (dailyAverage > 0L) {
+                            "Rata-rata harian: ${CurrencyFormatter.formatRupiah(dailyAverage)}"
+                        } else {
+                            "Belum ada aktivitas pada rentang ini"
+                        },
+                        style = numericType.labelMetric,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            val leftAxisWidthPx = with(density) { 42.dp.toPx() }
+            val rightPadPx = with(density) { 8.dp.toPx() }
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(190.dp)
+                    .pointerInput(points) {
+                        if (points.isEmpty()) return@pointerInput
+                        val chartLeft = leftAxisWidthPx
+                        val chartWidth = (size.width - chartLeft - rightPadPx).coerceAtLeast(1f)
+
+                        fun indexForX(x: Float): Int {
+                            val clamped = ((x - chartLeft) / chartWidth).coerceIn(0f, 1f)
+                            return (clamped * (points.size - 1)).roundToInt().coerceIn(0, points.lastIndex)
+                        }
+
+                        detectTapGestures { offset ->
+                            val tapped = indexForX(offset.x)
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            scrubbedIndex = if (scrubbedIndex == tapped) null else tapped
+                        }
+                    }
+                    .pointerInput(points) {
+                        if (points.isEmpty()) return@pointerInput
+                        val chartLeft = leftAxisWidthPx
+                        val chartWidth = (size.width - chartLeft - rightPadPx).coerceAtLeast(1f)
+
+                        fun indexForX(x: Float): Int {
+                            val clamped = ((x - chartLeft) / chartWidth).coerceIn(0f, 1f)
+                            return (clamped * (points.size - 1)).roundToInt().coerceIn(0, points.lastIndex)
+                        }
+
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                val idx = indexForX(offset.x)
+                                if (scrubbedIndex != idx) {
+                                    scrubbedIndex = idx
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                change.consume()
+                                val idx = indexForX(change.position.x)
+                                if (scrubbedIndex != idx) {
+                                    scrubbedIndex = idx
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            },
+                        )
+                    },
+            ) {
+                if (points.isEmpty()) return@Canvas
+
+                val topPad = 10.dp.toPx()
+                val bottomLabelHeight = 22.dp.toPx()
+                val chartLeft = leftAxisWidthPx
+                val chartRight = size.width - rightPadPx
+                val chartWidth = (chartRight - chartLeft).coerceAtLeast(1f)
+                val chartBottom = size.height - bottomLabelHeight
+                val chartHeight = (chartBottom - topPad).coerceAtLeast(1f)
+
+                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+
+                // Horizontal grid lines + compact Y-axis labels
+                val gridLevels = listOf(0f to 0L, 0.5f to (chartMax / 2L), 1f to chartMax)
+                gridLevels.forEach { (fraction, value) ->
+                    val y = chartBottom - fraction * chartHeight
+                    drawLine(
+                        color = valryColors.chartGrid,
+                        start = Offset(chartLeft, y),
+                        end = Offset(chartRight, y),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = if (fraction > 0f) dashEffect else null,
+                    )
+                    val labelLayout = textMeasurer.measure(
+                        text = CurrencyFormatter.formatCompactRupiah(value),
+                        style = axisTextStyle,
+                    )
+                    drawText(
+                        textLayoutResult = labelLayout,
+                        color = labelMutedColor,
+                        topLeft = Offset(
+                            x = (chartLeft - labelLayout.size.width - 8.dp.toPx()).coerceAtLeast(0f),
+                            y = (y - labelLayout.size.height / 2f).coerceIn(0f, chartBottom - labelLayout.size.height),
+                        ),
+                    )
+                }
+
+                // Daily average reference dashed line
+                if (dailyAverage > 0L) {
+                    val avgFraction = (dailyAverage.toFloat() / chartMax.toFloat()).coerceIn(0f, 1f)
+                    val avgY = chartBottom - avgFraction * chartHeight
+                    drawLine(
+                        color = accentColor.copy(alpha = 0.45f),
+                        start = Offset(chartLeft, avgY),
+                        end = Offset(chartRight, avgY),
+                        strokeWidth = 1.25.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f),
+                    )
+                }
+
+                val progress = animProgress.value
+                val count = points.size
+                val slotWidth = chartWidth / count.toFloat()
+                val barWidth = (slotWidth * 0.62f).coerceIn(2.dp.toPx(), 18.dp.toPx())
+                val barCorner = (barWidth / 2f).coerceAtMost(6.dp.toPx())
+
+                val centers = ArrayList<Offset>(count)
+                points.forEachIndexed { index, pt ->
+                    val ratio = (pt.amount.toFloat() / chartMax.toFloat()).coerceIn(0f, 1f) * progress
+                    val xCenter = if (count == 1) {
+                        chartLeft + chartWidth / 2f
+                    } else {
+                        chartLeft + (index + 0.5f) * slotWidth
+                    }
+                    val barHeight = if (pt.amount > 0L) {
+                        (ratio * chartHeight).coerceAtLeast(4.dp.toPx())
+                    } else {
+                        2.dp.toPx()
+                    }
+                    val topY = chartBottom - barHeight
+                    centers.add(Offset(xCenter, topY))
+
+                    val isScrubbed = scrubbedIndex == index
+                    val barColor = when {
+                        pt.amount == 0L -> valryColors.chartBarMuted.copy(alpha = 0.55f)
+                        scrubbedIndex == null -> accentColor.copy(alpha = 0.72f)
+                        isScrubbed -> accentColor
+                        else -> accentColor.copy(alpha = 0.28f)
+                    }
+
+                    drawRoundRect(
+                        color = barColor,
+                        topLeft = Offset(xCenter - barWidth / 2f, topY),
+                        size = Size(barWidth, barHeight),
+                        cornerRadius = CornerRadius(barCorner, barCorner),
+                    )
+                }
+
+                // Smooth bezier trend line overlay for 7-day / 1-month ranges
+                if (count in 2..35 && points.any { it.amount > 0L }) {
+                    val linePath = Path()
+                    val areaPath = Path()
+                    centers.forEachIndexed { idx, pt ->
+                        if (idx == 0) {
+                            linePath.moveTo(pt.x, pt.y)
+                            areaPath.moveTo(pt.x, chartBottom)
+                            areaPath.lineTo(pt.x, pt.y)
+                        } else {
+                            val prev = centers[idx - 1]
+                            val midX = (prev.x + pt.x) / 2f
+                            linePath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                            areaPath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                        }
+                    }
+                    areaPath.lineTo(centers.last().x, chartBottom)
+                    areaPath.close()
+
+                    drawPath(
+                        path = areaPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = 0.14f),
+                                Color.Transparent,
+                            ),
+                            startY = topPad,
+                            endY = chartBottom,
+                        ),
+                    )
+                    drawPath(
+                        path = linePath,
+                        color = accentColor,
+                        style = Stroke(
+                            width = 2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
+                }
+
+                // Highlight vertical cursor & active halo for scrubbed point
+                val activeIdx = scrubbedIndex
+                if (activeIdx != null && activeIdx in centers.indices) {
+                    val activeCenter = centers[activeIdx]
+                    drawLine(
+                        color = accentColor.copy(alpha = 0.35f),
+                        start = Offset(activeCenter.x, topPad),
+                        end = Offset(activeCenter.x, chartBottom),
+                        strokeWidth = 1.25.dp.toPx(),
+                    )
+                    drawCircle(
+                        color = surfaceBgColor,
+                        radius = 6.dp.toPx(),
+                        center = activeCenter,
+                    )
+                    drawCircle(
+                        color = accentColor,
+                        radius = 4.dp.toPx(),
+                        center = activeCenter,
+                    )
+                }
+
+                // Bottom X-axis date labels (start, mid, end)
+                val xIndices = linkedSetOf(0, count / 2, count - 1)
+                xIndices.forEach { idx ->
+                    val point = points[idx]
+                    val xCenter = centers[idx].x
+                    val layout = textMeasurer.measure(point.shortLabel, axisTextStyle)
+                    val desiredX = (xCenter - layout.size.width / 2f)
+                        .coerceIn(chartLeft, (chartRight - layout.size.width).coerceAtLeast(chartLeft))
+                    drawText(
+                        textLayoutResult = layout,
+                        color = labelMutedColor,
+                        topLeft = Offset(desiredX, chartBottom + 6.dp.toPx()),
+                    )
+                }
+            }
+        }
+    }
+}
