@@ -1,19 +1,8 @@
 package com.valry.app.core.designsystem.component
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -49,12 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.motion.MotionSpecs
-
-@Immutable
-private data class HeroAmountState(
-    val amount: Long,
-    val formattedText: String,
-)
 
 @Composable
 fun <T> ExpressiveSegmentedControl(
@@ -167,40 +149,14 @@ fun AnimatedHeroAmount(
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
-    maxLines: Int = 1,
+    @Suppress("UNUSED_PARAMETER") maxLines: Int = 1,
 ) {
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    val displayState = remember(amount, formattedText) {
-        HeroAmountState(amount = amount, formattedText = formattedText)
-    }
-
-    AnimatedContent(
-        targetState = displayState,
+    FluidCurrencyDisplay(
+        amount = amount,
+        formattedText = formattedText,
+        style = style,
+        color = color,
+        textAlignCenter = false,
         modifier = modifier,
-        transitionSpec = {
-            if (!animationsEnabled) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else {
-                val increasing = targetState.amount >= initialState.amount
-                val enter = slideInVertically(animationSpec = MotionSpecs.DigitRollSpring) { height ->
-                    if (increasing) height / 2 else -height / 2
-                } + fadeIn(animationSpec = MotionSpecs.TabEffectsSpring) +
-                    scaleIn(initialScale = 0.94f, animationSpec = MotionSpecs.TabSpatialFloatSpring)
-                val exit = slideOutVertically(animationSpec = MotionSpecs.DigitRollSpring) { height ->
-                    if (increasing) -height / 2 else height / 2
-                } + fadeOut(animationSpec = MotionSpecs.TabEffectsSpring) +
-                    scaleOut(targetScale = 0.96f, animationSpec = MotionSpecs.TabSpatialFloatSpring)
-                (enter togetherWith exit).using(SizeTransform(clip = false))
-            }
-        },
-        label = "animated_hero_amount",
-    ) { state ->
-        Text(
-            text = state.formattedText,
-            style = style,
-            color = color,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    )
 }

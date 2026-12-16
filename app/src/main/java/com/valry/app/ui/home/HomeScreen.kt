@@ -9,6 +9,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,10 +62,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -89,8 +95,8 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     isDynamicColorEnabled: Boolean,
     onToggleDynamicColor: () -> Unit,
-    onAddFirstTransaction: () -> Unit,
-    onEditTransaction: (Transaction) -> Unit,
+    onAddFirstTransaction: (Rect?) -> Unit,
+    onEditTransaction: (Transaction, Rect?) -> Unit,
     onTransactionDeleted: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -207,7 +213,9 @@ fun HomeScreen(
                         onTransactionDeleted()
                     },
                     modifier = Modifier.animateItem(
+                        fadeInSpec = tween(220),
                         placementSpec = MotionSpecs.PlacementSpring,
+                        fadeOutSpec = tween(180),
                     ),
                 )
             }
@@ -542,7 +550,7 @@ private fun FilterPillChip(
 @Composable
 private fun JournalEmptyState(
     hasAnyTransactionsInMonth: Boolean,
-    onAddClick: () -> Unit,
+    onAddClick: (Rect?) -> Unit,
     onLoadSampleData: () -> Unit,
     onClearFilters: () -> Unit,
 ) {
@@ -620,9 +628,12 @@ private fun JournalEmptyState(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(22.dp))
+                var ctaBounds by remember { mutableStateOf<Rect?>(null) }
                 Button(
-                    onClick = onAddClick,
-                    modifier = Modifier.heightIn(min = 52.dp),
+                    onClick = { onAddClick(ctaBounds) },
+                    modifier = Modifier
+                        .heightIn(min = 52.dp)
+                        .onGloballyPositioned { ctaBounds = it.boundsInRoot() },
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,

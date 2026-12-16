@@ -24,9 +24,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.icon.CategoryCatalog
@@ -42,7 +49,7 @@ import com.valry.app.domain.model.TransactionType
 @Composable
 fun DailyTransactionSection(
     group: DailyTransactionGroup,
-    onTransactionClick: (Transaction) -> Unit,
+    onTransactionClick: (Transaction, Rect?) -> Unit,
     onDeleteTransaction: (Transaction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -91,7 +98,7 @@ fun DailyTransactionSection(
                 SwipeableTransactionRow(
                     transaction = tx,
                     shape = itemShape,
-                    onClick = { onTransactionClick(tx) },
+                    onClick = { bounds -> onTransactionClick(tx, bounds) },
                     onDelete = { onDeleteTransaction(tx) },
                 )
             }
@@ -103,7 +110,7 @@ fun DailyTransactionSection(
 private fun SwipeableTransactionRow(
     transaction: Transaction,
     shape: RoundedCornerShape,
-    onClick: () -> Unit,
+    onClick: (Rect?) -> Unit,
     onDelete: () -> Unit,
 ) {
     val valryColors = ValryThemeTokens.colors
@@ -151,18 +158,20 @@ private fun SwipeableTransactionRow(
 private fun TransactionRowContent(
     transaction: Transaction,
     shape: RoundedCornerShape,
-    onClick: () -> Unit,
+    onClick: (Rect?) -> Unit,
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
     val colorToken = CategoryCatalog.colorFor(transaction.category.colorKey)
     val iconVector = CategoryCatalog.iconFor(transaction.category.iconKey)
     val badgeShape = categoryExpressiveShape(transaction.category.iconKey)
+    var rowBounds by remember { mutableStateOf<Rect?>(null) }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .tactilePress(pressedScale = 0.985f, onClick = onClick),
+            .onGloballyPositioned { rowBounds = it.boundsInRoot() }
+            .tactilePress(pressedScale = 0.985f, onClick = { onClick(rowBounds) }),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {

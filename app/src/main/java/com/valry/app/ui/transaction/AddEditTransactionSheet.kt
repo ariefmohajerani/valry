@@ -7,7 +7,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,16 +43,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,15 +57,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.valry.app.core.designsystem.component.AnimatedHeroAmount
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
+import com.valry.app.core.designsystem.component.FluidCurrencyDisplay
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
@@ -91,270 +88,244 @@ import java.time.ZoneOffset
 fun AddEditTransactionSheet(
     viewModel: TransactionSheetViewModel,
     onDismiss: () -> Unit,
-    onOpenCreateCategory: (TransactionType) -> Unit,
+    onOpenCreateCategory: (TransactionType, Rect?) -> Unit,
     onTransactionDeleted: (Transaction) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showDatePicker by remember { mutableStateOf(false) }
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
-    var sheetSettled by remember { mutableStateOf(!animationsEnabled) }
-    LaunchedEffect(animationsEnabled) {
-        if (animationsEnabled) sheetSettled = true
-    }
-
-    val contentScale by animateFloatAsState(
-        targetValue = if (sheetSettled) 1f else 0.97f,
-        animationSpec = MotionSpecs.TabSpatialFloatSpring,
-        label = "sheet_content_scale",
-    )
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (sheetSettled) 1f else 0.85f,
-        animationSpec = MotionSpecs.TabEffectsSpring,
-        label = "sheet_content_alpha",
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = contentScale
-                    scaleY = contentScale
-                    alpha = contentAlpha
-                }
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            ExpressiveSegmentedControl(
+                items = TransactionType.entries,
+                selectedItem = state.type,
+                onItemSelected = viewModel::selectType,
+                label = { it.label },
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.weight(1f),
+                horizontalPaddingDp = 10,
+            )
+
+            Spacer(modifier = Modifier.width(10.dp))
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                ExpressiveSegmentedControl(
-                    items = TransactionType.entries,
-                    selectedItem = state.type,
-                    onItemSelected = viewModel::selectType,
-                    label = { it.label },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.weight(1f),
-                    horizontalPaddingDp = 10,
-                )
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Surface(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .tactilePress(withHaptic = true, onClick = { showDatePicker = true })
+                        .semantics { role = Role.Button },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CalendarToday,
+                            contentDescription = "Pilih tanggal",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = DateRangeHelper.formatDateChipLabel(state.epochDay),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+
+                if (state.isEditing) {
+                    IconButton(
+                        onClick = {
+                            viewModel.deleteEditingTransaction { deleted ->
+                                onTransactionDeleted(deleted)
+                                onDismiss()
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = "Hapus transaksi",
+                            tint = ValryThemeTokens.colors.negative,
+                        )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val amountColor = if (state.amount > 0L) {
+                    if (state.type == TransactionType.INCOME) {
+                        ValryThemeTokens.colors.positive
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                FluidCurrencyDisplay(
+                    amount = state.amount,
+                    formattedText = CurrencyFormatter.formatRupiah(state.amount),
+                    style = ValryThemeTokens.numeric.displayHero,
+                    color = amountColor,
+                    textAlignCenter = true,
+                )
+            }
+        }
+
+        AnimatedContent(
+            targetState = state.type,
+            transitionSpec = {
+                if (!animationsEnabled) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    val direction = if (targetState == TransactionType.INCOME) 1 else -1
+                    (slideInHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (it * 0.25f * direction).toInt() } +
+                        fadeIn(MotionSpecs.TabEffectsSpring))
+                        .togetherWith(
+                            slideOutHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (-it * 0.25f * direction).toInt() } +
+                                fadeOut(MotionSpecs.TabEffectsSpring),
+                        )
+                        .using(SizeTransform(clip = false))
+                }
+            },
+            label = "sheet_category_row",
+        ) { targetType ->
+            val rowCategories = remember(state.categories, targetType) {
+                state.categories.filter { it.type == targetType }
+            }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp),
+            ) {
+                items(
+                    items = rowCategories,
+                    key = { it.id },
+                ) { category ->
+                    CategoryChipItem(
+                        category = category,
+                        selected = category.id == state.selectedCategoryId,
+                        onClick = { viewModel.selectCategory(category.id) },
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = tween(220),
+                            placementSpec = MotionSpecs.PlacementSpring,
+                            fadeOutSpec = tween(180),
+                        ),
+                    )
+                }
+
+                item(key = "add_new_category_chip") {
+                    var chipBounds by remember { mutableStateOf<Rect?>(null) }
                     Surface(
                         modifier = Modifier
                             .heightIn(min = 44.dp)
-                            .tactilePress(withHaptic = true, onClick = { showDatePicker = true })
+                            .onGloballyPositioned { chipBounds = it.boundsInRoot() }
+                            .tactilePress(withHaptic = true, onClick = { onOpenCreateCategory(targetType, chipBounds) })
                             .semantics { role = Role.Button },
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
                     ) {
                         Row(
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.CalendarToday,
-                                contentDescription = "Pilih tanggal",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp),
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(16.dp),
                             )
                             Text(
-                                text = DateRangeHelper.formatDateChipLabel(state.epochDay),
+                                text = "Baru",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-
-                    if (state.isEditing) {
-                        IconButton(
-                            onClick = {
-                                viewModel.deleteEditingTransaction { deleted ->
-                                    onTransactionDeleted(deleted)
-                                    onDismiss()
-                                }
-                            },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Hapus transaksi",
-                                tint = ValryThemeTokens.colors.negative,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
                             )
                         }
                     }
                 }
             }
+        }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val amountColor = if (state.amount > 0L) {
-                        if (state.type == TransactionType.INCOME) {
-                            ValryThemeTokens.colors.positive
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        }
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    AnimatedHeroAmount(
-                        amount = state.amount,
-                        formattedText = CurrencyFormatter.formatRupiah(state.amount),
-                        style = ValryThemeTokens.numeric.displayHero,
-                        color = amountColor,
-                    )
-                }
-            }
-
-            AnimatedContent(
-                targetState = state.type,
-                transitionSpec = {
-                    if (!animationsEnabled) {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
-                        val direction = if (targetState == TransactionType.INCOME) 1 else -1
-                        (slideInHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (it * 0.25f * direction).toInt() } +
-                            fadeIn(MotionSpecs.TabEffectsSpring))
-                            .togetherWith(
-                                slideOutHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (-it * 0.25f * direction).toInt() } +
-                                    fadeOut(MotionSpecs.TabEffectsSpring),
-                            )
-                            .using(SizeTransform(clip = false))
-                    }
-                },
-                label = "sheet_category_row",
-            ) { targetType ->
-                val rowCategories = remember(state.categories, targetType) {
-                    state.categories.filter { it.type == targetType }
-                }
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 2.dp),
-                ) {
-                    items(
-                        items = rowCategories,
-                        key = { it.id },
-                    ) { category ->
-                        CategoryChipItem(
-                            category = category,
-                            selected = category.id == state.selectedCategoryId,
-                            onClick = { viewModel.selectCategory(category.id) },
-                            modifier = Modifier.animateItem(
-                                placementSpec = MotionSpecs.PlacementSpring,
-                            ),
-                        )
-                    }
-
-                    item(key = "add_new_category_chip") {
-                        Surface(
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .tactilePress(withHaptic = true, onClick = { onOpenCreateCategory(targetType) })
-                                .semantics { role = Role.Button },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .heightIn(min = 44.dp)
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = "Baru",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = state.note,
-                onValueChange = viewModel::updateNote,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Catatan (opsional)") },
-                placeholder = {
-                    Text(
-                        text = "Misal: Makan siang, ojek, tagihan listrik",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
-            )
-
-            TactileAmountKeypad(
-                onDigitTap = viewModel::onDigitTap,
-                onTripleZeroTap = viewModel::onTripleZeroTap,
-                onBackspaceTap = viewModel::onBackspaceTap,
-                onClearAmount = viewModel::onClearAmount,
-                onQuickIncrementTap = viewModel::onQuickIncrementTap,
-            )
-
-            Button(
-                onClick = { viewModel.save(onSuccess = onDismiss) },
-                enabled = state.canSave,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(22.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            ) {
+        OutlinedTextField(
+            value = state.note,
+            onValueChange = viewModel::updateNote,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Catatan (opsional)") },
+            placeholder = {
                 Text(
-                    text = if (state.isEditing) "Simpan Perubahan" else "Simpan Transaksi",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "Misal: Makan siang, ojek, tagihan listrik",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-            }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(18.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
+        )
+
+        TactileAmountKeypad(
+            onDigitTap = viewModel::onDigitTap,
+            onTripleZeroTap = viewModel::onTripleZeroTap,
+            onBackspaceTap = viewModel::onBackspaceTap,
+            onClearAmount = viewModel::onClearAmount,
+            onQuickIncrementTap = viewModel::onQuickIncrementTap,
+        )
+
+        Button(
+            onClick = { viewModel.save(onSuccess = onDismiss) },
+            enabled = state.canSave,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(22.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        ) {
+            Text(
+                text = if (state.isEditing) "Simpan Perubahan" else "Simpan Transaksi",
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 

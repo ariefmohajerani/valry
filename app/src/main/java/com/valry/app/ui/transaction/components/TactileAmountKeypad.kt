@@ -254,7 +254,7 @@ private fun BackspaceKeypadButton(
     val cornerRadius = if (animationsEnabled) animatedCorner else 22.dp
     val scale by animateFloatAsState(
         targetValue = if (animationsEnabled && isPressed) 0.94f else 1f,
-        animationSpec = MotionSpecs.SnappySpring,
+        animationSpec = if (isPressed) MotionSpecs.KeyPressDownSpring else MotionSpecs.KeyReleaseSpring,
         label = "backspace_scale",
     )
 

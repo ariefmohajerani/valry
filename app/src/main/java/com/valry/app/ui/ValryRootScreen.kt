@@ -1,18 +1,13 @@
 package com.valry.app.ui
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
@@ -21,22 +16,22 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.navigation.NavDestination
-import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import com.valry.app.core.designsystem.component.FluidMorphSheet
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
@@ -48,15 +43,13 @@ import com.valry.app.ui.category.CategoryManageScreen
 import com.valry.app.ui.category.CategoryViewModel
 import com.valry.app.ui.home.HomeScreen
 import com.valry.app.ui.home.HomeViewModel
-import com.valry.app.ui.navigation.CategoriesRoute
 import com.valry.app.ui.navigation.GlassBottomDock
-import com.valry.app.ui.navigation.InsightsRoute
-import com.valry.app.ui.navigation.JournalRoute
 import com.valry.app.ui.navigation.ValryTab
 import com.valry.app.ui.transaction.AddEditTransactionSheet
 import com.valry.app.ui.transaction.TransactionSheetViewModel
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 private data class CategoryEditorRequest(
@@ -65,20 +58,12 @@ private data class CategoryEditorRequest(
     val linkToTransactionSheet: Boolean,
 )
 
-private fun NavDestination?.tabOrder(): Int = when {
-    this?.hasRoute(InsightsRoute::class) == true -> 1
-    this?.hasRoute(CategoriesRoute::class) == true -> 2
-    else -> 0
-}
-
 @Composable
 fun ValryRootScreen(
     modifier: Modifier = Modifier,
     isDynamicColorEnabled: Boolean = false,
     onToggleDynamicColor: (Boolean) -> Unit = {},
 ) {
-    val navController = rememberNavController()
-    val backStackEntry by navController.currentBackStackEntryAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val hazeState = rememberHazeState()
@@ -89,13 +74,52 @@ fun ValryRootScreen(
     val categoryViewModel: CategoryViewModel = hiltViewModel()
     val transactionSheetViewModel: TransactionSheetViewModel = hiltViewModel()
 
+    val tabs = ValryTab.entries
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
+    var selectedTab by remember { mutableStateOf(ValryTab.JOURNAL) }
+
+    LaunchedEffect(selectedTab, animationsEnabled) {
+        val targetIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+        if (pagerState.currentPage != targetIndex || pagerState.currentPageOffsetFraction != 0f) {
+            if (animationsEnabled) {
+                pagerState.animateScrollToPage(
+                    page = targetIndex,
+                    animationSpec = MotionSpecs.TabPagerSpring,
+                )
+            } else {
+                pagerState.scrollToPage(targetIndex)
+            }
+        }
+    }
+
     var showTransactionSheet by remember { mutableStateOf(false) }
     var categoryEditorRequest by remember { mutableStateOf<CategoryEditorRequest?>(null) }
+    var lastCategoryEditorRequest by remember { mutableStateOf<CategoryEditorRequest?>(null) }
+    if (categoryEditorRequest != null) {
+        lastCategoryEditorRequest = categoryEditorRequest
+    }
 
-    val selectedTab = when {
-        backStackEntry?.destination?.hasRoute(InsightsRoute::class) == true -> ValryTab.INSIGHTS
-        backStackEntry?.destination?.hasRoute(CategoriesRoute::class) == true -> ValryTab.CATEGORIES
-        else -> ValryTab.JOURNAL
+    var quickAddOrbBounds by remember { mutableStateOf<Rect?>(null) }
+    var transactionOriginBounds by remember { mutableStateOf<Rect?>(null) }
+    var transactionOriginColor by remember { mutableStateOf(Color.Unspecified) }
+    var transactionOriginCorner by remember { mutableStateOf(32.dp) }
+    var transactionOriginIsOrb by remember { mutableStateOf(true) }
+
+    var categoryOriginBounds by remember { mutableStateOf<Rect?>(null) }
+    var categoryOriginColor by remember { mutableStateOf(Color.Unspecified) }
+    var categoryOriginCorner by remember { mutableStateOf(22.dp) }
+
+    var transactionSheetProgress by remember { mutableFloatStateOf(0f) }
+    var categorySheetProgress by remember { mutableFloatStateOf(0f) }
+
+    val sheetSurfaceColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val orbOriginColor = MaterialTheme.colorScheme.primaryContainer
+    val primaryCtaColor = MaterialTheme.colorScheme.primary
+    val rowOriginColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val chipOriginColor = MaterialTheme.colorScheme.secondaryContainer
+
+    BackHandler(enabled = !showTransactionSheet && categoryEditorRequest == null && selectedTab != ValryTab.JOURNAL) {
+        selectedTab = ValryTab.JOURNAL
     }
 
     fun showUndoDeleteSnackbar() {
@@ -122,105 +146,122 @@ fun ValryRootScreen(
         }
     }
 
-    fun openQuickAdd() {
+    fun openQuickAddFromOrb() {
         transactionSheetViewModel.startNew()
+        transactionOriginBounds = quickAddOrbBounds
+        transactionOriginColor = orbOriginColor
+        transactionOriginCorner = 32.dp
+        transactionOriginIsOrb = true
         showTransactionSheet = true
     }
 
-    fun openEditTransaction(transaction: Transaction) {
+    fun openQuickAddFromCta(originBounds: Rect?) {
+        transactionSheetViewModel.startNew()
+        transactionOriginBounds = originBounds ?: quickAddOrbBounds
+        transactionOriginColor = if (originBounds != null) primaryCtaColor else orbOriginColor
+        transactionOriginCorner = if (originBounds != null) 20.dp else 32.dp
+        transactionOriginIsOrb = (originBounds == null)
+        showTransactionSheet = true
+    }
+
+    fun openEditTransaction(transaction: Transaction, originBounds: Rect?) {
         transactionSheetViewModel.startEdit(transaction)
+        transactionOriginBounds = originBounds ?: quickAddOrbBounds
+        transactionOriginColor = if (originBounds != null) rowOriginColor else orbOriginColor
+        transactionOriginCorner = if (originBounds != null) 22.dp else 32.dp
+        transactionOriginIsOrb = false
         showTransactionSheet = true
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        NavHost(
-            navController = navController,
-            startDestination = JournalRoute,
-            enterTransition = {
-                if (!animationsEnabled) {
-                    EnterTransition.None
-                } else {
-                    val direction = if (targetState.destination.tabOrder() >= initialState.destination.tabOrder()) {
-                        1
-                    } else {
-                        -1
-                    }
-                    slideInHorizontally(animationSpec = MotionSpecs.TabSpatialOffsetSpring) { width ->
-                        (width * 0.18f * direction).toInt()
-                    } + fadeIn(animationSpec = MotionSpecs.TabEffectsSpring) + scaleIn(
-                        initialScale = 0.965f,
-                        animationSpec = MotionSpecs.TabSpatialFloatSpring,
-                    )
-                }
-            },
-            exitTransition = {
-                if (!animationsEnabled) {
-                    ExitTransition.None
-                } else {
-                    val direction = if (targetState.destination.tabOrder() >= initialState.destination.tabOrder()) {
-                        1
-                    } else {
-                        -1
-                    }
-                    slideOutHorizontally(animationSpec = MotionSpecs.TabSpatialOffsetSpring) { width ->
-                        (-width * 0.14f * direction).toInt()
-                    } + fadeOut(animationSpec = MotionSpecs.TabEffectsSpring) + scaleOut(
-                        targetScale = 0.975f,
-                        animationSpec = MotionSpecs.TabSpatialFloatSpring,
-                    )
-                }
-            },
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = hazeState),
+                .hazeSource(state = hazeState)
+                .graphicsLayer {
+                    if (animationsEnabled) {
+                        val topSheetProgress = maxOf(transactionSheetProgress, categorySheetProgress).coerceIn(0f, 1f)
+                        val stageScale = lerp(1f, 0.968f, topSheetProgress)
+                        scaleX = stageScale
+                        scaleY = stageScale
+                    }
+                },
         ) {
-            composable<JournalRoute> {
-                HomeScreen(
-                    viewModel = homeViewModel,
-                    isDynamicColorEnabled = isDynamicColorEnabled,
-                    onToggleDynamicColor = {
-                        val next = !isDynamicColorEnabled
-                        onToggleDynamicColor(next)
-                        showInfoSnackbar(
-                            if (next) {
-                                "Warna mengikuti tema Android (Material You)"
-                            } else {
-                                "Menggunakan palet M3 Expressive Valry"
-                            },
-                        )
-                    },
-                    onAddFirstTransaction = ::openQuickAdd,
-                    onEditTransaction = ::openEditTransaction,
-                    onTransactionDeleted = ::showUndoDeleteSnackbar,
-                )
-            }
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 2,
+                userScrollEnabled = false,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                val pageModifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        if (animationsEnabled) {
+                            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                            val absOffset = abs(pageOffset).coerceIn(0f, 1f)
+                            if (absOffset > 0.001f) {
+                                val scale = lerp(1f, 0.95f, absOffset)
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = lerp(1f, 0.72f, absOffset)
+                                translationX = pageOffset * size.width * 0.14f
+                            }
+                        }
+                    }
 
-            composable<InsightsRoute> {
-                AnalyticsScreen(
-                    viewModel = analyticsViewModel,
-                    onEditTransaction = ::openEditTransaction,
-                )
-            }
+                when (tabs[page]) {
+                    ValryTab.JOURNAL -> HomeScreen(
+                        viewModel = homeViewModel,
+                        isDynamicColorEnabled = isDynamicColorEnabled,
+                        onToggleDynamicColor = {
+                            val next = !isDynamicColorEnabled
+                            onToggleDynamicColor(next)
+                            showInfoSnackbar(
+                                if (next) {
+                                    "Warna mengikuti tema Android (Material You)"
+                                } else {
+                                    "Menggunakan palet M3 Expressive Valry"
+                                },
+                            )
+                        },
+                        onAddFirstTransaction = ::openQuickAddFromCta,
+                        onEditTransaction = ::openEditTransaction,
+                        onTransactionDeleted = ::showUndoDeleteSnackbar,
+                        modifier = pageModifier,
+                    )
 
-            composable<CategoriesRoute> {
-                CategoryManageScreen(
-                    viewModel = categoryViewModel,
-                    onCreateCategoryClick = { type ->
-                        categoryEditorRequest = CategoryEditorRequest(
-                            editingCategory = null,
-                            initialType = type,
-                            linkToTransactionSheet = false,
-                        )
-                    },
-                    onEditCategoryClick = { cat ->
-                        categoryEditorRequest = CategoryEditorRequest(
-                            editingCategory = cat,
-                            initialType = cat.type,
-                            linkToTransactionSheet = false,
-                        )
-                    },
-                    onShowMessage = ::showInfoSnackbar,
-                )
+                    ValryTab.INSIGHTS -> AnalyticsScreen(
+                        viewModel = analyticsViewModel,
+                        onEditTransaction = ::openEditTransaction,
+                        modifier = pageModifier,
+                    )
+
+                    ValryTab.CATEGORIES -> CategoryManageScreen(
+                        viewModel = categoryViewModel,
+                        onCreateCategoryClick = { type, originBounds ->
+                            categoryOriginBounds = originBounds
+                            categoryOriginColor = primaryCtaColor
+                            categoryOriginCorner = 22.dp
+                            categoryEditorRequest = CategoryEditorRequest(
+                                editingCategory = null,
+                                initialType = type,
+                                linkToTransactionSheet = false,
+                            )
+                        },
+                        onEditCategoryClick = { cat, originBounds ->
+                            categoryOriginBounds = originBounds
+                            categoryOriginColor = rowOriginColor
+                            categoryOriginCorner = 22.dp
+                            categoryEditorRequest = CategoryEditorRequest(
+                                editingCategory = cat,
+                                initialType = cat.type,
+                                linkToTransactionSheet = false,
+                            )
+                        },
+                        onShowMessage = ::showInfoSnackbar,
+                        modifier = pageModifier,
+                    )
+                }
             }
         }
 
@@ -244,26 +285,34 @@ fun ValryRootScreen(
             hazeState = hazeState,
             selectedTab = selectedTab,
             isQuickAddExpanded = showTransactionSheet,
-            onSelectTab = { tab ->
-                if (tab != selectedTab) {
-                    navController.navigate(tab.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
-            },
-            onQuickAddClick = ::openQuickAdd,
+            onSelectTab = { tab -> selectedTab = tab },
+            onQuickAddClick = ::openQuickAddFromOrb,
+            orbMorphProgress = { if (transactionOriginIsOrb) transactionSheetProgress else 0f },
+            onQuickAddBoundsChanged = { bounds -> quickAddOrbBounds = bounds },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
-        if (showTransactionSheet) {
+        FluidMorphSheet(
+            visible = showTransactionSheet,
+            originBoundsInRoot = transactionOriginBounds ?: quickAddOrbBounds,
+            originContainerColor = if (transactionOriginColor == Color.Unspecified) {
+                orbOriginColor
+            } else {
+                transactionOriginColor
+            },
+            sheetContainerColor = sheetSurfaceColor,
+            showOriginPlusIcon = transactionOriginIsOrb,
+            originCornerRadius = transactionOriginCorner,
+            onDismissRequest = { showTransactionSheet = false },
+            onProgressChanged = { transactionSheetProgress = it },
+        ) {
             AddEditTransactionSheet(
                 viewModel = transactionSheetViewModel,
                 onDismiss = { showTransactionSheet = false },
-                onOpenCreateCategory = { type ->
+                onOpenCreateCategory = { type, originBounds ->
+                    categoryOriginBounds = originBounds
+                    categoryOriginColor = chipOriginColor
+                    categoryOriginCorner = 14.dp
                     categoryEditorRequest = CategoryEditorRequest(
                         editingCategory = null,
                         initialType = type,
@@ -277,27 +326,42 @@ fun ValryRootScreen(
             )
         }
 
-        categoryEditorRequest?.let { request ->
-            CategoryEditorSheet(
-                editingCategory = request.editingCategory,
-                initialType = request.initialType,
-                onDismiss = { categoryEditorRequest = null },
-                onSave = { name, type, iconKey, colorKey ->
-                    categoryViewModel.saveCategory(
-                        editingCategory = request.editingCategory,
-                        name = name,
-                        type = type,
-                        iconKey = iconKey,
-                        colorKey = colorKey,
-                        onSaved = { savedId, savedType ->
-                            if (request.linkToTransactionSheet) {
-                                transactionSheetViewModel.onCategoryCreatedInline(savedId, savedType)
-                            }
-                            categoryEditorRequest = null
-                        },
-                    )
-                },
-            )
+        FluidMorphSheet(
+            visible = categoryEditorRequest != null,
+            originBoundsInRoot = categoryOriginBounds,
+            originContainerColor = if (categoryOriginColor == Color.Unspecified) {
+                primaryCtaColor
+            } else {
+                categoryOriginColor
+            },
+            sheetContainerColor = sheetSurfaceColor,
+            showOriginPlusIcon = false,
+            originCornerRadius = categoryOriginCorner,
+            onDismissRequest = { categoryEditorRequest = null },
+            onProgressChanged = { categorySheetProgress = it },
+        ) {
+            lastCategoryEditorRequest?.let { request ->
+                CategoryEditorSheet(
+                    editingCategory = request.editingCategory,
+                    initialType = request.initialType,
+                    onDismiss = { categoryEditorRequest = null },
+                    onSave = { name, type, iconKey, colorKey ->
+                        categoryViewModel.saveCategory(
+                            editingCategory = request.editingCategory,
+                            name = name,
+                            type = type,
+                            iconKey = iconKey,
+                            colorKey = colorKey,
+                            onSaved = { savedId, savedType ->
+                                if (request.linkToTransactionSheet) {
+                                    transactionSheetViewModel.onCategoryCreatedInline(savedId, savedType)
+                                }
+                                categoryEditorRequest = null
+                            },
+                        )
+                    },
+                )
+            }
         }
     }
 }

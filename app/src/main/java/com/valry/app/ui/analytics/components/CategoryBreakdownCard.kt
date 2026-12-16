@@ -36,7 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -85,15 +89,20 @@ fun CategoryBreakdownCard(
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
     val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
 
-    val animProgress = remember(slices) { Animatable(0f) }
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    LaunchedEffect(slices, animationsEnabled) {
-        if (animationsEnabled) {
+    val animProgress = remember { Animatable(0f) }
+    var hasRevealed by remember { mutableStateOf(false) }
+    LaunchedEffect(slices.isNotEmpty(), animationsEnabled) {
+        if (!slices.isNotEmpty()) return@LaunchedEffect
+        if (!animationsEnabled || hasRevealed) {
+            animProgress.snapTo(1f)
+            hasRevealed = true
+        } else {
+            hasRevealed = true
             animProgress.snapTo(0.15f)
             animProgress.animateTo(1f, animationSpec = MotionSpecs.ChartMorphSpring)
-        } else {
-            animProgress.snapTo(1f)
         }
     }
 
@@ -196,6 +205,36 @@ fun CategoryBreakdownCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val baseStrokePx = with(density) { 22.dp.toPx() }
+                    val selectedStrokePx = with(density) { 27.dp.toPx() }
+                    val sliceStrokeMap = slices.associate { slice ->
+                        key(slice.category.id) {
+                            val isSelected = slice.category.id == selectedCategoryId
+                            val animatedStroke by animateFloatAsState(
+                                targetValue = if (isSelected) selectedStrokePx else baseStrokePx,
+                                animationSpec = if (animationsEnabled) MotionSpecs.SpatialSpring else MotionSpecs.SnappySpring,
+                                label = "donut_stroke_${slice.category.id}",
+                            )
+                            slice.category.id to (if (animationsEnabled) animatedStroke else if (isSelected) selectedStrokePx else baseStrokePx)
+                        }
+                    }
+                    val sliceAlphaMap = slices.associate { slice ->
+                        key(slice.category.id) {
+                            val isSelected = slice.category.id == selectedCategoryId
+                            val targetAlpha = when {
+                                selectedCategoryId == null -> 1f
+                                isSelected -> 1f
+                                else -> 0.28f
+                            }
+                            val animatedAlpha by animateFloatAsState(
+                                targetValue = targetAlpha,
+                                animationSpec = MotionSpecs.gentleSpring(),
+                                label = "donut_alpha_${slice.category.id}",
+                            )
+                            slice.category.id to (if (animationsEnabled) animatedAlpha else targetAlpha)
+                        }
+                    }
+
                     val baseRingTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     Box(
                         modifier = Modifier.size(204.dp),
@@ -233,8 +272,6 @@ fun CategoryBreakdownCard(
                                     }
                                 },
                         ) {
-                            val baseStrokePx = 22.dp.toPx()
-                            val selectedStrokePx = 27.dp.toPx()
                             val inset = selectedStrokePx / 2f + 4.dp.toPx()
                             val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                             val arcTopLeft = Offset(inset, inset)
@@ -251,14 +288,10 @@ fun CategoryBreakdownCard(
 
                             val progress = animProgress.value
                             arcSegments.forEach { seg ->
-                                val isSelected = seg.slice.category.id == selectedCategoryId
                                 val colorToken = CategoryCatalog.colorFor(seg.slice.category.colorKey)
                                 val sliceColor = colorToken.accent(valryColors.isDark)
-                                val alpha = when {
-                                    selectedCategoryId == null -> 1f
-                                    isSelected -> 1f
-                                    else -> 0.28f
-                                }
+                                val alpha = sliceAlphaMap[seg.slice.category.id] ?: 1f
+                                val strokeWidth = sliceStrokeMap[seg.slice.category.id] ?: baseStrokePx
                                 drawArc(
                                     color = sliceColor.copy(alpha = alpha),
                                     startAngle = seg.startAngle,
@@ -267,7 +300,7 @@ fun CategoryBreakdownCard(
                                     topLeft = arcTopLeft,
                                     size = arcSize,
                                     style = Stroke(
-                                        width = if (isSelected) selectedStrokePx else baseStrokePx,
+                                        width = strokeWidth,
                                         cap = StrokeCap.Round,
                                     ),
                                 )

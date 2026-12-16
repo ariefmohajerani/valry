@@ -8,6 +8,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,12 +36,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,6 +70,7 @@ import dev.chrisbanes.haze.glass.SurfaceProfile
 import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.glass.hazeGlassContainer
 import dev.chrisbanes.haze.glass.material3.material3
+import kotlin.math.roundToInt
 
 @Composable
 fun GlassBottomDock(
@@ -72,6 +80,8 @@ fun GlassBottomDock(
     onSelectTab: (ValryTab) -> Unit,
     onQuickAddClick: () -> Unit,
     modifier: Modifier = Modifier,
+    orbMorphProgress: () -> Float = { 0f },
+    onQuickAddBoundsChanged: (Rect) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val valryColors = ValryThemeTokens.colors
@@ -177,7 +187,13 @@ fun GlassBottomDock(
             val tabs = ValryTab.entries
             val tabWidth = maxWidth / tabs.size
             val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
-            val targetOffset = tabWidth * selectedIndex
+            var dragFraction by remember { mutableStateOf<Float?>(null) }
+            val activeFraction = dragFraction
+            val targetOffset = if (activeFraction != null) {
+                tabWidth * activeFraction
+            } else {
+                tabWidth * selectedIndex
+            }
             val leadOffset by animateDpAsState(
                 targetValue = targetOffset,
                 animationSpec = MotionSpecs.LiquidPillLeadSpring,
@@ -207,7 +223,38 @@ fun GlassBottomDock(
             )
 
             Row(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(tabs, selectedTab) {
+                        var lastEmittedIdx = tabs.indexOf(selectedTab).coerceAtLeast(0)
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                val raw = ((offset.x / size.width.coerceAtLeast(1)) * tabs.size - 0.5f)
+                                    .coerceIn(0f, (tabs.size - 1).toFloat())
+                                dragFraction = raw
+                                val snapped = raw.roundToInt().coerceIn(0, tabs.lastIndex)
+                                if (snapped != lastEmittedIdx) {
+                                    lastEmittedIdx = snapped
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectTab(tabs[snapped])
+                                }
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                change.consume()
+                                val raw = ((change.position.x / size.width.coerceAtLeast(1)) * tabs.size - 0.5f)
+                                    .coerceIn(0f, (tabs.size - 1).toFloat())
+                                dragFraction = raw
+                                val snapped = raw.roundToInt().coerceIn(0, tabs.lastIndex)
+                                if (snapped != lastEmittedIdx) {
+                                    lastEmittedIdx = snapped
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectTab(tabs[snapped])
+                                }
+                            },
+                            onDragEnd = { dragFraction = null },
+                            onDragCancel = { dragFraction = null },
+                        )
+                    },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.forEach { tab ->
@@ -277,6 +324,12 @@ fun GlassBottomDock(
         Box(
             modifier = Modifier
                 .size(64.dp)
+                .onGloballyPositioned { coords ->
+                    onQuickAddBoundsChanged(coords.boundsInRoot())
+                }
+                .graphicsLayer {
+                    alpha = (1f - orbMorphProgress() * 22f).coerceIn(0f, 1f)
+                }
                 .hazeGlass(
                     input = backdropInput,
                     style = orbStyle,

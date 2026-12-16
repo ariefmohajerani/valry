@@ -51,12 +51,15 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.domain.model.DailySpendPoint
 import com.valry.app.domain.model.TransactionType
+import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 fun SpendingTrendChart(
@@ -75,14 +78,46 @@ fun SpendingTrendChart(
 
     var scrubbedIndex by remember(points) { mutableStateOf<Int?>(null) }
 
-    val animProgress = remember(points) { Animatable(0f) }
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    LaunchedEffect(points, animationsEnabled) {
-        if (animationsEnabled) {
+    val animProgress = remember { Animatable(0f) }
+    var hasRevealed by remember { mutableStateOf(false) }
+    LaunchedEffect(points.isNotEmpty(), animationsEnabled) {
+        if (!points.isNotEmpty()) return@LaunchedEffect
+        if (!animationsEnabled || hasRevealed) {
+            animProgress.snapTo(1f)
+            hasRevealed = true
+        } else {
+            hasRevealed = true
             animProgress.snapTo(0.12f)
             animProgress.animateTo(1f, animationSpec = MotionSpecs.ChartMorphSpring)
+        }
+    }
+
+    val beadIndexAnim = remember { Animatable(0f) }
+    val beadAlphaAnim = remember { Animatable(0f) }
+    LaunchedEffect(scrubbedIndex, animationsEnabled) {
+        val target = scrubbedIndex
+        if (target != null) {
+            if (!animationsEnabled) {
+                beadIndexAnim.snapTo(target.toFloat())
+                beadAlphaAnim.snapTo(1f)
+            } else {
+                if (beadAlphaAnim.value < 0.08f) {
+                    beadIndexAnim.snapTo(target.toFloat())
+                }
+                launch {
+                    beadIndexAnim.animateTo(target.toFloat(), animationSpec = MotionSpecs.ScrubBeadSpring)
+                }
+                launch {
+                    beadAlphaAnim.animateTo(1f, animationSpec = MotionSpecs.TabEffectsSpring)
+                }
+            }
         } else {
-            animProgress.snapTo(1f)
+            if (!animationsEnabled) {
+                beadAlphaAnim.snapTo(0f)
+            } else {
+                beadAlphaAnim.animateTo(0f, animationSpec = MotionSpecs.TabEffectsSpring)
+            }
         }
     }
 
@@ -386,24 +421,29 @@ fun SpendingTrendChart(
                     )
                 }
 
-                val activeIdx = scrubbedIndex
-                if (activeIdx != null && activeIdx in centers.indices) {
-                    val activeCenter = centers[activeIdx]
+                val beadAlpha = beadAlphaAnim.value.coerceIn(0f, 1f)
+                if (beadAlpha > 0.01f && centers.isNotEmpty()) {
+                    val rawIdx = beadIndexAnim.value.coerceIn(0f, centers.lastIndex.toFloat())
+                    val i0 = floor(rawIdx).toInt().coerceIn(0, centers.lastIndex)
+                    val i1 = (i0 + 1).coerceIn(0, centers.lastIndex)
+                    val frac = (rawIdx - i0).coerceIn(0f, 1f)
+                    val smoothX = lerp(centers[i0].x, centers[i1].x, frac)
+                    val smoothY = lerp(centers[i0].y, centers[i1].y, frac)
                     drawLine(
-                        color = accentColor.copy(alpha = 0.35f),
-                        start = Offset(activeCenter.x, topPad),
-                        end = Offset(activeCenter.x, chartBottom),
+                        color = accentColor.copy(alpha = 0.35f * beadAlpha),
+                        start = Offset(smoothX, topPad),
+                        end = Offset(smoothX, chartBottom),
                         strokeWidth = 1.25.dp.toPx(),
                     )
                     drawCircle(
-                        color = surfaceBgColor,
+                        color = surfaceBgColor.copy(alpha = beadAlpha),
                         radius = 6.dp.toPx(),
-                        center = activeCenter,
+                        center = Offset(smoothX, smoothY),
                     )
                     drawCircle(
-                        color = accentColor,
+                        color = accentColor.copy(alpha = beadAlpha),
                         radius = 4.dp.toPx(),
-                        center = activeCenter,
+                        center = Offset(smoothX, smoothY),
                     )
                 }
 

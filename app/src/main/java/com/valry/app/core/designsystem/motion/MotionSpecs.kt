@@ -80,6 +80,36 @@ object MotionSpecs {
         stiffness = 520f,
     )
 
+    val TabPagerSpring: SpringSpec<Float> = spring(
+        dampingRatio = 0.86f,
+        stiffness = 380f,
+    )
+
+    val SheetMorphOpenSpring: SpringSpec<Float> = spring(
+        dampingRatio = 0.84f,
+        stiffness = 360f,
+    )
+
+    val SheetMorphCloseSpring: SpringSpec<Float> = spring(
+        dampingRatio = 0.92f,
+        stiffness = 500f,
+    )
+
+    val KeyPressDownSpring: SpringSpec<Float> = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 1600f,
+    )
+
+    val KeyReleaseSpring: SpringSpec<Float> = spring(
+        dampingRatio = 0.62f,
+        stiffness = 520f,
+    )
+
+    val ScrubBeadSpring: SpringSpec<Float> = spring(
+        dampingRatio = 0.82f,
+        stiffness = 620f,
+    )
+
     fun <T> spatialSpring(): SpringSpec<T> = spring(
         dampingRatio = 0.78f,
         stiffness = 420f,
@@ -105,7 +135,7 @@ fun Modifier.tactilePress(
     val targetScale = if (animationsEnabled && isPressed && enabled) pressedScale else 1f
     val scale by animateFloatAsState(
         targetValue = targetScale,
-        animationSpec = MotionSpecs.SnappySpring,
+        animationSpec = if (isPressed) MotionSpecs.KeyPressDownSpring else MotionSpecs.KeyReleaseSpring,
         label = "tactile_scale",
     )
 
