@@ -1,0 +1,97 @@
+name: Android CI & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional release tag to publish (e.g. v1.0.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Test, Build & Release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Ensure Android SDK licenses
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Run Unit Tests & Assemble Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Stage APK artifact
+        id: apk
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [[ -n "${INPUT_TAG:-}" ]]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG=""
+          fi
+          if [[ -n "$TAG" ]]; then
+            APK_NAME="valry-${TAG}-debug.apk"
+          else
+            APK_NAME="valry-debug.apk"
+          fi
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK_NAME"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.apk_name }}
+          path: ${{ steps.apk.outputs.apk_name }}
+
+      - name: Publish GitHub Release
+        if: steps.apk.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.apk.outputs.tag }}
+          APK_FILE: ${{ steps.apk.outputs.apk_name }}
+        run: |
+          {
+            echo "## Valry ${RELEASE_TAG}"
+            echo ""
+            echo "Modern Native Android daily personal finance tracker built with **Kotlin**, **Jetpack Compose**, **Material Design 3**, and **Liquid Glass**."
+            echo ""
+            echo "### Direct APK Installation (Android 8.0+ / API 26+)"
+            echo "1. Download **\`${APK_FILE}\`** from **Assets** below on your Android phone."
+            echo "2. Tap the downloaded APK file (allow *Install unknown apps* if prompted by your browser or file manager)."
+            echo "3. Open **Valry** — works 100% offline with local Room storage."
+          } > release-notes.md
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${APK_FILE}#Valry ${RELEASE_TAG} (Android Debug APK)" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${APK_FILE}#Valry ${RELEASE_TAG} (Android Debug APK)" \
+              --target "${GITHUB_SHA}" \
+              --title "Valry ${RELEASE_TAG}" \
+              --notes-file release-notes.md
+          fi
