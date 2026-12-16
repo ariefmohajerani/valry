@@ -22,6 +22,7 @@ data class CategoryUiState(
     val activeCategories: List<Category> = emptyList(),
     val archivedCategories: List<Category> = emptyList(),
     val isArchivedExpanded: Boolean = false,
+    val isLoading: Boolean = true,
 )
 
 @HiltViewModel
@@ -49,6 +50,7 @@ class CategoryViewModel @Inject constructor(
             activeCategories = scoped.filter { !it.isArchived },
             archivedCategories = scoped.filter { it.isArchived },
             isArchivedExpanded = archivedExpanded,
+            isLoading = false,
         )
     }.stateIn(
         scope = viewModelScope,

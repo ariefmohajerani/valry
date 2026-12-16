@@ -79,7 +79,6 @@ fun GlassBottomDock(
                     label = "dock_indicator_offset",
                 )
 
-                // Sliding active M3 tonal pill inside the Liquid Glass dock
                 Box(
                     modifier = Modifier
                         .offset(x = indicatorOffset)
@@ -148,7 +147,6 @@ fun GlassBottomDock(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        // Detached Quick-Add Liquid Glass Orb
         LiquidGlassSurface(
             modifier = Modifier
                 .size(64.dp)

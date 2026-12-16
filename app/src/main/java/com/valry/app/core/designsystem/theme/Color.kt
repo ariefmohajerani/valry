@@ -6,7 +6,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Curated Editorial Valry Palette — Light Mode
 val ValryLightBackground = Color(0xFFF6F7F5)
 val ValryLightSurface = Color(0xFFF6F7F5)
 val ValryLightSurfaceLowest = Color(0xFFFFFFFF)
@@ -40,7 +39,6 @@ val ValryLightOnError = Color(0xFFFFFFFF)
 val ValryLightErrorContainer = Color(0xFFFADAD6)
 val ValryLightOnErrorContainer = Color(0xFF3F0D09)
 
-// Curated Editorial Valry Palette — Dark Mode
 val ValryDarkBackground = Color(0xFF0C0F0E)
 val ValryDarkSurface = Color(0xFF0C0F0E)
 val ValryDarkSurfaceLowest = Color(0xFF070908)
@@ -158,7 +156,7 @@ val LightValryExtendedColors = ValryExtendedColors(
     isDark = false,
     positive = Color(0xFF0E7C5F),
     positiveContainer = Color(0xFFDDF5EC),
-    negative = Color(0xFFC24438),
+    negative = Color(0xFFB33A2E),
     negativeContainer = Color(0xFFFCE6E3),
     glassTint = Color(0xC8FFFFFF),
     glassFallbackTint = Color(0xEBFAFBFA),

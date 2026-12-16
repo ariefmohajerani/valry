@@ -5,7 +5,6 @@ import com.valry.app.domain.model.TransactionType
 
 object DefaultCategories {
     val initialSeeds: List<CategoryEntity> = listOf(
-        // Expense Categories (8 curated essentials)
         CategoryEntity(
             name = "Makan & Minum",
             type = TransactionType.EXPENSE,
@@ -70,7 +69,6 @@ object DefaultCategories {
             isDefault = true,
             sortOrder = 8,
         ),
-        // Income Categories (4 curated essentials)
         CategoryEntity(
             name = "Gaji",
             type = TransactionType.INCOME,

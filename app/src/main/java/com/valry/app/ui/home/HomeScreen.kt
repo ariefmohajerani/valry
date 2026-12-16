@@ -14,9 +14,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -32,6 +36,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,11 +54,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.valry.app.core.designsystem.glass.LiquidGlassSurface
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -69,6 +77,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
 
     LazyColumn(
         modifier = modifier
@@ -79,7 +88,7 @@ fun HomeScreen(
             start = 18.dp,
             end = 18.dp,
             top = 12.dp,
-            bottom = 120.dp,
+            bottom = bottomNavReserve,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -117,8 +126,9 @@ fun HomeScreen(
                         value = state.searchQuery,
                         onValueChange = viewModel::updateSearchQuery,
                         modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Cari transaksi") },
                         placeholder = {
-                            Text("Cari catatan atau kategori...")
+                            Text("Catatan atau kategori...")
                         },
                         leadingIcon = {
                             Icon(Icons.Rounded.Search, contentDescription = null)
@@ -126,12 +136,12 @@ fun HomeScreen(
                         trailingIcon = {
                             if (state.searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Bersihkan")
+                                    Icon(Icons.Rounded.Close, contentDescription = "Bersihkan pencarian")
                                 }
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -143,7 +153,11 @@ fun HomeScreen(
             }
         }
 
-        if (!state.isLoading && state.dailyGroups.isEmpty()) {
+        if (state.isLoading) {
+            item(key = "loading_state") {
+                JournalLoadingState()
+            }
+        } else if (state.dailyGroups.isEmpty()) {
             item(key = "empty_state") {
                 JournalEmptyState(
                     hasAnyTransactionsInMonth = state.hasAnyTransactionsInMonth,
@@ -169,6 +183,35 @@ fun HomeScreen(
                     },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun JournalLoadingState() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.5.dp,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "Memuat jurnal transaksi...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -202,21 +245,21 @@ private fun HomeTopBar(
             )
         }
 
-        LiquidGlassSurface(
-            shape = RoundedCornerShape(100.dp),
-            cornerRadiusHint = 22.dp,
-            blurRadius = 18.dp,
-            elevation = 6.dp,
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .tactilePress(onClick = onPreviousMonth),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .tactilePress(onClick = onPreviousMonth)
+                        .semantics { role = Role.Button },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -231,14 +274,15 @@ private fun HomeTopBar(
                     text = monthLabel,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp),
                 )
 
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .tactilePress(enabled = canAdvanceMonth, onClick = onNextMonth),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .tactilePress(enabled = canAdvanceMonth, onClick = onNextMonth)
+                        .semantics { role = Role.Button },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -289,8 +333,9 @@ private fun FilterChipsRow(
 
         Surface(
             modifier = Modifier
-                .size(38.dp)
-                .tactilePress(onClick = onToggleSearch),
+                .size(44.dp)
+                .tactilePress(onClick = onToggleSearch)
+                .semantics { role = Role.Button },
             shape = CircleShape,
             color = if (isSearchOpen) {
                 MaterialTheme.colorScheme.primaryContainer
@@ -309,7 +354,7 @@ private fun FilterChipsRow(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = if (isSearchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
-                    contentDescription = "Cari transaksi",
+                    contentDescription = if (isSearchOpen) "Tutup pencarian" else "Cari transaksi",
                     tint = if (isSearchOpen) {
                         MaterialTheme.colorScheme.onPrimaryContainer
                     } else {
@@ -329,7 +374,13 @@ private fun FilterPillChip(
     onClick: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.tactilePress(onClick = onClick),
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .tactilePress(onClick = onClick)
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+            },
         shape = RoundedCornerShape(100.dp),
         color = if (selected) {
             MaterialTheme.colorScheme.primary
@@ -342,16 +393,22 @@ private fun FilterPillChip(
             BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
         },
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        )
+        Box(
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
     }
 }
 
@@ -429,7 +486,10 @@ private fun JournalEmptyState(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                TextButton(onClick = onClearFilters) {
+                TextButton(
+                    onClick = onClearFilters,
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
                     Text("Reset Filter")
                 }
             } else {
@@ -449,7 +509,8 @@ private fun JournalEmptyState(
                 Spacer(modifier = Modifier.height(20.dp))
                 Button(
                     onClick = onAddClick,
-                    shape = RoundedCornerShape(100.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -462,7 +523,10 @@ private fun JournalEmptyState(
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                TextButton(onClick = onLoadSampleData) {
+                TextButton(
+                    onClick = onLoadSampleData,
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
                     Text("Muat Contoh Data")
                 }
             }

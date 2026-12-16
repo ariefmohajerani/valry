@@ -1,9 +1,11 @@
 package com.valry.app.core.designsystem.motion
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -56,8 +58,10 @@ fun Modifier.tactilePress(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = LocalHapticFeedback.current
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val targetScale = if (animationsEnabled && isPressed && enabled) pressedScale else 1f
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) pressedScale else 1f,
+        targetValue = targetScale,
         animationSpec = MotionSpecs.SnappySpring,
         label = "tactile_scale",
     )
@@ -69,7 +73,7 @@ fun Modifier.tactilePress(
         }
         .clickable(
             interactionSource = interactionSource,
-            indication = null,
+            indication = LocalIndication.current,
             enabled = enabled,
             onClick = {
                 if (withHaptic) {

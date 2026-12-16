@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.tactilePress
@@ -86,6 +92,7 @@ fun CategoryEditorSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -96,7 +103,6 @@ fun CategoryEditorSheet(
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
-            // Live Preview Chip
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center,
@@ -126,10 +132,10 @@ fun CategoryEditorSheet(
                 }
             }
 
-            // Type Switcher (locked when editing an existing category to keep transactions consistent)
+            // Type is locked while editing to keep existing transactions consistent.
             if (editingCategory == null) {
                 Surface(
-                    shape = RoundedCornerShape(100.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -139,26 +145,31 @@ fun CategoryEditorSheet(
                             .padding(4.dp),
                     ) {
                         TransactionType.entries.forEach { type ->
-                            val selected = type == selectedType
+                            val isSelected = type == selectedType
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(100.dp))
+                                    .heightIn(min = 44.dp)
+                                    .clip(RoundedCornerShape(11.dp))
                                     .background(
-                                        if (selected) {
+                                        if (isSelected) {
                                             MaterialTheme.colorScheme.surfaceContainerLowest
                                         } else {
                                             androidx.compose.ui.graphics.Color.Transparent
                                         },
                                     )
                                     .tactilePress(onClick = { selectedType = type })
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = isSelected
+                                    }
                                     .padding(vertical = 9.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = type.label,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) {
+                                    color = if (isSelected) {
                                         MaterialTheme.colorScheme.onSurface
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -195,14 +206,13 @@ fun CategoryEditorSheet(
                 ),
             )
 
-            // Color Palette Swatches (12 swatches in 2 rows of 6)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Warna Identitas",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                CategoryCatalog.colors.chunked(6).forEach { rowColors ->
+                CategoryCatalog.colors.chunked(4).forEach { rowColors ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -214,12 +224,17 @@ fun CategoryEditorSheet(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .aspectRatio(1f)
+                                    .height(48.dp)
                                     .tactilePress(
                                         withHaptic = true,
                                         onClick = { selectedColorKey = token.key },
-                                    ),
-                                shape = CircleShape,
+                                    )
+                                    .semantics {
+                                        role = Role.RadioButton
+                                        selected = isSelected
+                                        contentDescription = "Warna ${token.label}"
+                                    },
+                                shape = RoundedCornerShape(14.dp),
                                 color = swatchContainer,
                                 border = BorderStroke(
                                     width = if (isSelected) 2.dp else 1.dp,
@@ -230,14 +245,14 @@ fun CategoryEditorSheet(
                                     if (isSelected) {
                                         Icon(
                                             imageVector = Icons.Rounded.Check,
-                                            contentDescription = token.label,
+                                            contentDescription = null,
                                             tint = swatchAccent,
                                             modifier = Modifier.size(18.dp),
                                         )
                                     } else {
                                         Box(
                                             modifier = Modifier
-                                                .size(14.dp)
+                                                .size(16.dp)
                                                 .clip(CircleShape)
                                                 .background(swatchAccent),
                                         )
@@ -249,14 +264,13 @@ fun CategoryEditorSheet(
                 }
             }
 
-            // Icon Picker Grid (24 icons in 4 rows of 6)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Ikon",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                CategoryCatalog.icons.chunked(6).forEach { rowIcons ->
+                CategoryCatalog.icons.chunked(4).forEach { rowIcons ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -266,11 +280,16 @@ fun CategoryEditorSheet(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .aspectRatio(1f)
+                                    .height(48.dp)
                                     .tactilePress(
                                         withHaptic = true,
                                         onClick = { selectedIconKey = option.key },
-                                    ),
+                                    )
+                                    .semantics {
+                                        role = Role.RadioButton
+                                        selected = isSelected
+                                        contentDescription = "Ikon ${option.label}"
+                                    },
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (isSelected) {
                                     previewContainer
@@ -289,13 +308,13 @@ fun CategoryEditorSheet(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = option.icon,
-                                        contentDescription = option.label,
+                                        contentDescription = null,
                                         tint = if (isSelected) {
                                             previewAccent
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
-                                        modifier = Modifier.size(21.dp),
+                                        modifier = Modifier.size(22.dp),
                                     )
                                 }
                             }
@@ -318,7 +337,7 @@ fun CategoryEditorSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(100.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,

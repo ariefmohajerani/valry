@@ -2,6 +2,7 @@ package com.valry.app.ui.transaction.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,7 +53,6 @@ fun TactileAmountKeypad(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Quick increment chips
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -60,8 +61,9 @@ fun TactileAmountKeypad(
                 Surface(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 44.dp)
                         .tactilePress(withHaptic = true, onClick = { onQuickIncrementTap(amount) }),
-                    shape = RoundedCornerShape(100.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(
                         1.dp,
@@ -69,7 +71,9 @@ fun TactileAmountKeypad(
                     ),
                 ) {
                     Box(
-                        modifier = Modifier.padding(vertical = 8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -84,7 +88,6 @@ fun TactileAmountKeypad(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        // Numeric grid rows
         val rows = listOf(
             listOf(1, 2, 3),
             listOf(4, 5, 6),
@@ -168,7 +171,7 @@ private fun BackspaceKeypadButton(
             .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onClick()

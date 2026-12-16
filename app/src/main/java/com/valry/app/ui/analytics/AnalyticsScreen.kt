@@ -8,9 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,11 +36,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.valry.app.core.designsystem.glass.LiquidGlassSurface
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
@@ -56,6 +64,7 @@ fun AnalyticsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
+    val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
     val accentColor = if (state.focusType == TransactionType.EXPENSE) {
         MaterialTheme.colorScheme.primary
     } else {
@@ -71,7 +80,7 @@ fun AnalyticsScreen(
             start = 18.dp,
             end = 18.dp,
             top = 12.dp,
-            bottom = 120.dp,
+            bottom = bottomNavReserve,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -82,7 +91,7 @@ fun AnalyticsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Analitik",
                             style = MaterialTheme.typography.headlineMedium.copy(
@@ -97,31 +106,36 @@ fun AnalyticsScreen(
                         )
                     }
 
-                    // Expense vs Income focus toggle
                     Surface(
-                        shape = RoundedCornerShape(100.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
                         Row(modifier = Modifier.padding(4.dp)) {
                             TransactionType.entries.forEach { type ->
-                                val selected = type == state.focusType
+                                val isSelected = type == state.focusType
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(100.dp))
+                                        .heightIn(min = 44.dp)
+                                        .clip(RoundedCornerShape(11.dp))
                                         .background(
-                                            if (selected) {
+                                            if (isSelected) {
                                                 MaterialTheme.colorScheme.surfaceContainerLowest
                                             } else {
                                                 androidx.compose.ui.graphics.Color.Transparent
                                             },
                                         )
                                         .tactilePress(onClick = { viewModel.selectFocusType(type) })
+                                        .semantics {
+                                            role = Role.Tab
+                                            selected = isSelected
+                                        }
                                         .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = if (type == TransactionType.EXPENSE) "Keluar" else "Masuk",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) {
+                                        color = if (isSelected) {
                                             MaterialTheme.colorScheme.onSurface
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -133,11 +147,13 @@ fun AnalyticsScreen(
                     }
                 }
 
-                // Period Selector Capsule (Liquid Glass)
-                LiquidGlassSurface(
-                    shape = RoundedCornerShape(100.dp),
-                    cornerRadiusHint = 24.dp,
-                    elevation = 6.dp,
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -147,26 +163,31 @@ fun AnalyticsScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         AnalyticsPeriod.entries.forEach { period ->
-                            val selected = period == state.period
+                            val isSelected = period == state.period
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(100.dp))
+                                    .heightIn(min = 44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (selected) {
+                                        if (isSelected) {
                                             MaterialTheme.colorScheme.primaryContainer
                                         } else {
                                             androidx.compose.ui.graphics.Color.Transparent
                                         },
                                     )
                                     .tactilePress(onClick = { viewModel.selectPeriod(period) })
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = isSelected
+                                    }
                                     .padding(vertical = 9.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = period.label,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) {
+                                    color = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -185,8 +206,9 @@ fun AnalyticsScreen(
                     ) {
                         Surface(
                             modifier = Modifier
-                                .size(36.dp)
-                                .tactilePress(onClick = viewModel::previousMonth),
+                                .size(44.dp)
+                                .tactilePress(onClick = viewModel::previousMonth)
+                                .semantics { role = Role.Button },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerLowest,
                             border = BorderStroke(
@@ -207,11 +229,12 @@ fun AnalyticsScreen(
 
                         Surface(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(44.dp)
                                 .tactilePress(
                                     enabled = state.canAdvanceMonth,
                                     onClick = viewModel::nextMonth,
-                                ),
+                                )
+                                .semantics { role = Role.Button },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerLowest,
                             border = BorderStroke(
@@ -236,76 +259,11 @@ fun AnalyticsScreen(
             }
         }
 
-        // KPI Summary Row
-        item(key = "analytics_kpis") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                AnalyticsKpiCard(
-                    label = if (state.focusType == TransactionType.EXPENSE) "Total Keluar" else "Total Masuk",
-                    value = CurrencyFormatter.formatRupiah(state.analytics.focusedTotal),
-                    accentColor = accentColor,
-                    modifier = Modifier.weight(1f),
-                )
-                AnalyticsKpiCard(
-                    label = "Rata-rata / Hari",
-                    value = CurrencyFormatter.formatRupiah(state.analytics.dailyAverageFocused),
-                    accentColor = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        // Interactive Trend Chart
-        item(key = "spending_trend_chart") {
-            SpendingTrendChart(
-                points = state.analytics.dailySeries,
-                dailyAverage = state.analytics.dailyAverageFocused,
-                peakDay = state.analytics.peakDay,
-                focusType = state.focusType,
-                accentColor = accentColor,
-            )
-        }
-
-        // Interactive Segmented Donut Breakdown
-        item(key = "category_breakdown") {
-            CategoryBreakdownCard(
-                slices = state.analytics.categorySlices,
-                totalAmount = state.analytics.focusedTotal,
-                focusType = state.focusType,
-                selectedCategoryId = state.selectedCategoryId,
-                onSelectCategory = viewModel::toggleCategorySelection,
-            )
-        }
-
-        // Filtered category drill-down transactions when a slice/row is selected
-        if (state.selectedCategoryId != null && state.highlightedTransactions.isNotEmpty()) {
-            val selectedName = state.analytics.categorySlices
-                .firstOrNull { it.category.id == state.selectedCategoryId }
-                ?.category
-                ?.name
-                .orEmpty()
-
-            item(key = "filtered_section_header") {
-                Text(
-                    text = "Transaksi · $selectedName (${state.highlightedTransactions.size})",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                )
-            }
-
-            items(
-                items = state.highlightedTransactions,
-                key = { it.id },
-            ) { tx ->
-                val colorToken = CategoryCatalog.colorFor(tx.category.colorKey)
+        if (state.isLoading) {
+            item(key = "analytics_loading") {
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .tactilePress(onClick = { onEditTransaction(tx) }),
-                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(
                         1.dp,
@@ -315,43 +273,137 @@ fun AnalyticsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                        horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(colorToken.container(valryColors.isDark)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = CategoryCatalog.iconFor(tx.category.iconKey),
-                                contentDescription = null,
-                                tint = colorToken.accent(valryColors.isDark),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tx.note.ifBlank { tx.category.name },
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = DateRangeHelper.formatFullDate(tx.epochDay),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Text(
-                            text = CurrencyFormatter.formatRupiah(tx.amount),
-                            style = numericType.bodyMetric,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.5.dp,
                         )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "Memuat analitik arus kas...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        } else {
+            item(key = "analytics_kpis") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AnalyticsKpiCard(
+                        label = if (state.focusType == TransactionType.EXPENSE) "Total Keluar" else "Total Masuk",
+                        value = CurrencyFormatter.formatRupiah(state.analytics.focusedTotal),
+                        accentColor = accentColor,
+                        modifier = Modifier.weight(1f),
+                    )
+                    AnalyticsKpiCard(
+                        label = "Rata-rata / Hari",
+                        value = CurrencyFormatter.formatRupiah(state.analytics.dailyAverageFocused),
+                        accentColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            item(key = "spending_trend_chart") {
+                SpendingTrendChart(
+                    points = state.analytics.dailySeries,
+                    dailyAverage = state.analytics.dailyAverageFocused,
+                    peakDay = state.analytics.peakDay,
+                    focusType = state.focusType,
+                    accentColor = accentColor,
+                )
+            }
+
+            item(key = "category_breakdown") {
+                CategoryBreakdownCard(
+                    slices = state.analytics.categorySlices,
+                    totalAmount = state.analytics.focusedTotal,
+                    focusType = state.focusType,
+                    selectedCategoryId = state.selectedCategoryId,
+                    onSelectCategory = viewModel::toggleCategorySelection,
+                )
+            }
+
+            if (state.selectedCategoryId != null && state.highlightedTransactions.isNotEmpty()) {
+                val selectedName = state.analytics.categorySlices
+                    .firstOrNull { it.category.id == state.selectedCategoryId }
+                    ?.category
+                    ?.name
+                    .orEmpty()
+
+                item(key = "filtered_section_header") {
+                    Text(
+                        text = "Transaksi · $selectedName (${state.highlightedTransactions.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
+                }
+
+                items(
+                    items = state.highlightedTransactions,
+                    key = { it.id },
+                ) { tx ->
+                    val colorToken = CategoryCatalog.colorFor(tx.category.colorKey)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tactilePress(onClick = { onEditTransaction(tx) }),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(colorToken.container(valryColors.isDark)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = CategoryCatalog.iconFor(tx.category.iconKey),
+                                    contentDescription = null,
+                                    tint = colorToken.accent(valryColors.isDark),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tx.note.ifBlank { tx.category.name },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = DateRangeHelper.formatFullDate(tx.epochDay),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                text = CurrencyFormatter.formatRupiah(tx.amount),
+                                style = numericType.bodyMetric,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }

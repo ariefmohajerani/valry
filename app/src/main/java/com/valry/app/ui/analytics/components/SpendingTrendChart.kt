@@ -1,6 +1,6 @@
 package com.valry.app.ui.analytics.components
 
-import androidx.compose.animation.AnimatedVisibility
+import android.animation.ValueAnimator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import com.valry.app.core.designsystem.glass.LiquidGlassSurface
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.util.CurrencyFormatter
@@ -71,9 +70,14 @@ fun SpendingTrendChart(
     var scrubbedIndex by remember(points) { mutableStateOf<Int?>(null) }
 
     val animProgress = remember(points) { Animatable(0f) }
-    LaunchedEffect(points) {
-        animProgress.snapTo(0.12f)
-        animProgress.animateTo(1f, animationSpec = MotionSpecs.ChartMorphSpring)
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    LaunchedEffect(points, animationsEnabled) {
+        if (animationsEnabled) {
+            animProgress.snapTo(0.12f)
+            animProgress.animateTo(1f, animationSpec = MotionSpecs.ChartMorphSpring)
+        } else {
+            animProgress.snapTo(1f)
+        }
     }
 
     val maxPointAmount = points.maxOfOrNull { it.amount } ?: 0L
@@ -137,7 +141,6 @@ fun SpendingTrendChart(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Interactive Liquid Glass Tooltip Capsule
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -151,10 +154,13 @@ fun SpendingTrendChart(
                     exit = fadeOut(),
                 ) {
                     if (activePoint != null) {
-                        LiquidGlassSurface(
-                            shape = RoundedCornerShape(100.dp),
-                            cornerRadiusHint = 20.dp,
-                            elevation = 6.dp,
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                            ),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -255,7 +261,6 @@ fun SpendingTrendChart(
 
                 val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
 
-                // Horizontal grid lines + compact Y-axis labels
                 val gridLevels = listOf(0f to 0L, 0.5f to (chartMax / 2L), 1f to chartMax)
                 gridLevels.forEach { (fraction, value) ->
                     val y = chartBottom - fraction * chartHeight
@@ -280,7 +285,6 @@ fun SpendingTrendChart(
                     )
                 }
 
-                // Daily average reference dashed line
                 if (dailyAverage > 0L) {
                     val avgFraction = (dailyAverage.toFloat() / chartMax.toFloat()).coerceIn(0f, 1f)
                     val avgY = chartBottom - avgFraction * chartHeight
@@ -331,7 +335,6 @@ fun SpendingTrendChart(
                     )
                 }
 
-                // Smooth bezier trend line overlay for 7-day / 1-month ranges
                 if (count in 2..35 && points.any { it.amount > 0L }) {
                     val linePath = Path()
                     val areaPath = Path()
@@ -372,7 +375,6 @@ fun SpendingTrendChart(
                     )
                 }
 
-                // Highlight vertical cursor & active halo for scrubbed point
                 val activeIdx = scrubbedIndex
                 if (activeIdx != null && activeIdx in centers.indices) {
                     val activeCenter = centers[activeIdx]
@@ -394,7 +396,6 @@ fun SpendingTrendChart(
                     )
                 }
 
-                // Bottom X-axis date labels (start, mid, end)
                 val xIndices = linkedSetOf(0, count / 2, count - 1)
                 xIndices.forEach { idx ->
                     val point = points[idx]

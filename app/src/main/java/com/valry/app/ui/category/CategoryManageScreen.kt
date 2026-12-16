@@ -9,9 +9,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,6 +30,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,11 +42,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.valry.app.core.designsystem.glass.LiquidGlassSurface
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
@@ -57,6 +65,7 @@ fun CategoryManageScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
 
     LazyColumn(
         modifier = modifier
@@ -67,7 +76,7 @@ fun CategoryManageScreen(
             start = 18.dp,
             end = 18.dp,
             top = 12.dp,
-            bottom = 120.dp,
+            bottom = bottomNavReserve,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -78,7 +87,7 @@ fun CategoryManageScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Kategori",
                             style = MaterialTheme.typography.headlineMedium.copy(
@@ -93,16 +102,23 @@ fun CategoryManageScreen(
                         )
                     }
 
+                    Spacer(modifier = Modifier.width(8.dp))
+
                     Surface(
-                        modifier = Modifier.tactilePress(
-                            withHaptic = true,
-                            onClick = { onCreateCategoryClick(state.selectedType) },
-                        ),
-                        shape = RoundedCornerShape(100.dp),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .tactilePress(
+                                withHaptic = true,
+                                onClick = { onCreateCategoryClick(state.selectedType) },
+                            )
+                            .semantics { role = Role.Button },
+                        shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.primary,
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -121,11 +137,13 @@ fun CategoryManageScreen(
                     }
                 }
 
-                // Liquid Glass Expense vs Income switcher
-                LiquidGlassSurface(
-                    shape = RoundedCornerShape(100.dp),
-                    cornerRadiusHint = 24.dp,
-                    elevation = 6.dp,
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -135,26 +153,31 @@ fun CategoryManageScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         TransactionType.entries.forEach { type ->
-                            val selected = type == state.selectedType
+                            val isSelected = type == state.selectedType
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(100.dp))
+                                    .heightIn(min = 44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (selected) {
+                                        if (isSelected) {
                                             MaterialTheme.colorScheme.primaryContainer
                                         } else {
                                             androidx.compose.ui.graphics.Color.Transparent
                                         },
                                     )
                                     .tactilePress(onClick = { viewModel.selectType(type) })
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = isSelected
+                                    }
                                     .padding(vertical = 9.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = type.label,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) {
+                                    color = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -167,22 +190,86 @@ fun CategoryManageScreen(
             }
         }
 
-        items(
-            items = state.activeCategories,
-            key = { it.id },
-        ) { category ->
-            val canDelete = state.activeCategories.size > 1
-            CategoryRowCard(
-                category = category,
-                canDelete = canDelete,
-                onEditClick = { onEditCategoryClick(category) },
-                onDeleteClick = {
-                    viewModel.deleteOrArchiveCategory(
-                        category = category,
-                        onResultMessage = onShowMessage,
-                    )
-                },
-            )
+        if (state.isLoading) {
+            item(key = "categories_loading") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.5.dp,
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "Memuat daftar kategori...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        } else if (state.activeCategories.isEmpty()) {
+            item(key = "categories_empty") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "Belum ada kategori aktif",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Ketuk Tambah untuk membuat kategori baru atau pulihkan dari arsip.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        } else {
+            items(
+                items = state.activeCategories,
+                key = { it.id },
+            ) { category ->
+                val canDelete = state.activeCategories.size > 1
+                CategoryRowCard(
+                    category = category,
+                    canDelete = canDelete,
+                    onEditClick = { onEditCategoryClick(category) },
+                    onDeleteClick = {
+                        viewModel.deleteOrArchiveCategory(
+                            category = category,
+                            onResultMessage = onShowMessage,
+                        )
+                    },
+                )
+            }
         }
 
         if (state.archivedCategories.isNotEmpty()) {
@@ -201,6 +288,7 @@ fun CategoryManageScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .tactilePress(onClick = viewModel::toggleArchivedExpanded)
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -217,7 +305,7 @@ fun CategoryManageScreen(
                                 } else {
                                     Icons.Rounded.ExpandMore
                                 },
-                                contentDescription = null,
+                                contentDescription = if (state.isArchivedExpanded) "Tutup arsip" else "Buka arsip",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

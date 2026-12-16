@@ -11,13 +11,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -47,6 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.icon.CategoryCatalog
@@ -90,12 +98,13 @@ fun AddEditTransactionSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Header row: Type segmented switcher + Date chip + Optional Delete
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -111,8 +120,11 @@ fun AddEditTransactionSheet(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Surface(
-                        modifier = Modifier.tactilePress(onClick = { showDatePicker = true }),
-                        shape = RoundedCornerShape(100.dp),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .tactilePress(onClick = { showDatePicker = true })
+                            .semantics { role = Role.Button },
+                        shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(
                             1.dp,
@@ -120,7 +132,9 @@ fun AddEditTransactionSheet(
                         ),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
@@ -157,7 +171,6 @@ fun AddEditTransactionSheet(
                 }
             }
 
-            // Hero Amount Display
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -183,7 +196,6 @@ fun AddEditTransactionSheet(
                 )
             }
 
-            // Custom Category Picker Row
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -202,7 +214,10 @@ fun AddEditTransactionSheet(
 
                 item(key = "add_new_category_chip") {
                     Surface(
-                        modifier = Modifier.tactilePress(onClick = { onOpenCreateCategory(state.type) }),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .tactilePress(onClick = { onOpenCreateCategory(state.type) })
+                            .semantics { role = Role.Button },
                         shape = RoundedCornerShape(100.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(
@@ -211,7 +226,9 @@ fun AddEditTransactionSheet(
                         ),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -231,14 +248,14 @@ fun AddEditTransactionSheet(
                 }
             }
 
-            // Compact Note Field
             OutlinedTextField(
                 value = state.note,
                 onValueChange = viewModel::updateNote,
                 modifier = Modifier.fillMaxWidth(),
+                label = { Text("Catatan (opsional)") },
                 placeholder = {
                     Text(
-                        text = "Catatan singkat (opsional)",
+                        text = "Misal: Makan siang, ojek, tagihan listrik",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 },
@@ -252,7 +269,6 @@ fun AddEditTransactionSheet(
                 ),
             )
 
-            // Tactile Numeric Keypad
             TactileAmountKeypad(
                 onDigitTap = viewModel::onDigitTap,
                 onTripleZeroTap = viewModel::onTripleZeroTap,
@@ -261,14 +277,13 @@ fun AddEditTransactionSheet(
                 onQuickIncrementTap = viewModel::onQuickIncrementTap,
             )
 
-            // Save Action Button
             Button(
                 onClick = { viewModel.save(onSuccess = onDismiss) },
                 enabled = state.canSave,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(100.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -324,7 +339,7 @@ private fun TypeSegmentedToggle(
     onSelectType: (TransactionType) -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(100.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
@@ -332,24 +347,30 @@ private fun TypeSegmentedToggle(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             TransactionType.entries.forEach { type ->
-                val selected = type == selectedType
+                val isSelected = type == selectedType
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(100.dp))
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(11.dp))
                         .background(
-                            if (selected) {
+                            if (isSelected) {
                                 MaterialTheme.colorScheme.surfaceContainerLowest
                             } else {
                                 androidx.compose.ui.graphics.Color.Transparent
                             },
                         )
                         .tactilePress(onClick = { onSelectType(type) })
+                        .semantics {
+                            role = Role.Tab
+                            selected = isSelected
+                        }
                         .padding(horizontal = 14.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = type.label,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (selected) {
+                        color = if (isSelected) {
                             MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -373,7 +394,13 @@ private fun CategoryChipItem(
     val containerColor = colorToken.container(isDark)
 
     Surface(
-        modifier = Modifier.tactilePress(withHaptic = true, onClick = onClick),
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .tactilePress(withHaptic = true, onClick = onClick)
+            .semantics {
+                role = Role.RadioButton
+                this.selected = selected
+            },
         shape = RoundedCornerShape(100.dp),
         color = if (selected) containerColor else MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
@@ -382,7 +409,9 @@ private fun CategoryChipItem(
         ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(

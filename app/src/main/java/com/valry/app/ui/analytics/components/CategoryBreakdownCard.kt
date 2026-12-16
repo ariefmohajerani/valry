@@ -1,5 +1,6 @@
 package com.valry.app.ui.analytics.components
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -70,9 +72,14 @@ fun CategoryBreakdownCard(
     val haptic = LocalHapticFeedback.current
 
     val animProgress = remember(slices) { Animatable(0f) }
-    LaunchedEffect(slices) {
-        animProgress.snapTo(0.15f)
-        animProgress.animateTo(1f, animationSpec = MotionSpecs.ChartMorphSpring)
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    LaunchedEffect(slices, animationsEnabled) {
+        if (animationsEnabled) {
+            animProgress.snapTo(0.15f)
+            animProgress.animateTo(1f, animationSpec = MotionSpecs.ChartMorphSpring)
+        } else {
+            animProgress.snapTo(1f)
+        }
     }
 
     val selectedSlice = slices.firstOrNull { it.category.id == selectedCategoryId }
@@ -113,7 +120,7 @@ fun CategoryBreakdownCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (focusType == TransactionType.EXPENSE) {
                             "Distribusi per Kategori"
@@ -132,16 +139,24 @@ fun CategoryBreakdownCard(
 
                 if (selectedSlice != null) {
                     Surface(
-                        modifier = Modifier.tactilePress(onClick = { onSelectCategory(null) }),
-                        shape = RoundedCornerShape(100.dp),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .tactilePress(onClick = { onSelectCategory(null) }),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        Text(
-                            text = "Reset",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Reset",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
             }
@@ -162,7 +177,6 @@ fun CategoryBreakdownCard(
                     )
                 }
             } else {
-                // Interactive Segmented Donut Ring
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
@@ -245,7 +259,6 @@ fun CategoryBreakdownCard(
                             }
                         }
 
-                        // Donut center dynamic summary
                         Column(
                             modifier = Modifier.padding(horizontal = 36.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,

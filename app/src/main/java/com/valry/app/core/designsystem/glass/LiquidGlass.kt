@@ -74,7 +74,6 @@ fun LiquidGlassHost(
             hostPosition = coords.positionInRoot()
         },
     ) {
-        // Layer 1 (Bottom sibling): Main scrollable screen content recorded into backdropLayer
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -87,7 +86,6 @@ fun LiquidGlassHost(
             content = content,
         )
 
-        // Layer 2 (Top sibling): Floating Liquid Glass overlays
         CompositionLocalProvider(LocalLiquidBackdrop provides backdropState) {
             Box(
                 modifier = Modifier.matchParentSize(),
@@ -194,7 +192,6 @@ fun LiquidGlassSurface(
                 surfaceSize = coords.size
             },
     ) {
-        // Real-time blurred backdrop slice (API 31+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && backdropState != null) {
             Box(
                 modifier = Modifier
@@ -219,14 +216,12 @@ fun LiquidGlassSurface(
             )
         }
 
-        // Translucent adaptive M3 glass tint
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(resolvedTint),
         )
 
-        // AGSL RuntimeShader optical rim & specular sheen (API 33+) or gradient fallback (API 26-32)
         if (agslShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Box(
                 modifier = Modifier
@@ -251,7 +246,6 @@ fun LiquidGlassSurface(
             )
         }
 
-        // Crisp 1.dp diagonal specular rim + Foreground content
         Box(
             modifier = Modifier
                 .border(width = 1.dp, brush = specularBorderBrush, shape = shape),

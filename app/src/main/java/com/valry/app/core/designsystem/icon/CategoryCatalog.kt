@@ -89,7 +89,7 @@ object CategoryCatalog {
         ValryColorToken(
             key = "amber",
             label = "Amber",
-            accentLight = Color(0xFFA85D1A),
+            accentLight = Color(0xFF965114),
             containerLight = Color(0xFFFAE6D1),
             accentDark = Color(0xFFF0B478),
             containerDark = Color(0xFF472C12),
@@ -145,7 +145,7 @@ object CategoryCatalog {
         ValryColorToken(
             key = "ochre",
             label = "Ochre",
-            accentLight = Color(0xFF8E6E14),
+            accentLight = Color(0xFF7A5D0E),
             containerLight = Color(0xFFF7ECCC),
             accentDark = Color(0xFFE3C468),
             containerDark = Color(0xFF3F310C),
