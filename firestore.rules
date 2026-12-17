@@ -1,27 +1,361 @@
 rules_version = '2';
 
+// Assumed Data Model:
+// - Collection users (ID: {uid}) -> fields: uid: string (required, immutable, <= 128), email: string (optional on merge, <= 320), displayName: string (optional on merge, <= 100), googleFullName: string (optional, <= 200), photoUrl: string (optional, <= 2048), onboardingCompleted: bool (optional on merge), registeredAtMillis: int (optional on merge, immutable, >= 0), lastLoginAtMillis: int (optional, >= 0), updatedAtMillis: int (required, >= 0)
+// - Subcollection users/{uid}/categories (ID: cat_{id}) -> fields: id: int (required, immutable, > 0), name: string (1..100), type: string ('EXPENSE'|'INCOME'), iconKey: string (1..60), colorKey: string (1..60), isDefault: bool, isArchived: bool, sortOrder: int (-10000..100000), updatedAtMillis: int (>= 0)
+// - Subcollection users/{uid}/wallets (ID: wal_{id}) -> fields: id: int (required, immutable, > 0), name: string (1..100), iconKey: string (1..60), colorKey: string (1..60), initialBalance: int (-1000000000000000..1000000000000000), isArchived: bool, sortOrder: int (-10000..100000), updatedAtMillis: int (>= 0)
+// - Subcollection users/{uid}/transactions (ID: tx_{id}) -> fields: id: int (required, immutable, > 0), amount: int (0..1000000000000000), type: string ('EXPENSE'|'INCOME'), categoryId: int (> 0), walletId: int|null (optional, > 0 when int), note: string (0..1000), epochDay: int (-1000000..10000000), createdAtMillis: int (>= 0), updatedAtMillis: int (>= 0)
+// - Subcollection users/{uid}/budgets (ID: bud_{id}) -> fields: id: int (required, immutable, > 0), yearMonth: string (6..16), categoryId: int|null (optional, > 0 when int), limitAmount: int (0..1000000000000000), updatedAtMillis: int (>= 0)
+// - Subcollection users/{uid}/planned_bills (ID: bill_{id}) -> fields: id: int (required, immutable, > 0), title: string (1..200), amount: int (0..1000000000000000), categoryId: int (> 0), dueEpochDay: int (-1000000..10000000), isPaid: bool, paidTransactionId: int|null (optional, > 0 when int), updatedAtMillis: int (>= 0)
+// - Subcollection users/{uid}/saving_goals (ID: goal_{id}) -> fields: id: int (required, immutable, > 0), title: string (1..200), targetAmount: int (0..1000000000000000), currentAmount: int (0..1000000000000000), iconKey: string (1..60), colorKey: string (1..60), targetEpochDay: int|null (optional, -1000000..10000000 when int), createdAtMillis: int (>= 0), updatedAtMillis: int (>= 0)
+//
+// Access Matrix:
+// - users/{uid}: get/list/delete: owner (request.auth.uid == uid); create: owner (uid == request.auth.uid); update: owner (immutable: uid, registeredAtMillis)
+// - users/{uid}/{categories|wallets|transactions|budgets|planned_bills|saving_goals}/{docId}: get/list/delete: owner; create: owner + schema validator; update: owner + schema validator (immutable: id)
+
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
     function isOwner(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isBoundedAmount(val) {
+      return val is int && val >= 0 && val <= 1000000000000000;
+    }
+
+    function isBoundedSignedAmount(val) {
+      return val is int && val >= -1000000000000000 && val <= 1000000000000000;
+    }
+
+    function isBoundedEpochDay(val) {
+      return val is int && val >= -1000000 && val <= 10000000;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'updatedAtMillis'])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'googleFullName',
+          'photoUrl',
+          'onboardingCompleted',
+          'registeredAtMillis',
+          'lastLoginAtMillis',
+          'updatedAtMillis'
+        ])
+        && data.uid is string
+        && data.uid == uid
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.updatedAtMillis is int
+        && data.updatedAtMillis >= 0
+        && (!('email' in data) || (data.email is string && data.email.size() >= 3 && data.email.size() <= 320))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
+        && (!('googleFullName' in data) || (data.googleFullName is string && data.googleFullName.size() <= 200))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 2048))
+        && (!('onboardingCompleted' in data) || data.onboardingCompleted is bool)
+        && (!('registeredAtMillis' in data) || (data.registeredAtMillis is int && data.registeredAtMillis >= 0))
+        && (!('lastLoginAtMillis' in data) || (data.lastLoginAtMillis is int && data.lastLoginAtMillis >= 0));
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'type',
+          'iconKey',
+          'colorKey',
+          'isDefault',
+          'isArchived',
+          'sortOrder',
+          'updatedAtMillis'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'type',
+          'iconKey',
+          'colorKey',
+          'isDefault',
+          'isArchived',
+          'sortOrder',
+          'updatedAtMillis'
+        ])
+        && data.id is int
+        && data.id > 0
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.type is string
+        && data.type in ['EXPENSE', 'INCOME']
+        && data.iconKey is string
+        && data.iconKey.size() >= 1
+        && data.iconKey.size() <= 60
+        && data.colorKey is string
+        && data.colorKey.size() >= 1
+        && data.colorKey.size() <= 60
+        && data.isDefault is bool
+        && data.isArchived is bool
+        && data.sortOrder is int
+        && data.sortOrder >= -10000
+        && data.sortOrder <= 100000
+        && data.updatedAtMillis is int
+        && data.updatedAtMillis >= 0;
+    }
+
+    function isValidWallet(data) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'iconKey',
+          'colorKey',
+          'initialBalance',
+          'isArchived',
+          'sortOrder',
+          'updatedAtMillis'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'iconKey',
+          'colorKey',
+          'initialBalance',
+          'isArchived',
+          'sortOrder',
+          'updatedAtMillis'
+        ])
+        && data.id is int
+        && data.id > 0
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.iconKey is string
+        && data.iconKey.size() >= 1
+        && data.iconKey.size() <= 60
+        && data.colorKey is string
+        && data.colorKey.size() >= 1
+        && data.colorKey.size() <= 60
+        && isBoundedSignedAmount(data.initialBalance)
+        && data.isArchived is bool
+        && data.sortOrder is int
+        && data.sortOrder >= -10000
+        && data.sortOrder <= 100000
+        && data.updatedAtMillis is int
+        && data.updatedAtMillis >= 0;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'id',
+          'amount',
+          'type',
+          'categoryId',
+          'note',
+          'epochDay',
+          'createdAtMillis',
+          'updatedAtMillis'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'amount',
+          'type',
+          'categoryId',
+          'walletId',
+          'note',
+          'epochDay',
+          'createdAtMillis',
+          'updatedAtMillis'
+        ])
+        && data.id is int
+        && data.id > 0
+        && isBoundedAmount(data.amount)
+        && data.type is string
+        && data.type in ['EXPENSE', 'INCOME']
+        && data.categoryId is int
+        && data.categoryId > 0
+        && (!('walletId' in data) || data.walletId == null || (data.walletId is int && data.walletId > 0))
+        && data.note is string
+        && data.note.size() <= 1000
+        && isBoundedEpochDay(data.epochDay)
+        && data.createdAtMillis is int
+        && data.createdAtMillis >= 0
+        && data.updatedAtMillis is int
+        && data.updatedAtMillis >= 0;
+    }
+
+    function isValidBudget(data) {
+      return data.keys().hasAll([
+          'id',
+          'yearMonth',
+          'limitAmount',
+          'updatedAtMillis'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'yearMonth',
+          'categoryId',
+          'limitAmount',
+          'updatedAtMillis'
+        ])
+        && data.id is int
+        && data.id > 0
+        && data.yearMonth is string
+        && data.yearMonth.size() >= 6
+        && data.yearMonth.size() <= 16
+        && (!('categoryId' in data) || data.categoryId == null || (data.categoryId is int && data.categoryId > 0))
+        && isBoundedAmount(data.limitAmount)
+        && data.updatedAtMillis is int
+        && data.updatedAtMillis >= 0;
+    }
+
+    function isValidPlannedBill(data) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'amount',
+          'categoryId',
+          'dueEpochDay',
+          'isPaid',
+          'updatedAtMillis'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'amount',
+          'categoryId',
+          'dueEpochDay',
+          'isPaid',
+          'paidTransactionId',
+          'updatedAtMillis'
+        ])
+        && data.id is int
+        && data.id > 0
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && isBoundedAmount(data.amount)
+        && data.categoryId is int
+        && data.categoryId > 0
+        && isBoundedEpochDay(data.dueEpochDay)
+        && data.isPaid is bool
+        && (!('paidTransactionId' in data) || data.paidTransactionId == null || (data.paidTransactionId is int && data.paidTransactionId > 0))
+        && data.updatedAtMillis is int
+        && data.updatedAtMillis >= 0;
+    }
+
+    function isValidSavingGoal(data) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'targetAmount',
+          'currentAmount',
+          'iconKey',
+          'colorKey',
+          'createdAtMillis',
+          'updatedAtMillis'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'targetAmount',
+          'currentAmount',
+          'iconKey',
+          'colorKey',
+          'targetEpochDay',
+          'createdAtMillis',
+          'updatedAtMillis'
+        ])
+        && data.id is int
+        && data.id > 0
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && isBoundedAmount(data.targetAmount)
+        && isBoundedAmount(data.currentAmount)
+        && data.iconKey is string
+        && data.iconKey.size() >= 1
+        && data.iconKey.size() <= 60
+        && data.colorKey is string
+        && data.colorKey.size() >= 1
+        && data.colorKey.size() <= 60
+        && (!('targetEpochDay' in data) || data.targetEpochDay == null || isBoundedEpochDay(data.targetEpochDay))
+        && data.createdAtMillis is int
+        && data.createdAtMillis >= 0
+        && data.updatedAtMillis is int
+        && data.updatedAtMillis >= 0;
     }
 
     match /users/{uid} {
-      allow read: if isOwner(uid);
-      allow create, update: if isOwner(uid)
-        && request.resource.data.uid == uid;
-      allow delete: if isOwner(uid);
+      allow get, list, delete: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'onboardingCompleted',
+          'registeredAtMillis',
+          'updatedAtMillis'
+        ])
+        && isValidUserProfile(request.resource.data, uid);
+      allow update: if isOwner(uid)
+        && isValidUserProfile(request.resource.data, uid)
+        && areImmutableFieldsUnchanged(['uid', 'registeredAtMillis']);
 
-      match /{collectionName}/{docId} {
-        allow read, write: if isOwner(uid)
-          && collectionName in [
-            'categories',
-            'wallets',
-            'transactions',
-            'budgets',
-            'planned_bills',
-            'saving_goals'
-          ];
+      match /categories/{categoryId} {
+        allow get, list, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidCategory(request.resource.data);
+        allow update: if isOwner(uid)
+          && isValidCategory(request.resource.data)
+          && areImmutableFieldsUnchanged(['id']);
+      }
+
+      match /wallets/{walletId} {
+        allow get, list, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidWallet(request.resource.data);
+        allow update: if isOwner(uid)
+          && isValidWallet(request.resource.data)
+          && areImmutableFieldsUnchanged(['id']);
+      }
+
+      match /transactions/{transactionId} {
+        allow get, list, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidTransaction(request.resource.data);
+        allow update: if isOwner(uid)
+          && isValidTransaction(request.resource.data)
+          && areImmutableFieldsUnchanged(['id']);
+      }
+
+      match /budgets/{budgetId} {
+        allow get, list, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidBudget(request.resource.data);
+        allow update: if isOwner(uid)
+          && isValidBudget(request.resource.data)
+          && areImmutableFieldsUnchanged(['id']);
+      }
+
+      match /planned_bills/{billId} {
+        allow get, list, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidPlannedBill(request.resource.data);
+        allow update: if isOwner(uid)
+          && isValidPlannedBill(request.resource.data)
+          && areImmutableFieldsUnchanged(['id']);
+      }
+
+      match /saving_goals/{goalId} {
+        allow get, list, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidSavingGoal(request.resource.data);
+        allow update: if isOwner(uid)
+          && isValidSavingGoal(request.resource.data)
+          && areImmutableFieldsUnchanged(['id']);
       }
     }
 
