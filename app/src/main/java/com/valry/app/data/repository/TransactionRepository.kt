@@ -1,8 +1,13 @@
 package com.valry.app.data.repository
 
+import com.valry.app.core.util.SyncIdGenerator
+import com.valry.app.data.local.SyncOutboxHelper
 import com.valry.app.data.local.dao.CategoryDao
 import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.local.dao.WalletDao
+import com.valry.app.data.local.entity.PendingSyncEntity
+import com.valry.app.data.local.entity.SyncAction
+import com.valry.app.data.local.entity.SyncEntityType
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -20,6 +25,7 @@ class TransactionRepository @Inject constructor(
     private val walletDao: WalletDao,
     private val categoryRepository: CategoryRepository,
     private val walletRepository: WalletRepository,
+    private val syncOutboxHelper: SyncOutboxHelper,
 ) {
 
     fun observeTransactionsInRange(
@@ -50,8 +56,9 @@ class TransactionRepository @Inject constructor(
     ): Long {
         walletRepository.ensureSeeded()
         val resolvedWalletId = walletId ?: walletDao.observeActiveWallets().first().firstOrNull()?.id
+        val assignedId = if (id == 0L) SyncIdGenerator.nextId() else id
         val entity = TransactionEntity(
-            id = id,
+            id = assignedId,
             amount = amount,
             type = type,
             categoryId = categoryId,
@@ -60,18 +67,20 @@ class TransactionRepository @Inject constructor(
             epochDay = epochDay,
             createdAtMillis = createdAtMillis,
         )
-        return if (id == 0L) {
+        if (id == 0L) {
             transactionDao.insertTransaction(entity)
         } else {
             transactionDao.updateTransaction(entity)
-            id
         }
+        syncOutboxHelper.recordUpsert(SyncEntityType.TRANSACTION, assignedId)
+        return assignedId
     }
 
     suspend fun restoreTransaction(transaction: Transaction): Long {
-        return transactionDao.insertTransaction(
+        val assignedId = if (transaction.id > 0L) transaction.id else SyncIdGenerator.nextId()
+        transactionDao.insertTransaction(
             TransactionEntity(
-                id = 0L,
+                id = assignedId,
                 amount = transaction.amount,
                 type = transaction.type,
                 categoryId = transaction.category.id,
@@ -81,10 +90,13 @@ class TransactionRepository @Inject constructor(
                 createdAtMillis = transaction.createdAtMillis,
             ),
         )
+        syncOutboxHelper.recordUpsert(SyncEntityType.TRANSACTION, assignedId)
+        return assignedId
     }
 
     suspend fun deleteTransaction(transactionId: Long) {
         transactionDao.deleteTransactionById(transactionId)
+        syncOutboxHelper.recordDelete(SyncEntityType.TRANSACTION, transactionId)
     }
 
     suspend fun exportCsvContent(): String {
@@ -136,11 +148,13 @@ class TransactionRepository @Inject constructor(
         val ewalletId = walletId("E-Wallet")
 
         val now = System.currentTimeMillis()
+        val baseId = SyncIdGenerator.nextId(nowMillis = now)
         val todayEpoch = today.toEpochDay()
         val firstOfMonth = today.withDayOfMonth(1).toEpochDay()
 
         val samples = listOf(
             TransactionEntity(
+                id = baseId,
                 amount = 8_500_000L,
                 type = TransactionType.INCOME,
                 categoryId = catId("Gaji", TransactionType.INCOME),
@@ -150,6 +164,7 @@ class TransactionRepository @Inject constructor(
                 createdAtMillis = now - 800_000L,
             ),
             TransactionEntity(
+                id = baseId + 1L,
                 amount = 42_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Makan", TransactionType.EXPENSE),
@@ -159,6 +174,7 @@ class TransactionRepository @Inject constructor(
                 createdAtMillis = now - 10_000L,
             ),
             TransactionEntity(
+                id = baseId + 2L,
                 amount = 28_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Kopi", TransactionType.EXPENSE),
@@ -168,6 +184,7 @@ class TransactionRepository @Inject constructor(
                 createdAtMillis = now - 20_000L,
             ),
             TransactionEntity(
+                id = baseId + 3L,
                 amount = 34_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Transport", TransactionType.EXPENSE),
@@ -177,6 +194,7 @@ class TransactionRepository @Inject constructor(
                 createdAtMillis = now - 100_000L,
             ),
             TransactionEntity(
+                id = baseId + 4L,
                 amount = 165_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Belanja", TransactionType.EXPENSE),
@@ -186,6 +204,7 @@ class TransactionRepository @Inject constructor(
                 createdAtMillis = now - 110_000L,
             ),
             TransactionEntity(
+                id = baseId + 5L,
                 amount = 350_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Tagihan", TransactionType.EXPENSE),
@@ -195,6 +214,7 @@ class TransactionRepository @Inject constructor(
                 createdAtMillis = now - 200_000L,
             ),
             TransactionEntity(
+                id = baseId + 6L,
                 amount = 75_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Hiburan", TransactionType.EXPENSE),
@@ -204,6 +224,7 @@ class TransactionRepository @Inject constructor(
                 createdAtMillis = now - 300_000L,
             ),
             TransactionEntity(
+                id = baseId + 7L,
                 amount = 1_250_000L,
                 type = TransactionType.INCOME,
                 categoryId = catId("Proyek", TransactionType.INCOME),
@@ -213,6 +234,7 @@ class TransactionRepository @Inject constructor(
                 createdAtMillis = now - 400_000L,
             ),
             TransactionEntity(
+                id = baseId + 8L,
                 amount = 95_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Kesehatan", TransactionType.EXPENSE),
@@ -222,6 +244,7 @@ class TransactionRepository @Inject constructor(
                 createdAtMillis = now - 500_000L,
             ),
             TransactionEntity(
+                id = baseId + 9L,
                 amount = 58_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Makan", TransactionType.EXPENSE),
@@ -233,6 +256,16 @@ class TransactionRepository @Inject constructor(
         )
 
         transactionDao.insertAll(samples)
+        syncOutboxHelper.recordBulkUpserts(
+            samples.map { tx ->
+                PendingSyncEntity(
+                    entityType = SyncEntityType.TRANSACTION,
+                    entityId = tx.id,
+                    action = SyncAction.UPSERT,
+                    updatedAtMillis = now,
+                )
+            },
+        )
         return true
     }
 }

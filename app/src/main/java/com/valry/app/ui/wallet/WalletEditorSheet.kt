@@ -2,31 +2,21 @@ package com.valry.app.ui.wallet
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,30 +24,30 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.valry.app.core.designsystem.component.FluidCurrencyDisplay
+import com.valry.app.core.designsystem.component.CompactFieldSelectorCard
+import com.valry.app.core.designsystem.component.NativeAmountInputCard
 import com.valry.app.core.designsystem.icon.CategoryCatalog
+import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
-import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
-import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.tr
-import com.valry.app.core.util.CurrencyFormatter
-import com.valry.app.core.util.KeypadInputReducer
 import com.valry.app.domain.model.Wallet
-import com.valry.app.ui.transaction.components.TactileAmountKeypad
 
 @Composable
 fun WalletEditorSheet(
     editingWallet: Wallet?,
+    selectedColorKey: String,
+    selectedIconKey: String,
+    onOpenColorPicker: (Rect?) -> Unit,
+    onOpenIconPicker: (Rect?) -> Unit,
     onSave: (name: String, iconKey: String, colorKey: String, initialBalance: Long) -> Unit,
 ) {
     val isDark = ValryThemeTokens.colors.isDark
@@ -65,22 +55,29 @@ fun WalletEditorSheet(
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     var name by remember(editingWallet) { mutableStateOf(editingWallet?.name.orEmpty()) }
-    var iconKey by remember(editingWallet) { mutableStateOf(editingWallet?.iconKey ?: "wallet") }
-    var colorKey by remember(editingWallet) { mutableStateOf(editingWallet?.colorKey ?: "indigo") }
     var initialBalance by remember(editingWallet) { mutableLongStateOf(editingWallet?.initialBalance ?: 0L) }
     var showNameError by remember { mutableStateOf(false) }
 
-    val previewToken = CategoryCatalog.colorFor(colorKey)
+    val colorCardBounds = remember { BoundsHolder() }
+    val iconCardBounds = remember { BoundsHolder() }
+
+    val previewToken = CategoryCatalog.colorFor(selectedColorKey)
+    val previewAccentTarget = previewToken.accent(isDark)
+    val previewContainerTarget = previewToken.container(isDark)
     val previewAccent by animateColorAsState(
-        targetValue = previewToken.accent(isDark),
+        targetValue = previewAccentTarget,
         animationSpec = MotionSpecs.gentleSpring(),
         label = "wallet_preview_accent",
     )
     val previewContainer by animateColorAsState(
-        targetValue = previewToken.container(isDark),
+        targetValue = previewContainerTarget,
         animationSpec = MotionSpecs.gentleSpring(),
         label = "wallet_preview_container",
     )
+    val previewIconOption = remember(selectedIconKey) {
+        CategoryCatalog.walletIcons.firstOrNull { it.key == selectedIconKey }
+            ?: CategoryCatalog.walletIcons.first()
+    }
 
     Column(
         modifier = Modifier
@@ -96,7 +93,7 @@ fun WalletEditorSheet(
             } else {
                 tr("Ubah Dompet", "Edit Wallet")
             },
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
         )
 
@@ -125,143 +122,47 @@ fun WalletEditorSheet(
             ),
         )
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = tr("Saldo Awal", "Starting Balance"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                FluidCurrencyDisplay(
-                    amount = initialBalance,
-                    formattedText = CurrencyFormatter.formatRupiah(initialBalance),
-                    style = ValryThemeTokens.numeric.displayHero,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlignCenter = true,
-                )
-            }
-        }
-
-        TactileAmountKeypad(
-            onDigitTap = { digit -> initialBalance = KeypadInputReducer.appendDigit(initialBalance, digit) },
-            onTripleZeroTap = { initialBalance = KeypadInputReducer.appendTripleZero(initialBalance) },
-            onBackspaceTap = { initialBalance = KeypadInputReducer.backspace(initialBalance) },
-            onClearAmount = { initialBalance = 0L },
-            onQuickIncrementTap = { inc -> initialBalance = KeypadInputReducer.addIncrement(initialBalance, inc) },
+        NativeAmountInputCard(
+            amount = initialBalance,
+            onAmountChange = { initialBalance = it },
+            label = tr("Saldo Awal", "Starting Balance"),
+            amountColor = if (initialBalance > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            autoFocusOnAppear = false,
+            imeAction = ImeAction.Done,
+            showQuickIncrements = true,
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = tr("Warna Dompet", "Wallet Color"),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val resolvedContainer = if (animationsEnabled) previewContainer else previewContainerTarget
+            val resolvedAccent = if (animationsEnabled) previewAccent else previewAccentTarget
+
+            CompactFieldSelectorCard(
+                caption = tr("Warna Dompet", "Wallet Color"),
+                value = previewToken.label,
+                iconContainerColor = resolvedContainer,
+                leadingDotColor = resolvedAccent,
+                badgeShape = CircleShape,
+                onClick = { onOpenColorPicker(colorCardBounds.rect) },
+                modifier = Modifier
+                    .weight(1f)
+                    .onGloballyPositioned { colorCardBounds.rect = it.boundsInRoot() },
             )
-            CategoryCatalog.colors.chunked(4).forEach { rowColors ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    rowColors.forEach { token ->
-                        val isSelected = token.key == colorKey
-                        val swatchAccent = token.accent(isDark)
-                        val swatchContainer = token.container(isDark)
-                        val animatedRadius by animateDpAsState(
-                            targetValue = if (isSelected) 24.dp else 12.dp,
-                            animationSpec = MotionSpecs.ShapeMorphSpring,
-                            label = "wallet_swatch_corner",
-                        )
-                        val cornerRadius = if (animationsEnabled) animatedRadius else 14.dp
 
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .tactilePress(withHaptic = true, onClick = { colorKey = token.key })
-                                .semantics {
-                                    role = Role.RadioButton
-                                    selected = isSelected
-                                    contentDescription = lang.pick("Warna ${token.label}", "Color ${token.label}")
-                                },
-                            shape = RoundedCornerShape(cornerRadius),
-                            color = swatchContainer,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (isSelected) {
-                                    Icon(Icons.Rounded.Check, contentDescription = null, tint = swatchAccent)
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(CircleShape)
-                                            .background(swatchAccent),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = tr("Ikon", "Icon"),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+            CompactFieldSelectorCard(
+                caption = tr("Ikon Dompet", "Wallet Icon"),
+                value = previewIconOption.localizedLabel(lang),
+                icon = previewIconOption.icon,
+                iconContainerColor = resolvedContainer,
+                iconTint = resolvedAccent,
+                badgeShape = RoundedCornerShape(11.dp),
+                onClick = { onOpenIconPicker(iconCardBounds.rect) },
+                modifier = Modifier
+                    .weight(1f)
+                    .onGloballyPositioned { iconCardBounds.rect = it.boundsInRoot() },
             )
-            CategoryCatalog.walletIcons.chunked(4).forEach { rowIcons ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    rowIcons.forEach { option ->
-                        val isSelected = option.key == iconKey
-                        val animatedRadius by animateDpAsState(
-                            targetValue = if (isSelected) 24.dp else 12.dp,
-                            animationSpec = MotionSpecs.ShapeMorphSpring,
-                            label = "wallet_icon_corner",
-                        )
-                        val tileBg by animateColorAsState(
-                            targetValue = if (isSelected) previewContainer else MaterialTheme.colorScheme.surfaceContainer,
-                            animationSpec = MotionSpecs.gentleSpring(),
-                            label = "wallet_icon_bg",
-                        )
-
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .tactilePress(withHaptic = true, onClick = { iconKey = option.key })
-                                .semantics {
-                                    role = Role.RadioButton
-                                    selected = isSelected
-                                    contentDescription = lang.pick("Ikon ${option.label}", "Icon ${option.label}")
-                                },
-                            shape = RoundedCornerShape(if (animationsEnabled) animatedRadius else 14.dp),
-                            color = tileBg,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = option.icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) previewAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(21.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         Button(
@@ -270,7 +171,7 @@ fun WalletEditorSheet(
                 if (trimmed.isEmpty()) {
                     showNameError = true
                 } else {
-                    onSave(trimmed, iconKey, colorKey, initialBalance)
+                    onSave(trimmed, selectedIconKey, selectedColorKey, initialBalance)
                 }
             },
             modifier = Modifier
@@ -293,3 +194,4 @@ fun WalletEditorSheet(
         }
     }
 }
+

@@ -2,9 +2,14 @@ package com.valry.app.di
 
 import android.content.Context
 import androidx.room.Room
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.PersistentCacheSettings
 import com.valry.app.data.local.ValryDatabase
 import com.valry.app.data.local.ValryMigrations
 import com.valry.app.data.local.dao.CategoryDao
+import com.valry.app.data.local.dao.PendingSyncDao
 import com.valry.app.data.local.dao.PlanningDao
 import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.local.dao.WalletDao
@@ -29,7 +34,7 @@ object DatabaseModule {
             ValryDatabase::class.java,
             "valry_finance.db",
         )
-            .addMigrations(ValryMigrations.MIGRATION_1_2)
+            .addMigrations(ValryMigrations.MIGRATION_1_2, ValryMigrations.MIGRATION_2_3)
             .build()
     }
 
@@ -44,4 +49,21 @@ object DatabaseModule {
 
     @Provides
     fun providePlanningDao(database: ValryDatabase): PlanningDao = database.planningDao()
+
+    @Provides
+    fun providePendingSyncDao(database: ValryDatabase): PendingSyncDao = database.pendingSyncDao()
+
+    @Provides
+    @Singleton
+    fun provideFirebaseAuth(): FirebaseAuth = FirebaseAuth.getInstance()
+
+    @Provides
+    @Singleton
+    fun provideFirebaseFirestore(): FirebaseFirestore {
+        return FirebaseFirestore.getInstance().apply {
+            firestoreSettings = FirebaseFirestoreSettings.Builder()
+                .setLocalCacheSettings(PersistentCacheSettings.newBuilder().build())
+                .build()
+        }
+    }
 }

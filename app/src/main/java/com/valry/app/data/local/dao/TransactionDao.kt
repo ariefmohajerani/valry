@@ -34,6 +34,12 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getTransactionById(id: Long): TransactionWithCategory?
 
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    suspend fun getEntityById(id: Long): TransactionEntity?
+
+    @Query("SELECT * FROM transactions ORDER BY id ASC")
+    suspend fun getAllEntitiesSnapshot(): List<TransactionEntity>
+
     @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :categoryId")
     suspend fun countByCategoryId(categoryId: Long): Int
 
@@ -54,4 +60,7 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteTransactionById(id: Long)
+
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll()
 }

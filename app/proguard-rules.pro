@@ -2,6 +2,8 @@
 -keepattributes *Annotation*
 
 -keep class com.valry.app.data.local.** { *; }
+-keep class com.valry.app.data.remote.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
 
 -keepattributes Signature, InnerClasses, EnclosingMethod
 -keepclassmembers class * {

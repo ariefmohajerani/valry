@@ -1,8 +1,11 @@
 package com.valry.app
 
+import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.i18n.ValryLanguage
+import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.pick
+import com.valry.app.ui.navigation.ValryTab
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -149,5 +152,15 @@ class ValryLocalizationTest {
             today = today,
         )
         assertEquals(listOf(paydayTx), salaryMatch)
+    }
+
+    @Test
+    fun settingsTabUsesMeLabelAcrossBothLanguagesAndIconOptionsLocalize() {
+        assertEquals("Me", ValryTab.SETTINGS.localizedLabel(ValryLanguage.INDONESIAN))
+        assertEquals("Me", ValryTab.SETTINGS.localizedLabel(ValryLanguage.ENGLISH))
+
+        val firstIcon = CategoryCatalog.icons.first()
+        assertEquals("Makan", firstIcon.localizedLabel(ValryLanguage.INDONESIAN))
+        assertEquals("Food", firstIcon.localizedLabel(ValryLanguage.ENGLISH))
     }
 }

@@ -30,19 +30,35 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,9 +79,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.BuildConfig
+import com.valry.app.core.designsystem.component.PrivacyAnimatedText
+import com.valry.app.core.designsystem.component.UserProfileAvatar
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
@@ -77,9 +96,14 @@ import com.valry.app.core.designsystem.theme.groupedItemShape
 import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
-import com.valry.app.core.util.GreetingHelper
+import com.valry.app.core.util.CurrencyFormatter
+import com.valry.app.data.remote.CloudSyncStatus
+import com.valry.app.data.repository.AuthStage
 import com.valry.app.domain.update.AppVersionHelper
+import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,18 +114,28 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     preferencesController: ValryPreferencesController,
     onOpenProfileEditor: (Rect?) -> Unit,
+    onOpenDailyReminder: (Rect?) -> Unit,
+    onOpenPlanning: () -> Unit,
     onOpenThemeSettings: (Rect?) -> Unit,
     onOpenGlassSettings: (Rect?) -> Unit,
     onOpenLanguageSettings: (Rect?) -> Unit,
     onOpenCategories: (Rect?) -> Unit,
     onOpenAppUpdate: (Rect?) -> Unit,
     onOpenChangelog: (Rect?) -> Unit,
+    onOpenTermsOfUse: (Rect?) -> Unit,
+    onOpenPrivacyPolicy: (Rect?) -> Unit,
+    onRequestSignOut: (Rect?) -> Unit,
+    onConnectGmailFromGuest: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val prefs = preferencesController.preferences
     val lang = ValryThemeTokens.language
+    val valryColors = ValryThemeTokens.colors
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val cloudSyncState by viewModel.cloudSyncState.collectAsStateWithLifecycle()
+    val meSnapshot by viewModel.meSnapshotState.collectAsStateWithLifecycle()
+    val authStage by viewModel.authStage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val systemDark = isSystemInDarkTheme()
@@ -137,12 +171,24 @@ fun SettingsScreen(
     }
 
     val profileBounds = remember { BoundsHolder() }
+    val reminderBounds = remember { BoundsHolder() }
     val themeBounds = remember { BoundsHolder() }
     val glassBounds = remember { BoundsHolder() }
     val languageBounds = remember { BoundsHolder() }
     val categoryBounds = remember { BoundsHolder() }
     val updateBounds = remember { BoundsHolder() }
     val changelogBounds = remember { BoundsHolder() }
+    val termsBounds = remember { BoundsHolder() }
+    val privacyBounds = remember { BoundsHolder() }
+    val signOutBounds = remember { BoundsHolder() }
+
+    val authProfile = (authStage as? AuthStage.Authenticated)?.profile
+    val isLocalGuest = (authStage as? AuthStage.Authenticated)?.isLocalOfflineGuest == true
+    val effectiveEmail = authProfile?.email?.ifBlank { prefs.accountEmail } ?: prefs.accountEmail
+    val effectivePhotoUrl = authProfile?.photoUrl?.ifBlank { prefs.photoUrl } ?: prefs.photoUrl
+    val effectiveDisplayName = prefs.displayName.ifBlank {
+        authProfile?.displayName ?: tr("Pengguna Valry", "Valry User")
+    }
 
     LazyColumn(
         modifier = modifier
@@ -155,11 +201,11 @@ fun SettingsScreen(
             top = 12.dp,
             bottom = bottomNavReserve,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "settings_header") {
+        item(key = "me_header") {
             Text(
-                text = tr("Pengaturan", "Settings"),
+                text = "Me",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                 ),
@@ -167,74 +213,408 @@ fun SettingsScreen(
             )
         }
 
-        item(key = "section_account") {
-            val initial = remember(prefs.displayName) { GreetingHelper.avatarInitial(prefs.displayName) }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsSectionHeader(tr("Akun", "Account"))
-                Surface(
+        // Account Profile & Live Cloud Sync Card
+        item(key = "section_me_account") {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { profileBounds.rect = it.boundsInRoot() },
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onGloballyPositioned { profileBounds.rect = it.boundsInRoot() }
-                        .tactilePress(pressedScale = 0.985f, withHaptic = true) {
-                            onOpenProfileEditor(profileBounds.rect)
-                        },
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .tactilePress(pressedScale = 0.985f, withHaptic = true) {
+                                onOpenProfileEditor(profileBounds.rect)
+                            },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (initial != null) {
-                                Text(
-                                    text = initial,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                        }
+                        UserProfileAvatar(
+                            photoUrl = effectivePhotoUrl,
+                            displayName = effectiveDisplayName,
+                            size = 56.dp,
+                        )
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = prefs.displayName.ifBlank { tr("Pengguna Valry", "Valry User") },
-                                style = MaterialTheme.typography.titleMedium,
+                                text = effectiveDisplayName,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = tr(
-                                    "Profil lokal · Sinkronisasi akun segera hadir",
-                                    "Local profile · Cloud sync coming soon",
-                                ),
+                                text = if (effectiveEmail.isNotBlank()) {
+                                    effectiveEmail
+                                } else {
+                                    tr("Mode Lokal · Belum terhubung ke Gmail", "Local Mode · Not linked to Gmail")
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = tr("Ubah nama tampilan", "Edit display name"),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = tr("Ubah nama panggilan", "Edit display name"),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(9.dp),
+                            )
+                        }
+                    }
+
+                    if (isLocalGuest || effectiveEmail.isBlank()) {
+                        Button(
+                            onClick = onConnectGmailFromGuest,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            shape = RoundedCornerShape(16.dp),
+                        ) {
+                            Text(
+                                text = tr("Masuk atau Daftar dengan Gmail", "Sign In or Sign Up with Gmail"),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    } else {
+                        val timeText = remember(cloudSyncState.lastSyncedAtMillis) {
+                            cloudSyncState.lastSyncedAtMillis?.let { ts ->
+                                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ts))
+                            }
+                        }
+                        val (syncIcon, syncBg, syncFg, syncLabel) = when (cloudSyncState.status) {
+                            CloudSyncStatus.SYNCING -> Quad(
+                                Icons.Rounded.CloudSync,
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.onPrimaryContainer,
+                                tr("Menyinkronkan ke Cloud...", "Syncing with Cloud..."),
+                            )
+                            CloudSyncStatus.SYNCED -> Quad(
+                                Icons.Rounded.CloudDone,
+                                valryColors.positiveContainer,
+                                valryColors.positive,
+                                if (timeText != null) {
+                                    tr("Tersinkron · $timeText", "Synced · $timeText")
+                                } else {
+                                    tr("Tersinkron dengan Firebase", "Synced with Firebase")
+                                },
+                            )
+                            CloudSyncStatus.OFFLINE_PENDING -> Quad(
+                                Icons.Rounded.CloudOff,
+                                MaterialTheme.colorScheme.tertiaryContainer,
+                                MaterialTheme.colorScheme.onTertiaryContainer,
+                                tr(
+                                    "Offline · ${cloudSyncState.pendingCount} antrean lokal",
+                                    "Offline · ${cloudSyncState.pendingCount} queued locally",
+                                ),
+                            )
+                            CloudSyncStatus.OFFLINE_CACHED -> Quad(
+                                Icons.Rounded.CloudOff,
+                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                tr("Offline · Mode cache lokal aktif", "Offline · Local cache active"),
+                            )
+                            CloudSyncStatus.ERROR -> Quad(
+                                Icons.Rounded.CloudOff,
+                                valryColors.negativeContainer,
+                                valryColors.negative,
+                                tr(
+                                    "Sync tertunda (${cloudSyncState.pendingCount} lokal)",
+                                    "Sync paused (${cloudSyncState.pendingCount} queued)",
+                                ),
+                            )
+                            CloudSyncStatus.NOT_SIGNED_IN -> Quad(
+                                Icons.Rounded.CloudOff,
+                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                tr("Belum terhubung", "Not connected"),
+                            )
+                        }
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = syncBg,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = syncIcon,
+                                    contentDescription = null,
+                                    tint = syncFg,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = syncLabel,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = syncFg,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Surface(
+                                    modifier = Modifier
+                                        .heightIn(min = 34.dp)
+                                        .tactilePress(withHaptic = true) {
+                                            viewModel.triggerCloudSync()
+                                            onShowMessage(
+                                                if (cloudSyncState.isOnline) {
+                                                    lang.pick("Sinkronisasi Cloud dimulai", "Cloud sync started")
+                                                } else {
+                                                    lang.pick("Sedang offline, perubahan tetap disimpan lokal", "Currently offline, changes cached locally")
+                                                },
+                                            )
+                                        },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Sync,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = tr("Sync", "Sync"),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
+        // Personal Finance Snapshot Card (Task 4)
+        item(key = "section_me_snapshot") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SettingsSectionHeader(tr("Ringkasan Finansialku", "My Financial Snapshot"))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = tr("Kekayaan Bersih Total Dompet", "Total Net Worth Across Wallets"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            PrivacyAnimatedText(
+                                visibleText = CurrencyFormatter.formatRupiah(meSnapshot.netWorth),
+                                hiddenText = "Rp ••••••",
+                                isHidden = prefs.hideWalletBalance,
+                                style = ValryThemeTokens.numeric.headlineMetric,
+                                color = if (meSnapshot.netWorth < 0L) valryColors.negative else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            MeMetricTile(
+                                label = tr("Rasio Tabungan", "Savings Rate"),
+                                value = meSnapshot.savingsRatePercent?.let { "$it%" } ?: "-",
+                                sub = tr("Bulan berjalan", "This month"),
+                                valueColor = when {
+                                    meSnapshot.savingsRatePercent == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    meSnapshot.savingsRatePercent!! < 0 -> valryColors.negative
+                                    else -> valryColors.positive
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            MeMetricTile(
+                                label = tr("Konsistensi Catat", "Logging Streak"),
+                                value = if (meSnapshot.loggingStreakDays > 0) {
+                                    tr("${meSnapshot.loggingStreakDays} hari", "${meSnapshot.loggingStreakDays}d")
+                                } else {
+                                    "0"
+                                },
+                                sub = tr(
+                                    "${meSnapshot.activeDaysThisMonth} hari aktif bulan ini",
+                                    "${meSnapshot.activeDaysThisMonth} active days this month",
+                                ),
+                                valueColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tactilePress(withHaptic = true, onClick = onOpenPlanning),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Flag,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = if (meSnapshot.monthlyBudgetLimit > 0L) {
+                                                tr(
+                                                    "Anggaran Bulan Ini · ${meSnapshot.activeGoalsCount} Tujuan",
+                                                    "Monthly Budget · ${meSnapshot.activeGoalsCount} Goals",
+                                                )
+                                            } else {
+                                                tr(
+                                                    "Atur Anggaran & ${meSnapshot.activeGoalsCount} Tujuan",
+                                                    "Set Budget & ${meSnapshot.activeGoalsCount} Goals",
+                                                )
+                                            },
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                meSnapshot.monthlyBudgetProgress?.let { rawProg ->
+                                    LinearProgressIndicator(
+                                        progress = { rawProg.coerceIn(0f, 1f) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(100.dp)),
+                                        color = if (rawProg > 1f) valryColors.negative else MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Habits & Privacy Group (Task 4)
+        item(key = "section_me_habits") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SettingsSectionHeader(tr("Kebiasaan & Privasi", "Habits & Privacy"))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 68.dp),
+                        shape = groupedItemShape(0, 2, outerRadius = 24.dp, innerRadius = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SettingsIconBadge(
+                                icon = Icons.Rounded.VisibilityOff,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("Sembunyikan Saldo Saat Buka", "Auto-Hide Balances on Launch"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = tr(
+                                        "Samarkan angka Beranda & Dompet otomatis tiap kali dibuka",
+                                        "Automatically mask Home & Wallet figures at app launch",
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = prefs.autoHideOnLaunch,
+                                onCheckedChange = { next ->
+                                    preferencesController.onToggleAutoHideOnLaunch(next)
+                                    if (next) {
+                                        preferencesController.onToggleHideWalletBalance(true)
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    SettingsActionRow(
+                        icon = Icons.Rounded.NotificationsActive,
+                        title = tr("Pengingat Catat Harian", "Daily Ledger Reminder"),
+                        subtitle = if (prefs.dailyReminderEnabled) {
+                            tr(
+                                "Aktif · Setiap hari pukul %02d:00".format(prefs.dailyReminderHour),
+                                "Active · Daily at %02d:00".format(prefs.dailyReminderHour),
+                            )
+                        } else {
+                            tr("Nonaktif · Atur pengingat harianmu", "Off · Set a gentle daily nudge")
+                        },
+                        containerShape = groupedItemShape(1, 2, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = { onOpenDailyReminder(reminderBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { reminderBounds.rect = it.boundsInRoot() },
+                    )
+                }
+            }
+        }
+
+        // Appearance & Preferences Group
         item(key = "section_appearance_preferences") {
             val themeAccentName = if (prefs.dynamicColorEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 "Dynamic Color"
@@ -301,6 +681,7 @@ fun SettingsScreen(
             }
         }
 
+        // Data Management Group
         item(key = "section_data_management") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SettingsSectionHeader(tr("Manajemen data", "Data management"))
@@ -338,9 +719,12 @@ fun SettingsScreen(
             }
         }
 
-        item(key = "section_about") {
+        // About, Legal & Account Actions Group
+        item(key = "section_about_legal") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsSectionHeader(tr("Tentang", "About"))
+                SettingsSectionHeader(tr("Tentang & legal", "About & legal"))
+                val hasAccount = !isLocalGuest && effectiveEmail.isNotBlank()
+                val totalRows = if (hasAccount) 5 else 4
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val (updateSubtitle, updateBadge) = when (val state = updateState) {
                         AppUpdateUiState.Idle -> tr(
@@ -390,7 +774,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.SystemUpdate,
                         title = tr("Periksa Pembaruan", "Check for Updates"),
                         subtitle = updateSubtitle,
-                        containerShape = groupedItemShape(0, 2, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(0, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                         onClick = { onOpenAppUpdate(updateBounds.rect) },
@@ -401,15 +785,94 @@ fun SettingsScreen(
                     SettingsActionRow(
                         icon = Icons.Rounded.Description,
                         title = tr("Catatan Rilis", "Release Notes"),
-                        subtitle = "Valry v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Offline-first",
-                        containerShape = groupedItemShape(1, 2, outerRadius = 24.dp, innerRadius = 6.dp),
+                        subtitle = "Valry v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                        containerShape = groupedItemShape(1, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                         onClick = { onOpenChangelog(changelogBounds.rect) },
                         modifier = Modifier.onGloballyPositioned { changelogBounds.rect = it.boundsInRoot() },
                     )
+
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Gavel,
+                        title = tr("Ketentuan Penggunaan", "Terms of Use"),
+                        subtitle = tr("Aturan pemakaian akun & layanan Valry", "Service rules and account terms"),
+                        containerShape = groupedItemShape(2, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = { onOpenTermsOfUse(termsBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { termsBounds.rect = it.boundsInRoot() },
+                    )
+
+                    SettingsActionRow(
+                        icon = Icons.Rounded.PrivacyTip,
+                        title = tr("Kebijakan Privasi", "Privacy Policy"),
+                        subtitle = tr("Cara penyimpanan lokal & Firebase Cloud", "How Room cache and Cloud Firestore store your data"),
+                        containerShape = groupedItemShape(3, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = { onOpenPrivacyPolicy(privacyBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { privacyBounds.rect = it.boundsInRoot() },
+                    )
+
+                    if (hasAccount) {
+                        SettingsActionRow(
+                            icon = Icons.AutoMirrored.Rounded.Logout,
+                            title = tr("Keluar Akun", "Sign Out"),
+                            subtitle = tr("Putuskan sesi Gmail pada perangkat ini", "Sign out of Gmail session on this phone"),
+                            containerShape = groupedItemShape(4, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                            iconContainerColor = valryColors.negativeContainer,
+                            iconTint = valryColors.negative,
+                            onClick = { onRequestSignOut(signOutBounds.rect) },
+                            modifier = Modifier.onGloballyPositioned { signOutBounds.rect = it.boundsInRoot() },
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+@Composable
+private fun MeMetricTile(
+    label: String,
+    value: String,
+    sub: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Text(
+                text = value,
+                style = ValryThemeTokens.numeric.titleMetric.copy(fontWeight = FontWeight.Bold),
+                color = valueColor,
+                maxLines = 1,
+            )
+            Text(
+                text = sub,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

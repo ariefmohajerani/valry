@@ -4,7 +4,7 @@ For any UI, copy, accessibility, mobile layout, or code comment work in this rep
 1. Read `DESIGN.md` first for Valry's brand identity, palette tokens, radius tiers, and Purpose-Gate rules.
 2. Read `.agents/skills/haze/SKILL.md` whenever editing Liquid Glass or backdrop blur effects (`dev.chrisbanes.haze`).
 3. Apply `antislop` strictly as the filter and run its Delivery Gate (including `contrast-check.py` and `./gradlew testDebugUnitTest assembleDebug lintDebug`) before finishing any change.
-4. Preserve offline-first local storage privacy (Room SQLite, zero telemetry; network requests limited strictly to user-initiated GitHub Releases updates in Settings).
+4. Preserve offline-first local storage privacy (Room SQLite local cache synced with user-authenticated Firebase Auth and Cloud Firestore on project `valry-9ea7c`, zero third-party ad/analytics telemetry, plus on-demand GitHub Releases updates in Tab `Me`).
 
 <!-- antislop:start -->
 ## antislop

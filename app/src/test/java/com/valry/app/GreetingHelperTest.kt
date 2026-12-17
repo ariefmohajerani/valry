@@ -3,7 +3,9 @@ package com.valry.app
 import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.util.GreetingHelper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalTime
 
@@ -47,5 +49,23 @@ class GreetingHelperTest {
         )
         assertNull(GreetingHelper.avatarInitial("   "))
         assertEquals("A", GreetingHelper.avatarInitial("arief"))
+    }
+
+    @Test
+    fun isValidGmailAddress_acceptsGmailDomainsAndRejectsOthers() {
+        assertTrue(GreetingHelper.isValidGmailAddress("user@gmail.com"))
+        assertTrue(GreetingHelper.isValidGmailAddress("  User.Name@GOOGLEMAIL.COM "))
+        assertFalse(GreetingHelper.isValidGmailAddress("user@yahoo.com"))
+        assertFalse(GreetingHelper.isValidGmailAddress("user@outlook.com"))
+        assertFalse(GreetingHelper.isValidGmailAddress("   "))
+        assertFalse(GreetingHelper.isValidGmailAddress(null))
+    }
+
+    @Test
+    fun extractDefaultNickname_derivesCleanFirstNameOrEmailPrefix() {
+        assertEquals("Arief", GreetingHelper.extractDefaultNickname("Arief Mohajerani", "arief@gmail.com"))
+        assertEquals("Budi", GreetingHelper.extractDefaultNickname("Dr. Budi Santoso", "budi@gmail.com"))
+        assertEquals("Sinta", GreetingHelper.extractDefaultNickname(null, "sinta_98.dev@gmail.com"))
+        assertEquals("Raka", GreetingHelper.extractDefaultNickname("   ", "raka2026@gmail.com"))
     }
 }

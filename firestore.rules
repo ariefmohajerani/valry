@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.uid == uid;
+      allow delete: if isOwner(uid);
+
+      match /{collectionName}/{docId} {
+        allow read, write: if isOwner(uid)
+          && collectionName in [
+            'categories',
+            'wallets',
+            'transactions',
+            'budgets',
+            'planned_bills',
+            'saving_goals'
+          ];
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

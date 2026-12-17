@@ -2,6 +2,19 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.6.0] - 2026-12-17
+
+### Added
+- **Gmail-Only Firebase Auth & Cloud Firestore Sync (`valry-9ea7c`)**: Added clean login and sign-up flows (`ValryAuthScreen`, `AuthRepository`, `GoogleSignInHelper`, `CloudSyncManager`) restricted to `@gmail.com` and `@googlemail.com` accounts, verifying account registration strictly against server-side Firestore `users/{uid}` records before permitting login and prompting unregistered users to sign up first.
+- **Post-Sign-Up Interactive Onboarding (`ValryOnboardingScreen`)**: Added a 4-step introduction flow immediately after Gmail sign-up covering nickname & language confirmation, live Theme Mode + Material You + Liquid Glass intensity preview, optional opening wallet balances + `Sembunyikan Saldo Saat Buka` toggle, and optional monthly budget limit setup.
+- **Offline-First Local Cache & Automatic Sync Outbox (`Room v3`, `PendingSyncEntity`, `SyncOutboxHelper`)**: Signed-in users open instantly from Room SQLite + Firestore persistent local cache even without internet, queue offline creates/updates/deletes/profile edits safely in Room outbox, and flush automatically in foreign-key order when `ConnectivityManager` restores connectivity.
+- **Google Profile Photo & Editable Nickname (`UserProfileAvatar`, `AvatarImageCache`, `ProfileEditorSheet`)**: Automatically displays the user's Gmail photo in `Beranda`, `Me`, onboarding, and profile editor using an in-memory + disk avatar cache, defaulting display name to the Gmail first nickname with full editing or reset in `Me`.
+- **Upgraded Tab `Me` (`SettingsScreen`, `SettingsViewModel`, `DailyReminderScheduler`)**: Renamed `Pengaturan` / `Settings` to **Me** (`Icons.Rounded.Person`), featuring a Cloud Sync hero card with manual sync trigger, **Ringkasan Finansialku** (Net Worth, Savings Rate, Logging Streak, monthly active days, and Planning shortcut), `Sembunyikan Saldo Saat Buka`, daily recording reminder alarms (`DailyReminderSheet`), **Terms of Use**, **Privacy Policy** (`LegalDocumentSheet`), and **Sign Out** confirmation (`SignOutConfirmSheet`).
+
+### Changed
+- **Device Numeric Keyboard Input (`NativeAmountInputCard`)**: Replaced embedded custom amount keypads inside `AddEditTransactionSheet` and `WalletEditorSheet` with native system `KeyboardType.Number` input fields styled with blinking carets, clear controls, and quick-increment Rupiah chips so forms stay uncluttered.
+- **Grouped Wallet Color & Icon Pickers (`WalletEditorSheet` & `WalletStylePickerSheets`)**: Grouped `Warna Dompet` and `Ikon Dompet` into a clean 2-column selector row opening focused `FluidMorphSheet` pickers instead of rendering full swatch and icon grids inline.
+
 ## [v1.5.1] - 2026-12-17
 
 ### Added

@@ -3,6 +3,7 @@ package com.valry.app.core.i18n
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.valry.app.core.designsystem.icon.CategoryIconOption
 import com.valry.app.core.designsystem.theme.ValryThemeMode
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.AnalyticsPeriod
@@ -44,7 +45,7 @@ fun ValryTab.localizedLabel(lang: ValryLanguage): String = when (this) {
     ValryTab.TRANSACTIONS -> lang.pick("Transaksi", "Transactions")
     ValryTab.WALLETS -> lang.pick("Dompet", "Wallets")
     ValryTab.PLANNING -> lang.pick("Perencanaan", "Planning")
-    ValryTab.SETTINGS -> lang.pick("Pengaturan", "Settings")
+    ValryTab.SETTINGS -> "Me"
 }
 
 fun TransactionType.localizedLabel(lang: ValryLanguage): String = when (this) {
@@ -128,6 +129,41 @@ private val defaultWalletEnglishMap = mapOf(
     "Rekening Bank" to "Bank Account",
     "E-Wallet" to "E-Wallet",
 )
+
+private val iconEnglishMap = mapOf(
+    "restaurant" to "Food",
+    "cafe" to "Coffee",
+    "car" to "Transport",
+    "shopping" to "Shopping",
+    "receipt" to "Bills",
+    "movie" to "Entertainment",
+    "heart" to "Health",
+    "home" to "Home",
+    "payments" to "Salary",
+    "work" to "Work",
+    "gift" to "Gifts",
+    "trending" to "Investments",
+    "flight" to "Travel",
+    "school" to "Education",
+    "fitness" to "Fitness",
+    "pets" to "Pets",
+    "bolt" to "Electricity",
+    "phone" to "Mobile/Data",
+    "fashion" to "Fashion",
+    "savings" to "Savings",
+    "spa" to "Self-care",
+    "gaming" to "Gaming",
+    "tools" to "Repairs",
+    "other" to "Other",
+    "wallet" to "Wallet",
+    "bank" to "Bank",
+    "card" to "Card",
+    "ewallet" to "E-Wallet",
+    "flag" to "Goal",
+)
+
+fun CategoryIconOption.localizedLabel(lang: ValryLanguage): String =
+    if (lang == ValryLanguage.ENGLISH) iconEnglishMap[key] ?: label else label
 
 fun englishCategoryAliasOrNull(rawName: String): String? = defaultCategoryEnglishMap[rawName]
 

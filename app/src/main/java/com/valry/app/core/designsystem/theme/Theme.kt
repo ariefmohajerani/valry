@@ -33,9 +33,15 @@ private const val KEY_DYNAMIC_COLOR = "dynamic_color"
 private const val KEY_THEME_MODE = "theme_mode"
 private const val KEY_ACCENT_SEED = "accent_seed"
 private const val KEY_DISPLAY_NAME = "display_name"
+private const val KEY_PHOTO_URL = "photo_url"
+private const val KEY_ACCOUNT_EMAIL = "account_email"
+private const val KEY_GOOGLE_NICKNAME = "google_default_nickname"
 private const val KEY_HIDE_WALLET_BALANCE = "hide_wallet_balance"
+private const val KEY_AUTO_HIDE_ON_LAUNCH = "auto_hide_on_launch"
 private const val KEY_GLASS_INTENSITY = "glass_intensity"
 private const val KEY_APP_LANGUAGE = "app_language"
+private const val KEY_DAILY_REMINDER_ENABLED = "daily_reminder_enabled"
+private const val KEY_DAILY_REMINDER_HOUR = "daily_reminder_hour"
 
 const val DEFAULT_GLASS_INTENSITY = 0.78f
 
@@ -45,9 +51,15 @@ data class ValryUiPreferences(
     val themeMode: ValryThemeMode = ValryThemeMode.SYSTEM,
     val accentSeed: ValryAccentSeed = ValryAccentSeed.INDIGO,
     val displayName: String = "",
+    val photoUrl: String = "",
+    val accountEmail: String = "",
+    val googleDefaultNickname: String = "",
     val hideWalletBalance: Boolean = false,
+    val autoHideOnLaunch: Boolean = false,
     val glassIntensity: Float = DEFAULT_GLASS_INTENSITY,
     val language: ValryLanguage = ValryLanguage.INDONESIAN,
+    val dailyReminderEnabled: Boolean = false,
+    val dailyReminderHour: Int = 20,
 )
 
 @Immutable
@@ -57,9 +69,13 @@ data class ValryPreferencesController(
     val onSelectThemeMode: (ValryThemeMode) -> Unit,
     val onSelectAccentSeed: (ValryAccentSeed) -> Unit,
     val onUpdateDisplayName: (String) -> Unit,
+    val onUpdateAccountIdentity: (email: String, photoUrl: String, googleNickname: String, resolvedDisplayName: String) -> Unit,
+    val onClearAccountIdentity: () -> Unit,
     val onToggleHideWalletBalance: (Boolean) -> Unit,
+    val onToggleAutoHideOnLaunch: (Boolean) -> Unit,
     val onUpdateGlassIntensity: (Float) -> Unit,
     val onSelectLanguage: (ValryLanguage) -> Unit,
+    val onUpdateDailyReminder: (Boolean, Int) -> Unit,
 )
 
 @Composable
@@ -69,6 +85,8 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
     var state by remember(prefs) {
+        val autoHide = prefs.getBoolean(KEY_AUTO_HIDE_ON_LAUNCH, false)
+        val initialHide = if (autoHide) true else prefs.getBoolean(KEY_HIDE_WALLET_BALANCE, false)
         mutableStateOf(
             ValryUiPreferences(
                 dynamicColorEnabled = prefs.getBoolean(KEY_DYNAMIC_COLOR, false),
@@ -77,9 +95,15 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
                 } ?: ValryThemeMode.SYSTEM,
                 accentSeed = ValryAccentSeed.fromKey(prefs.getString(KEY_ACCENT_SEED, null)),
                 displayName = prefs.getString(KEY_DISPLAY_NAME, "").orEmpty(),
-                hideWalletBalance = prefs.getBoolean(KEY_HIDE_WALLET_BALANCE, false),
+                photoUrl = prefs.getString(KEY_PHOTO_URL, "").orEmpty(),
+                accountEmail = prefs.getString(KEY_ACCOUNT_EMAIL, "").orEmpty(),
+                googleDefaultNickname = prefs.getString(KEY_GOOGLE_NICKNAME, "").orEmpty(),
+                hideWalletBalance = initialHide,
+                autoHideOnLaunch = autoHide,
                 glassIntensity = prefs.getFloat(KEY_GLASS_INTENSITY, DEFAULT_GLASS_INTENSITY).coerceIn(0f, 1f),
                 language = ValryLanguage.fromCode(prefs.getString(KEY_APP_LANGUAGE, null)),
+                dailyReminderEnabled = prefs.getBoolean(KEY_DAILY_REMINDER_ENABLED, false),
+                dailyReminderHour = prefs.getInt(KEY_DAILY_REMINDER_HOUR, 20).coerceIn(6, 23),
             ),
         )
     }
@@ -103,9 +127,45 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
                 state = state.copy(displayName = sanitized)
                 prefs.edit { putString(KEY_DISPLAY_NAME, sanitized) }
             },
+            onUpdateAccountIdentity = { email, photoUrl, googleNickname, resolvedDisplayName ->
+                val sanitizedName = resolvedDisplayName.trim().take(40)
+                val sanitizedNick = googleNickname.trim().take(40)
+                val cleanEmail = email.trim()
+                val cleanPhoto = photoUrl.trim()
+                state = state.copy(
+                    accountEmail = cleanEmail,
+                    photoUrl = cleanPhoto,
+                    googleDefaultNickname = sanitizedNick,
+                    displayName = sanitizedName,
+                )
+                prefs.edit {
+                    putString(KEY_ACCOUNT_EMAIL, cleanEmail)
+                    putString(KEY_PHOTO_URL, cleanPhoto)
+                    putString(KEY_GOOGLE_NICKNAME, sanitizedNick)
+                    putString(KEY_DISPLAY_NAME, sanitizedName)
+                }
+            },
+            onClearAccountIdentity = {
+                state = state.copy(
+                    accountEmail = "",
+                    photoUrl = "",
+                    googleDefaultNickname = "",
+                    displayName = "",
+                )
+                prefs.edit {
+                    remove(KEY_ACCOUNT_EMAIL)
+                    remove(KEY_PHOTO_URL)
+                    remove(KEY_GOOGLE_NICKNAME)
+                    remove(KEY_DISPLAY_NAME)
+                }
+            },
             onToggleHideWalletBalance = { next ->
                 state = state.copy(hideWalletBalance = next)
                 prefs.edit { putBoolean(KEY_HIDE_WALLET_BALANCE, next) }
+            },
+            onToggleAutoHideOnLaunch = { next ->
+                state = state.copy(autoHideOnLaunch = next)
+                prefs.edit { putBoolean(KEY_AUTO_HIDE_ON_LAUNCH, next) }
             },
             onUpdateGlassIntensity = { next ->
                 val clamped = next.coerceIn(0f, 1f)
@@ -115,6 +175,17 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
             onSelectLanguage = { next ->
                 state = state.copy(language = next)
                 prefs.edit { putString(KEY_APP_LANGUAGE, next.code) }
+            },
+            onUpdateDailyReminder = { enabled, hour ->
+                val clampedHour = hour.coerceIn(6, 23)
+                state = state.copy(
+                    dailyReminderEnabled = enabled,
+                    dailyReminderHour = clampedHour,
+                )
+                prefs.edit {
+                    putBoolean(KEY_DAILY_REMINDER_ENABLED, enabled)
+                    putInt(KEY_DAILY_REMINDER_HOUR, clampedHour)
+                }
             },
         )
     }

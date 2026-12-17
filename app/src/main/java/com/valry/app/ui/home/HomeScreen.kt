@@ -41,7 +41,6 @@ import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -78,6 +77,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.component.PrivacyAnimatedText
 import com.valry.app.core.designsystem.component.PrivacyEyeToggleButton
+import com.valry.app.core.designsystem.component.UserProfileAvatar
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
@@ -103,6 +103,7 @@ import java.time.YearMonth
 fun HomeScreen(
     viewModel: HomeViewModel,
     displayName: String,
+    photoUrl: String,
     hideWalletBalance: Boolean,
     onToggleHideBalance: (Boolean) -> Unit,
     onProfileClick: () -> Unit,
@@ -169,6 +170,7 @@ fun HomeScreen(
             item(key = "header_greeting") {
                 HomeTopBar(
                     displayName = displayName,
+                    photoUrl = photoUrl,
                     hideBalance = hideWalletBalance,
                     onToggleHideBalance = { onToggleHideBalance(!hideWalletBalance) },
                     onProfileClick = onProfileClick,
@@ -346,6 +348,7 @@ fun HomeScreen(
 @Composable
 private fun HomeTopBar(
     displayName: String,
+    photoUrl: String,
     hideBalance: Boolean,
     onToggleHideBalance: () -> Unit,
     onProfileClick: () -> Unit,
@@ -354,7 +357,6 @@ private fun HomeTopBar(
     val greeting = remember(displayName, lang) {
         GreetingHelper.greetingWithName(displayName = displayName, language = lang)
     }
-    val initial = remember(displayName) { GreetingHelper.avatarInitial(displayName) }
 
     Row(
         modifier = Modifier
@@ -398,8 +400,7 @@ private fun HomeTopBar(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        val profileDesc = tr("Profil dan Pengaturan", "Profile and Settings")
-        // Default local avatar placeholder until account sync is introduced.
+        val profileDesc = tr("Tab Me dan Profil", "Tab Me and Profile")
         Surface(
             modifier = Modifier
                 .size(44.dp)
@@ -411,22 +412,11 @@ private fun HomeTopBar(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.secondaryContainer,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (initial != null) {
-                    Text(
-                        text = initial,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
+            UserProfileAvatar(
+                photoUrl = photoUrl,
+                displayName = displayName,
+                size = 44.dp,
+            )
         }
     }
 }

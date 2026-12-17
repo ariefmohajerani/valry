@@ -17,6 +17,9 @@ interface CategoryDao {
     @Query("SELECT * FROM categories ORDER BY isArchived ASC, sortOrder ASC, id ASC")
     fun observeAllCategories(): Flow<List<CategoryEntity>>
 
+    @Query("SELECT * FROM categories ORDER BY id ASC")
+    suspend fun getAllSnapshot(): List<CategoryEntity>
+
     @Query("SELECT * FROM categories WHERE id = :id LIMIT 1")
     suspend fun getCategoryById(id: Long): CategoryEntity?
 
@@ -32,6 +35,9 @@ interface CategoryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(categories: List<CategoryEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(categories: List<CategoryEntity>)
+
     @Update
     suspend fun updateCategory(category: CategoryEntity)
 
@@ -40,4 +46,7 @@ interface CategoryDao {
 
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteCategoryById(id: Long)
+
+    @Query("DELETE FROM categories")
+    suspend fun deleteAll()
 }

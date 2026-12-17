@@ -17,6 +17,9 @@ interface WalletDao {
     @Query("SELECT * FROM wallets ORDER BY isArchived ASC, sortOrder ASC, id ASC")
     fun observeAllWallets(): Flow<List<WalletEntity>>
 
+    @Query("SELECT * FROM wallets ORDER BY id ASC")
+    suspend fun getAllSnapshot(): List<WalletEntity>
+
     @Query("SELECT * FROM wallets WHERE id = :id LIMIT 1")
     suspend fun getWalletById(id: Long): WalletEntity?
 
@@ -32,6 +35,9 @@ interface WalletDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(wallets: List<WalletEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(wallets: List<WalletEntity>)
+
     @Update
     suspend fun updateWallet(wallet: WalletEntity)
 
@@ -43,4 +49,7 @@ interface WalletDao {
 
     @Query("DELETE FROM wallets WHERE id = :id")
     suspend fun deleteWalletById(id: Long)
+
+    @Query("DELETE FROM wallets")
+    suspend fun deleteAll()
 }

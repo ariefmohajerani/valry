@@ -1,9 +1,14 @@
 package com.valry.app.data.repository
 
+import com.valry.app.core.util.SyncIdGenerator
 import com.valry.app.data.local.DefaultWallets
+import com.valry.app.data.local.SyncOutboxHelper
 import com.valry.app.data.local.dao.CategoryDao
 import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.local.dao.WalletDao
+import com.valry.app.data.local.entity.PendingSyncEntity
+import com.valry.app.data.local.entity.SyncAction
+import com.valry.app.data.local.entity.SyncEntityType
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.data.local.entity.WalletEntity
 import com.valry.app.data.local.entity.toEntity
@@ -30,6 +35,7 @@ class WalletRepository @Inject constructor(
     private val transactionDao: TransactionDao,
     private val categoryDao: CategoryDao,
     private val categoryRepository: CategoryRepository,
+    private val syncOutboxHelper: SyncOutboxHelper,
 ) {
     private val seedMutex = Mutex()
 
@@ -78,8 +84,10 @@ class WalletRepository @Inject constructor(
         initialBalance: Long,
     ): Long {
         val nextOrder = walletDao.getMaxSortOrder() + 1
-        return walletDao.insertWallet(
+        val assignedId = SyncIdGenerator.nextId()
+        walletDao.insertWallet(
             WalletEntity(
+                id = assignedId,
                 name = name.trim(),
                 iconKey = iconKey,
                 colorKey = colorKey,
@@ -88,10 +96,36 @@ class WalletRepository @Inject constructor(
                 sortOrder = nextOrder,
             ),
         )
+        syncOutboxHelper.recordUpsert(SyncEntityType.WALLET, assignedId)
+        return assignedId
     }
 
     suspend fun updateWallet(wallet: Wallet) {
         walletDao.updateWallet(wallet.copy(name = wallet.name.trim()).toEntity())
+        syncOutboxHelper.recordUpsert(SyncEntityType.WALLET, wallet.id)
+    }
+
+    suspend fun updateWalletInitialBalances(balancesById: Map<Long, Long>) {
+        if (balancesById.isEmpty()) return
+        val existing = walletDao.getAllSnapshot()
+        val updated = existing.mapNotNull { wallet ->
+            val nextBalance = balancesById[wallet.id] ?: return@mapNotNull null
+            if (nextBalance == wallet.initialBalance) return@mapNotNull null
+            wallet.copy(initialBalance = nextBalance)
+        }
+        if (updated.isEmpty()) return
+        walletDao.updateWallets(updated)
+        val now = System.currentTimeMillis()
+        syncOutboxHelper.recordBulkUpserts(
+            updated.map {
+                PendingSyncEntity(
+                    entityType = SyncEntityType.WALLET,
+                    entityId = it.id,
+                    action = SyncAction.UPSERT,
+                    updatedAtMillis = now,
+                )
+            },
+        )
     }
 
     suspend fun reorderWallets(orderedWallets: List<Wallet>) {
@@ -99,21 +133,35 @@ class WalletRepository @Inject constructor(
             wallet.copy(sortOrder = index + 1).toEntity()
         }
         walletDao.updateWallets(updated)
+        val now = System.currentTimeMillis()
+        syncOutboxHelper.recordBulkUpserts(
+            updated.map {
+                PendingSyncEntity(
+                    entityType = SyncEntityType.WALLET,
+                    entityId = it.id,
+                    action = SyncAction.UPSERT,
+                    updatedAtMillis = now,
+                )
+            },
+        )
     }
 
     suspend fun deleteOrArchiveWallet(walletId: Long): DeleteWalletResult {
         val usageCount = transactionDao.countByWalletId(walletId)
         return if (usageCount > 0) {
             walletDao.setArchived(walletId, archived = true)
+            syncOutboxHelper.recordUpsert(SyncEntityType.WALLET, walletId)
             DeleteWalletResult.Archived(usageCount)
         } else {
             walletDao.deleteWalletById(walletId)
+            syncOutboxHelper.recordDelete(SyncEntityType.WALLET, walletId)
             DeleteWalletResult.Deleted
         }
     }
 
     suspend fun restoreWallet(walletId: Long) {
         walletDao.setArchived(walletId, archived = false)
+        syncOutboxHelper.recordUpsert(SyncEntityType.WALLET, walletId)
     }
 
     suspend fun transferBetweenWallets(
@@ -136,6 +184,8 @@ class WalletRepository @Inject constructor(
             ?.id ?: return
 
         val now = System.currentTimeMillis()
+        val outId = SyncIdGenerator.nextId(nowMillis = now)
+        val inId = outId + 1L
         val cleanNote = note.trim()
         val outNote = buildString {
             append("Transfer ke ")
@@ -157,6 +207,7 @@ class WalletRepository @Inject constructor(
         transactionDao.insertAll(
             listOf(
                 TransactionEntity(
+                    id = outId,
                     amount = amount,
                     type = TransactionType.EXPENSE,
                     categoryId = expenseCatId,
@@ -166,6 +217,7 @@ class WalletRepository @Inject constructor(
                     createdAtMillis = now,
                 ),
                 TransactionEntity(
+                    id = inId,
                     amount = amount,
                     type = TransactionType.INCOME,
                     categoryId = incomeCatId,
@@ -174,6 +226,12 @@ class WalletRepository @Inject constructor(
                     epochDay = epochDay,
                     createdAtMillis = now + 1L,
                 ),
+            ),
+        )
+        syncOutboxHelper.recordBulkUpserts(
+            listOf(
+                PendingSyncEntity(SyncEntityType.TRANSACTION, outId, SyncAction.UPSERT, now),
+                PendingSyncEntity(SyncEntityType.TRANSACTION, inId, SyncAction.UPSERT, now + 1L),
             ),
         )
     }

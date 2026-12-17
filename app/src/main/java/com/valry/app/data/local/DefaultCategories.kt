@@ -6,6 +6,7 @@ import com.valry.app.domain.model.TransactionType
 object DefaultCategories {
     val initialSeeds: List<CategoryEntity> = listOf(
         CategoryEntity(
+            id = 1L,
             name = "Makan & Minum",
             type = TransactionType.EXPENSE,
             iconKey = "restaurant",
@@ -14,6 +15,7 @@ object DefaultCategories {
             sortOrder = 1,
         ),
         CategoryEntity(
+            id = 2L,
             name = "Kopi & Camilan",
             type = TransactionType.EXPENSE,
             iconKey = "cafe",
@@ -22,6 +24,7 @@ object DefaultCategories {
             sortOrder = 2,
         ),
         CategoryEntity(
+            id = 3L,
             name = "Transportasi",
             type = TransactionType.EXPENSE,
             iconKey = "car",
@@ -30,6 +33,7 @@ object DefaultCategories {
             sortOrder = 3,
         ),
         CategoryEntity(
+            id = 4L,
             name = "Belanja Harian",
             type = TransactionType.EXPENSE,
             iconKey = "shopping",
@@ -38,6 +42,7 @@ object DefaultCategories {
             sortOrder = 4,
         ),
         CategoryEntity(
+            id = 5L,
             name = "Tagihan & Utilitas",
             type = TransactionType.EXPENSE,
             iconKey = "receipt",
@@ -46,6 +51,7 @@ object DefaultCategories {
             sortOrder = 5,
         ),
         CategoryEntity(
+            id = 6L,
             name = "Hiburan",
             type = TransactionType.EXPENSE,
             iconKey = "movie",
@@ -54,6 +60,7 @@ object DefaultCategories {
             sortOrder = 6,
         ),
         CategoryEntity(
+            id = 7L,
             name = "Kesehatan",
             type = TransactionType.EXPENSE,
             iconKey = "heart",
@@ -62,6 +69,7 @@ object DefaultCategories {
             sortOrder = 7,
         ),
         CategoryEntity(
+            id = 8L,
             name = "Lainnya",
             type = TransactionType.EXPENSE,
             iconKey = "other",
@@ -70,6 +78,7 @@ object DefaultCategories {
             sortOrder = 8,
         ),
         CategoryEntity(
+            id = 9L,
             name = "Gaji",
             type = TransactionType.INCOME,
             iconKey = "payments",
@@ -78,6 +87,7 @@ object DefaultCategories {
             sortOrder = 9,
         ),
         CategoryEntity(
+            id = 10L,
             name = "Proyek & Freelance",
             type = TransactionType.INCOME,
             iconKey = "work",
@@ -86,6 +96,7 @@ object DefaultCategories {
             sortOrder = 10,
         ),
         CategoryEntity(
+            id = 11L,
             name = "Investasi",
             type = TransactionType.INCOME,
             iconKey = "trending",
@@ -94,6 +105,7 @@ object DefaultCategories {
             sortOrder = 11,
         ),
         CategoryEntity(
+            id = 12L,
             name = "Bonus & Hadiah",
             type = TransactionType.INCOME,
             iconKey = "gift",

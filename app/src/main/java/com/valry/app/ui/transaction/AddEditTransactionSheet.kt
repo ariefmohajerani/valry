@@ -44,10 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
@@ -55,10 +52,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.valry.app.core.designsystem.component.FluidCurrencyDisplay
+import com.valry.app.core.designsystem.component.CompactFieldSelectorCard
+import com.valry.app.core.designsystem.component.NativeAmountInputCard
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.tactilePress
@@ -66,11 +65,9 @@ import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.tr
-import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
-import com.valry.app.ui.transaction.components.TactileAmountKeypad
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -105,8 +102,8 @@ fun AddEditTransactionSheet(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -176,31 +173,20 @@ fun AddEditTransactionSheet(
             }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                val amountColor = when {
-                    state.amount <= 0L -> MaterialTheme.colorScheme.onSurfaceVariant
-                    state.type == TransactionType.INCOME -> valryColors.positive
-                    else -> valryColors.negative
-                }
-                FluidCurrencyDisplay(
-                    amount = state.amount,
-                    formattedText = CurrencyFormatter.formatRupiah(state.amount),
-                    style = ValryThemeTokens.numeric.displayHero,
-                    color = amountColor,
-                    textAlignCenter = true,
-                )
-            }
+        val amountColor = when {
+            state.amount <= 0L -> MaterialTheme.colorScheme.onSurfaceVariant
+            state.type == TransactionType.INCOME -> valryColors.positive
+            else -> valryColors.negative
         }
+        NativeAmountInputCard(
+            amount = state.amount,
+            onAmountChange = viewModel::updateAmount,
+            label = tr("Nominal", "Amount"),
+            amountColor = amountColor,
+            autoFocusOnAppear = !state.isEditing,
+            imeAction = ImeAction.Next,
+            showQuickIncrements = true,
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -271,14 +257,6 @@ fun AddEditTransactionSheet(
             ),
         )
 
-        TactileAmountKeypad(
-            onDigitTap = viewModel::onDigitTap,
-            onTripleZeroTap = viewModel::onTripleZeroTap,
-            onBackspaceTap = viewModel::onBackspaceTap,
-            onClearAmount = viewModel::onClearAmount,
-            onQuickIncrementTap = viewModel::onQuickIncrementTap,
-        )
-
         Button(
             onClick = { viewModel.save(onSuccess = onDismiss) },
             enabled = state.canSave,
@@ -334,76 +312,6 @@ fun AddEditTransactionSheet(
             },
         ) {
             DatePicker(state = datePickerState)
-        }
-    }
-}
-
-@Composable
-private fun CompactFieldSelectorCard(
-    caption: String,
-    value: String,
-    icon: ImageVector,
-    iconContainerColor: androidx.compose.ui.graphics.Color,
-    iconTint: androidx.compose.ui.graphics.Color,
-    badgeShape: Shape,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier
-            .heightIn(min = 54.dp)
-            .tactilePress(withHaptic = true, onClick = onClick)
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                contentDescription = "$caption: $value"
-            },
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 54.dp)
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(badgeShape)
-                    .background(iconContainerColor),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = caption,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
         }
     }
 }

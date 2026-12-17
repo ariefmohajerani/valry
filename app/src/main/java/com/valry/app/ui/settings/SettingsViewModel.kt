@@ -4,8 +4,18 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valry.app.BuildConfig
+import com.valry.app.data.remote.CloudSyncManager
+import com.valry.app.data.remote.CloudSyncUiState
 import com.valry.app.data.repository.AppUpdateRepository
+import com.valry.app.data.repository.AuthRepository
+import com.valry.app.data.repository.AuthStage
+import com.valry.app.data.repository.PlanningRepository
 import com.valry.app.data.repository.TransactionRepository
+import com.valry.app.data.repository.WalletRepository
+import com.valry.app.domain.model.BudgetOverview
+import com.valry.app.domain.model.Transaction
+import com.valry.app.domain.model.TransactionType
+import com.valry.app.domain.model.WalletSummary
 import com.valry.app.domain.update.AppReleaseInfo
 import com.valry.app.domain.update.AppVersionHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -13,14 +23,91 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.time.LocalDate
+import java.time.YearMonth
 import javax.inject.Inject
+import kotlin.math.roundToInt
+
+@Immutable
+data class MeFinancialSnapshot(
+    val netWorth: Long = 0L,
+    val monthlyIncome: Long = 0L,
+    val monthlyExpense: Long = 0L,
+    val savingsRatePercent: Int? = null,
+    val activeDaysThisMonth: Int = 0,
+    val loggingStreakDays: Int = 0,
+    val monthlyBudgetLimit: Long = 0L,
+    val monthlyBudgetProgress: Float? = null,
+    val activeGoalsCount: Int = 0,
+)
+
+object MeSnapshotCalculator {
+    fun calculate(
+        walletSummaries: List<WalletSummary>,
+        transactions: List<Transaction>,
+        budgetOverview: BudgetOverview,
+        activeGoalsCount: Int,
+        today: LocalDate = LocalDate.now(),
+    ): MeFinancialSnapshot {
+        val netWorth = walletSummaries.sumOf { it.currentBalance }
+        val currentMonth = YearMonth.from(today)
+        val monthStart = currentMonth.atDay(1).toEpochDay()
+        val monthEnd = currentMonth.atEndOfMonth().toEpochDay()
+
+        val monthTxs = transactions.filter { it.epochDay in monthStart..monthEnd }
+        val monthlyIncome = monthTxs
+            .filter { it.type == TransactionType.INCOME }
+            .sumOf { it.amount }
+        val monthlyExpense = monthTxs
+            .filter { it.type == TransactionType.EXPENSE }
+            .sumOf { it.amount }
+
+        val savingsRatePercent = if (monthlyIncome > 0L) {
+            val pct = (((monthlyIncome - monthlyExpense).toDouble() / monthlyIncome.toDouble()) * 100.0).roundToInt()
+            pct.coerceIn(-999, 100)
+        } else {
+            null
+        }
+
+        val activeDaysThisMonth = monthTxs.map { it.epochDay }.distinct().size
+        val distinctDays = transactions.map { it.epochDay }.toHashSet()
+        val todayEpoch = today.toEpochDay()
+        var streakCursor = when {
+            todayEpoch in distinctDays -> todayEpoch
+            (todayEpoch - 1L) in distinctDays -> todayEpoch - 1L
+            else -> Long.MIN_VALUE
+        }
+        var streak = 0
+        if (streakCursor != Long.MIN_VALUE) {
+            while (streakCursor in distinctDays) {
+                streak++
+                streakCursor--
+            }
+        }
+
+        return MeFinancialSnapshot(
+            netWorth = netWorth,
+            monthlyIncome = monthlyIncome,
+            monthlyExpense = monthlyExpense,
+            savingsRatePercent = savingsRatePercent,
+            activeDaysThisMonth = activeDaysThisMonth,
+            loggingStreakDays = streak,
+            monthlyBudgetLimit = budgetOverview.totalBudget,
+            monthlyBudgetProgress = if (budgetOverview.totalBudget > 0L) budgetOverview.progress else null,
+            activeGoalsCount = activeGoalsCount,
+        )
+    }
+}
 
 @Immutable
 sealed interface AppUpdateUiState {
@@ -59,10 +146,35 @@ sealed interface AppUpdateUiState {
 class SettingsViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val appUpdateRepository: AppUpdateRepository,
+    walletRepository: WalletRepository,
+    planningRepository: PlanningRepository,
+    private val cloudSyncManager: CloudSyncManager,
+    authRepository: AuthRepository,
 ) : ViewModel() {
 
     private val _updateState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
     val updateState: StateFlow<AppUpdateUiState> = _updateState.asStateFlow()
+
+    val cloudSyncState: StateFlow<CloudSyncUiState> = cloudSyncManager.syncUiState
+    val authStage: StateFlow<AuthStage> = authRepository.authStage
+
+    val meSnapshotState: StateFlow<MeFinancialSnapshot> = combine(
+        walletRepository.observeWalletSummaries(),
+        transactionRepository.observeAllTransactions(),
+        planningRepository.observeBudgetOverview(YearMonth.now()),
+        planningRepository.observeSavingGoals(),
+    ) { summaries, txs, budget, goals ->
+        MeSnapshotCalculator.calculate(
+            walletSummaries = summaries,
+            transactions = txs,
+            budgetOverview = budget,
+            activeGoalsCount = goals.size,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = MeFinancialSnapshot(),
+    )
 
     private var activeUpdateJob: Job? = null
     private var installTriggerCounter = 0
@@ -71,6 +183,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             appUpdateRepository.purgeStaleCachedApks(BuildConfig.VERSION_NAME)
         }
+    }
+
+    fun triggerCloudSync() {
+        cloudSyncManager.triggerManualSync()
     }
 
     suspend fun exportTransactionsCsv(): String {

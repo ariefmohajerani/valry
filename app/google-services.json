@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "632018312371",
+    "project_id": "valry-9ea7c",
+    "storage_bucket": "valry-9ea7c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:632018312371:android:c6d9b1898bfa332fd124c6",
+        "android_client_info": {
+          "package_name": "com.valry.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "632018312371-ml74irvrq3ge6ieu24s300dcmu7j289g.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.valry.app",
+            "certificate_hash": "72b242a3c1f9e2971a220548e046602339b1d6b4"
+          }
+        },
+        {
+          "client_id": "632018312371-sn1lkfdesm9dl5d780108lkt2d5n0idf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADWtYfGz9m6Zs5s38w6V2x2FI08-Gytpk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "632018312371-sn1lkfdesm9dl5d780108lkt2d5n0idf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

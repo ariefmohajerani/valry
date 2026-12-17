@@ -1,6 +1,6 @@
 # Valry
 
-Offline-first Native Android daily personal finance ledger built with **Kotlin**, **Jetpack Compose**, **Android 17 Material Design 3 Expressive**, and **Chris Banes Haze 2.2.0** interactive Liquid Glass navigation surfaces.
+Offline-first Native Android daily personal finance ledger built with **Kotlin**, **Jetpack Compose**, **Android 17 Material Design 3 Expressive**, **Chris Banes Haze 2.2.0** interactive Liquid Glass navigation surfaces, **Firebase Auth**, and **Cloud Firestore** sync.
 
 See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
 
@@ -8,10 +8,16 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
 
 ## Features
 
+- **Gmail-Only Firebase Auth & 4-Step Onboarding (`ValryAuthScreen`, `ValryOnboardingScreen`)**
+  - Dedicated Login and Sign Up experience restricted to Gmail (`@gmail.com` / `@googlemail.com`) via Android Credential Manager with Google Play Services fallback.
+  - Strict login verification checks Cloud Firestore `users/{uid}` on the server before permitting access, showing a localized prompt to sign up first if the Gmail address has not registered yet.
+  - First-time Gmail sign-up flows through a 4-step introduction covering nickname confirmation & language, live Theme / Material You / Liquid Glass preview, optional opening wallet balances + `Sembunyikan Saldo Saat Buka`, and optional monthly budget setup.
+  - Automatically syncs Gmail profile photo into `HomeScreen`, Tab `Me`, onboarding, and profile editing with an offline-cached `UserProfileAvatar`, defaulting display names to the Gmail first nickname (editable anytime in `Me`).
+
 - **Merged Beranda & Analytics (`HomeScreen`)**
-  - Time-aware bilingual greeting (`Selamat pagi/siang/sore/malam` or `Good morning/afternoon/evening`) paired with an animated `PrivacyEyeToggleButton` that blinks and rolls every Rupiah metric and chart figure (`CashflowSummaryHeader`, `WalletOverviewBanner`, `SpendingTrendChart`, `CategoryBreakdownCard`) behind crisp masked dots, plus a default local profile avatar shortcut to Settings.
-  - Scroll-reactive monthly cashflow header (`CashflowSummaryHeader`) that collapses smoothly as you scroll and pins a compact solid tonal `PinnedCashflowStickyHeader` beneath the status bar, paired with period switchers (`7 Hari / Bulan Ini / 3 Bulan`), Cubic Bezier **Spending Trend Chart** with scrubbing bead, and **Category Breakdown Donut** with quick drill-down to `Transaksi`.
-  - Morphing Speed-Dial `+` Glass FAB that springs staggered `Pemasukan` / `Pengeluaran` child FABs straight into `AddEditTransactionSheet` with a contextual Expense/Income state badge (no redundant switcher) and compact Category/Wallet picker sheets.
+  - Time-aware bilingual greeting (`Selamat pagi/siang/sore/malam` or `Good morning/afternoon/evening`) paired with an animated `PrivacyEyeToggleButton` that blinks and rolls every Rupiah metric and chart figure (`CashflowSummaryHeader`, `WalletOverviewBanner`, `SpendingTrendChart`, `CategoryBreakdownCard`), plus the synced Gmail profile photo shortcut to Tab `Me`.
+  - Scroll-reactive monthly cashflow header (`CashflowSummaryHeader`) that collapses smoothly into `PinnedCashflowStickyHeader`, paired with period switchers (`7 Hari / Bulan Ini / 3 Bulan`), Cubic Bezier **Spending Trend Chart** with scrubbing bead, and **Category Breakdown Donut** with quick drill-down to `Transaksi`.
+  - Morphing Speed-Dial `+` Glass FAB that springs staggered `Pemasukan` / `Pengeluaran` child FABs straight into `AddEditTransactionSheet` with native system numeric keyboard input (`NativeAmountInputCard` with `KeyboardType.Number`), quick-increment Rupiah chips, and compact Category/Wallet picker sheets.
 
 - **Searchable Transaction History (`TransactionsScreen`)**
   - Daily grouped transaction list with symmetrical Emerald `positive` income and Coral-Clay `negative` expense nominals.
@@ -21,22 +27,23 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
 
 - **Multi-Wallet Management (`WalletScreen`)**
   - Track cash, bank accounts, and e-wallets (`Tunai`, `Rekening Bank`, `E-Wallet`, or custom wallets) with a `"Total Saldo"` hero card and animated balance privacy toggle (`PrivacyEyeToggleButton`, `AnimatedHeroAmount`, and `PrivacyAnimatedText`) matching `Beranda`.
-  - Expandable wallet cards showing initial balance, income, and expense totals, wallet ordering, `WalletEditorSheet`, and `WalletTransferSheet` for transfers between wallets.
+  - Streamlined `WalletEditorSheet` featuring native system numeric keyboard input and grouped 2-column `Warna Dompet` & `Ikon Dompet` picker cards opening dedicated `FluidMorphSheet` pickers, plus `WalletTransferSheet` for transfers between wallets.
 
 - **Financial Planning (`PlanningScreen`)**
   - **Anggaran**: Overall monthly and per-category expense budgets tracked live against transactions (`BudgetEditorSheet`).
   - **Tagihan**: Scheduled monthly bills with one-tap `"Tandai Lunas"` logging directly into your active wallet (`BillEditorSheet`).
   - **Tujuan**: Savings goals with live progress tracking and quick contribution deposits (`GoalEditorSheet`, `GoalDepositSheet`).
 
-- **Grouped Settings, Bilingual UI, Categories, CSV Export & In-App Updates (`SettingsScreen`)**
-  - Clean connected preference rows opening focused sheets for **Tema & Warna** (Theme Mode `Sistem`/`Terang`/`Gelap`, Material You Dynamic Color, 5 WCAG-AA accent palettes), **Efek Liquid Glass** slider (`Frosted`, `Seimbang`, `Crystal`), and live **Bahasa** switching (`Bahasa Indonesia` & `English`).
-  - Full customizable category manager (`Kelola Kategori`) with 29 icons, 12 color tokens, and soft archiving.
-  - Export all recorded transactions to a UTF-8 `.csv` spreadsheet via Android's document picker.
-  - **Periksa Pembaruan**: On-demand updater connected directly to GitHub Releases with SHA-256 verification, download progress bar, and direct `FileProvider` installer handoff.
+- **Upgraded Tab `Me` (`SettingsScreen`, `SettingsSheets`)**
+  - Account & Cloud Sync status hero card displaying live sync state, offline queue count, manual Sync trigger, and editable nickname backed by Gmail photo.
+  - **Ringkasan Finansialku**: Live Net Worth (respecting privacy mask), monthly Savings Rate, consecutive daily Logging Streak, monthly active logging days, and one-tap Planning shortcut.
+  - **Kebiasaan & Privasi**: `Sembunyikan Saldo Saat Buka` auto-hide switch and daily logging reminder scheduler (`DailyReminderSheet` + `DailyReminderScheduler` via `AlarmManager` & system notifications).
+  - Clean connected preference rows opening focused sheets for **Tema & Warna**, **Efek Liquid Glass**, live **Bahasa** switching (`Bahasa Indonesia` & `English`), **Kelola Kategori**, **Ekspor Transaksi ke CSV**, **Periksa Pembaruan** (GitHub Releases APK updater), **Catatan Rilis**, **Terms of Use**, **Privacy Policy**, and **Sign Out**.
 
-- **Offline-First Storage, Privacy & Adaptive High Refresh Rate**
-  - Zero trackers, zero ads, and zero background telemetry. Internet access is used strictly on-demand when you check or download app updates in `Pengaturan > Periksa Pembaruan`.
-  - All financial data is stored locally on-device in **Room** SQLite with non-destructive migrations (`MIGRATION_1_2`).
+- **Offline-First Storage, Outbox Cloud Sync & Adaptive High Refresh Rate**
+  - Signed-in sessions launch immediately (0ms wait) from **Room** SQLite (`Schema v3` + `MIGRATION_2_3`) and Firestore offline cache (`PersistentCacheSettings`).
+  - Any creates, updates, or deletes made offline enqueue safely in `PendingSyncEntity` and flush automatically in foreign-key order to Cloud Firestore on project `valry-9ea7c` as soon as connectivity returns.
+  - Zero third-party ads or analytics trackers.
   - `AdaptiveRefreshRateManager` dynamically unlocks 90Hz / 120Hz / 144Hz / LTPO display modes matching device settings and Android 15+ touch frame-rate boost while stepping down cleanly when Battery Saver or a 60Hz cap is active.
 
 ---
@@ -47,7 +54,7 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 - `MaterialExpressiveTheme` powered by `MotionScheme.expressive()` paired with `AdaptiveRefreshRateManager`, pre-composed 5-tab `HorizontalPager` navigation (`ValryRootScreen`), and eager state flows (`SharingStarted.Eagerly`).
 - Borderless tonal surface layering (`surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`), Connected Group Geometry (`groupedItemShape`), and press/selection corner morphing (`Shape.kt`, `MotionSpecs.kt`).
-- Full-width 5-tab floating `GlassBottomDock` using `hazeGlassContainer` + `hazeGlass` over `hazeSource(hazeState)` synced with `LocalConfiguration` night mode, tunable optical refraction intensity, two-spring velocity-stretching tab pills, and horizontal thumb-scrubbing, topped by Accent-Tinted Liquid Glass floating controls (`ContextualDockFab`, Speed-Dial child FABs, and the floating `Search` pill).
+- Full-width 5-tab floating `GlassBottomDock` (`Beranda`, `Transaksi`, `Dompet`, `Perencanaan`, `Me`) using `hazeGlassContainer` + `hazeGlass` over `hazeSource(hazeState)` synced with `LocalConfiguration` night mode, tunable optical refraction intensity, two-spring velocity-stretching tab pills, and horizontal thumb-scrubbing, topped by Accent-Tinted Liquid Glass floating controls (`ContextualDockFab`, Speed-Dial child FABs, and the floating `Search` pill).
 
 ---
 
@@ -58,8 +65,8 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 | **Language** | Kotlin `2.4.21` (JVM `17`) |
 | **UI and Motion** | Jetpack Compose (BOM `2026.12.00`), Material 3 Expressive `1.5.0`, `graphics-shapes 1.0.1`, Haze Glass `2.2.0` |
 | **Architecture** | Unidirectional Data Flow, `ViewModel` + `StateFlow` (`SharingStarted.Eagerly`), Compose `HorizontalPager` |
-| **Persistence** | Room `2.8.5` (Schema v2 + `MIGRATION_1_2`) + KSP `2.3.15` |
-| **Dependency Injection** | Hilt `2.61` |
+| **Persistence & Cloud** | Room `2.8.5` (Schema v3 + `MIGRATION_1_2` / `MIGRATION_2_3`), Firebase BoM `35.3.0` (`firebase-auth`, `firebase-firestore`), Credential Manager `1.6.0` |
+| **Dependency Injection** | Hilt `2.61` + KSP `2.3.15` |
 | **Build System** | AGP `9.5.3`, Gradle `9.9.3`, `minSdk = 26`, `compileSdk = 37` (`minor = 2`) |
 | **Testing** | JUnit 4, `kotlinx-coroutines-test` |
 
@@ -68,9 +75,9 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 ## Download and Run
 
 ### Option 1: Install APK Directly on Android
-1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Pengaturan > Periksa Pembaruan** (available in `v1.4.2+`).
-2. Download **`valry-v1.5.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
-3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Pengaturan > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards are signed with the same permanent release certificate and update in-place cleanly via **Pengaturan > Periksa Pembaruan**.
+1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Me > Periksa Pembaruan** (available in `v1.4.2+`).
+2. Download **`valry-v1.6.0.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards are signed with the same permanent release certificate and update in-place cleanly via **Me > Periksa Pembaruan**.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 
 ### Option 2: Build from Source

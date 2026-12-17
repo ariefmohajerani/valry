@@ -56,11 +56,17 @@ object CurrencyFormatter {
                 "${sign}${text}jt"
             }
             else -> {
-                val m = absValue / 1_000_000_000.0
+        val m = absValue / 1_000_000_000.0
                 val text = formatOneDecimalIfNeeded(m)
                 "${sign}${text}M"
             }
         }
+    }
+
+    fun parseDigitsToAmount(rawInput: String): Long {
+        val digitsOnly = rawInput.filter(Char::isDigit).trimStart('0').take(12)
+        if (digitsOnly.isEmpty()) return 0L
+        return digitsOnly.toLongOrNull()?.coerceIn(0L, MAX_AMOUNT) ?: MAX_AMOUNT
     }
 
     private fun formatOneDecimalIfNeeded(value: Double): String {

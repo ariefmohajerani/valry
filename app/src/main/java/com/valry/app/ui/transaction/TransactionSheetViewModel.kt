@@ -179,6 +179,12 @@ class TransactionSheetViewModel @Inject constructor(
         draft.value = draft.value.copy(epochDay = epochDay)
     }
 
+    fun updateAmount(newAmount: Long) {
+        draft.value = draft.value.copy(
+            amount = newAmount.coerceIn(0L, com.valry.app.core.util.CurrencyFormatter.MAX_AMOUNT),
+        )
+    }
+
     fun onDigitTap(digit: Int) {
         draft.value = draft.value.copy(
             amount = KeypadInputReducer.appendDigit(draft.value.amount, digit),

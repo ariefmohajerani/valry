@@ -5,7 +5,7 @@ import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.serialization.Serializable
 
@@ -33,5 +33,5 @@ enum class ValryTab(
     TRANSACTIONS("Transaksi", Icons.AutoMirrored.Rounded.FormatListBulleted, TransactionsRoute),
     WALLETS("Dompet", Icons.Rounded.AccountBalanceWallet, WalletsRoute),
     PLANNING("Perencanaan", Icons.Rounded.CalendarMonth, PlanningRoute),
-    SETTINGS("Pengaturan", Icons.Rounded.Settings, SettingsRoute),
+    SETTINGS("Me", Icons.Rounded.Person, SettingsRoute),
 }

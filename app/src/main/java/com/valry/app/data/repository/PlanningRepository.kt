@@ -1,13 +1,18 @@
 package com.valry.app.data.repository
 
 import com.valry.app.core.util.DateRangeHelper
+import com.valry.app.core.util.SyncIdGenerator
+import com.valry.app.data.local.SyncOutboxHelper
 import com.valry.app.data.local.dao.CategoryDao
 import com.valry.app.data.local.dao.PlanningDao
 import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.local.dao.WalletDao
 import com.valry.app.data.local.entity.BudgetEntity
+import com.valry.app.data.local.entity.PendingSyncEntity
 import com.valry.app.data.local.entity.PlannedBillEntity
 import com.valry.app.data.local.entity.SavingGoalEntity
+import com.valry.app.data.local.entity.SyncAction
+import com.valry.app.data.local.entity.SyncEntityType
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.domain.model.BudgetOverview
 import com.valry.app.domain.model.CategoryBudget
@@ -30,6 +35,7 @@ class PlanningRepository @Inject constructor(
     private val transactionDao: TransactionDao,
     private val walletDao: WalletDao,
     private val walletRepository: WalletRepository,
+    private val syncOutboxHelper: SyncOutboxHelper,
 ) {
 
     fun observeBudgetOverview(yearMonth: YearMonth): Flow<BudgetOverview> {
@@ -88,22 +94,26 @@ class PlanningRepository @Inject constructor(
         } else {
             planningDao.getCategoryBudget(monthKey, categoryId)
         }
-        return if (existing != null) {
+        val assignedId = existing?.id ?: SyncIdGenerator.nextId()
+        if (existing != null) {
             planningDao.updateBudget(existing.copy(limitAmount = limitAmount))
-            existing.id
         } else {
             planningDao.insertBudget(
                 BudgetEntity(
+                    id = assignedId,
                     yearMonth = monthKey,
                     categoryId = categoryId,
                     limitAmount = limitAmount,
                 ),
             )
         }
+        syncOutboxHelper.recordUpsert(SyncEntityType.BUDGET, assignedId)
+        return assignedId
     }
 
     suspend fun deleteBudget(budgetId: Long) {
         planningDao.deleteBudgetById(budgetId)
+        syncOutboxHelper.recordDelete(SyncEntityType.BUDGET, budgetId)
     }
 
     fun observeBillsForMonth(yearMonth: YearMonth): Flow<List<PlannedBill>> {
@@ -121,8 +131,9 @@ class PlanningRepository @Inject constructor(
         isPaid: Boolean = false,
         paidTransactionId: Long? = null,
     ): Long {
+        val assignedId = if (id == 0L) SyncIdGenerator.nextId() else id
         val entity = PlannedBillEntity(
-            id = id,
+            id = assignedId,
             title = title.trim(),
             amount = amount,
             categoryId = categoryId,
@@ -130,27 +141,31 @@ class PlanningRepository @Inject constructor(
             isPaid = isPaid,
             paidTransactionId = paidTransactionId,
         )
-        return if (id == 0L) {
+        if (id == 0L) {
             planningDao.insertBill(entity)
         } else {
             planningDao.updateBill(entity)
-            id
         }
+        syncOutboxHelper.recordUpsert(SyncEntityType.BILL, assignedId)
+        return assignedId
     }
 
     suspend fun markBillPaid(bill: PlannedBill, walletId: Long?): Long? {
         if (bill.isPaid) return bill.paidTransactionId
         walletRepository.ensureSeeded()
         val resolvedWalletId = walletId ?: walletDao.observeActiveWallets().first().firstOrNull()?.id
-        val txId = transactionDao.insertTransaction(
+        val now = System.currentTimeMillis()
+        val txId = SyncIdGenerator.nextId(nowMillis = now)
+        transactionDao.insertTransaction(
             TransactionEntity(
+                id = txId,
                 amount = bill.amount,
                 type = TransactionType.EXPENSE,
                 categoryId = bill.category.id,
                 walletId = resolvedWalletId,
                 note = "Tagihan: ${bill.title}",
                 epochDay = LocalDate.now().toEpochDay(),
-                createdAtMillis = System.currentTimeMillis(),
+                createdAtMillis = now,
             ),
         )
         planningDao.updateBill(
@@ -162,6 +177,12 @@ class PlanningRepository @Inject constructor(
                 dueEpochDay = bill.dueEpochDay,
                 isPaid = true,
                 paidTransactionId = txId,
+            ),
+        )
+        syncOutboxHelper.recordBulkUpserts(
+            listOf(
+                PendingSyncEntity(SyncEntityType.TRANSACTION, txId, SyncAction.UPSERT, now),
+                PendingSyncEntity(SyncEntityType.BILL, bill.id, SyncAction.UPSERT, now + 1L),
             ),
         )
         return txId
@@ -179,10 +200,12 @@ class PlanningRepository @Inject constructor(
                 paidTransactionId = null,
             ),
         )
+        syncOutboxHelper.recordUpsert(SyncEntityType.BILL, bill.id)
     }
 
     suspend fun deleteBill(billId: Long) {
         planningDao.deleteBillById(billId)
+        syncOutboxHelper.recordDelete(SyncEntityType.BILL, billId)
     }
 
     fun observeSavingGoals(): Flow<List<SavingGoal>> =
@@ -198,8 +221,9 @@ class PlanningRepository @Inject constructor(
         targetEpochDay: Long?,
         createdAtMillis: Long = System.currentTimeMillis(),
     ): Long {
+        val assignedId = if (id == 0L) SyncIdGenerator.nextId() else id
         val entity = SavingGoalEntity(
-            id = id,
+            id = assignedId,
             title = title.trim(),
             targetAmount = targetAmount,
             currentAmount = currentAmount,
@@ -208,12 +232,13 @@ class PlanningRepository @Inject constructor(
             targetEpochDay = targetEpochDay,
             createdAtMillis = createdAtMillis,
         )
-        return if (id == 0L) {
+        if (id == 0L) {
             planningDao.insertSavingGoal(entity)
         } else {
             planningDao.updateSavingGoal(entity)
-            id
         }
+        syncOutboxHelper.recordUpsert(SyncEntityType.GOAL, assignedId)
+        return assignedId
     }
 
     suspend fun addGoalContribution(goalId: Long, addedAmount: Long) {
@@ -222,9 +247,11 @@ class PlanningRepository @Inject constructor(
         planningDao.updateSavingGoal(
             existing.copy(currentAmount = (existing.currentAmount + addedAmount).coerceAtLeast(0L)),
         )
+        syncOutboxHelper.recordUpsert(SyncEntityType.GOAL, goalId)
     }
 
     suspend fun deleteSavingGoal(goalId: Long) {
         planningDao.deleteSavingGoalById(goalId)
+        syncOutboxHelper.recordDelete(SyncEntityType.GOAL, goalId)
     }
 }

@@ -53,6 +53,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -548,9 +549,14 @@ fun LanguageSettingsSheet(
 @Composable
 fun ProfileEditorSheet(
     currentDisplayName: String,
+    googleDefaultNickname: String,
+    email: String,
+    photoUrl: String,
     onSaveDisplayName: (String) -> Unit,
 ) {
     var name by remember(currentDisplayName) { mutableStateOf(currentDisplayName) }
+    val showGmailNickReset = googleDefaultNickname.isNotBlank() &&
+        !name.trim().equals(googleDefaultNickname, ignoreCase = true)
 
     Column(
         modifier = Modifier
@@ -560,15 +566,36 @@ fun ProfileEditorSheet(
             .padding(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(
-            text = tr("Profil Lokal", "Local Profile"),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            com.valry.app.core.designsystem.component.UserProfileAvatar(
+                photoUrl = photoUrl,
+                displayName = name.ifBlank { currentDisplayName },
+                size = 56.dp,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("Profil Akun", "Account Profile"),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (email.isNotBlank()) {
+                    Text(
+                        text = email,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
         Text(
             text = tr(
-                "Nama tampilan digunakan untuk sapaan di Beranda dan inisial profil. Fitur akun cloud akan hadir pada pembaruan mendatang.",
-                "Display name is used for your Home greeting and avatar initial. Cloud account sync is coming in a future release.",
+                "Nama tampilan dipakai untuk sapaan di Beranda dan profil Tab Me. Foto diambil otomatis dari akun Google kamu.",
+                "Display name is used for your Home greeting and Tab Me profile. Your photo updates automatically from your Google account.",
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -578,8 +605,14 @@ fun ProfileEditorSheet(
             value = name,
             onValueChange = { if (it.length <= 40) name = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(tr("Nama tampilan (opsional)", "Display name (optional)")) },
-            placeholder = { Text(tr("Kosongkan untuk sapaan standar", "Leave empty for default greeting")) },
+            label = { Text(tr("Nama panggilan", "Display name")) },
+            placeholder = {
+                Text(
+                    googleDefaultNickname.ifBlank {
+                        tr("Masukkan nama panggilanmu", "Enter your nickname")
+                    },
+                )
+            },
             singleLine = true,
             shape = RoundedCornerShape(18.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -587,6 +620,22 @@ fun ProfileEditorSheet(
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             ),
         )
+
+        if (showGmailNickReset) {
+            OutlinedButton(
+                onClick = { name = googleDefaultNickname },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Text(
+                    text = tr(
+                        "Gunakan nama panggilan Gmail ($googleDefaultNickname)",
+                        "Use Gmail nickname ($googleDefaultNickname)",
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
 
         Button(
             onClick = { onSaveDisplayName(name.trim()) },
@@ -604,6 +653,244 @@ fun ProfileEditorSheet(
     }
 }
 
+@Composable
+fun DailyReminderSheet(
+    enabled: Boolean,
+    hour: Int,
+    onSaveReminder: (enabled: Boolean, hour: Int) -> Unit,
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    var draftEnabled by remember(enabled) { mutableStateOf(enabled) }
+    var draftHour by remember(hour) { mutableIntStateOf(hour.coerceIn(6, 23)) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        draftEnabled = granted
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = tr("Pengingat Catat Harian", "Daily Ledger Reminder"),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = tr(
+                "Terima notifikasi harian sekali sehari agar pengeluaran harian tidak terlewat dicatat.",
+                "Get a gentle once-a-day notification so daily expenses never slip past.",
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = tr("Aktifkan Pengingat Harian", "Enable Daily Reminder"),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Switch(
+                    checked = draftEnabled,
+                    onCheckedChange = { wantEnable ->
+                        if (wantEnable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                                context,
+                                android.Manifest.permission.POST_NOTIFICATIONS,
+                            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                draftEnabled = true
+                            } else {
+                                notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        } else {
+                            draftEnabled = wantEnable
+                        }
+                    },
+                )
+            }
+        }
+
+        if (draftEnabled) {
+            Text(
+                text = tr("Pilih jam pengingat", "Reminder time"),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            val hourOptions = listOf(8, 12, 18, 20, 21)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                hourOptions.forEach { candidateHour ->
+                    val isSelected = draftHour == candidateHour
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .tactilePress(withHaptic = true) { draftHour = candidateHour }
+                            .semantics {
+                                role = Role.RadioButton
+                                selected = isSelected
+                            },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        border = if (isSelected) {
+                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                        } else {
+                            null
+                        },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "%02d:00".format(candidateHour),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = onClose,
+                modifier = Modifier.weight(1f).height(50.dp),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Text(tr("Batal", "Cancel"))
+            }
+            Button(
+                onClick = {
+                    onSaveReminder(draftEnabled, draftHour)
+                    onClose()
+                },
+                modifier = Modifier.weight(1.3f).height(50.dp),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Text(tr("Simpan Jadwal", "Save Schedule"))
+            }
+        }
+    }
+}
+
+@Composable
+fun SignOutConfirmSheet(
+    email: String,
+    pendingSyncCount: Int,
+    onConfirmSignOut: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val valryColors = ValryThemeTokens.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = tr("Keluar dari Akun?", "Sign Out of Valry?"),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = tr(
+                "Data yang sudah tersinkron tetap tersimpan aman di Firebase akun $email dan cache lokal di HP ini akan dibersihkan.",
+                "Synced records stay safely backed up in Firebase under $email, and local cached records on this phone will be cleared.",
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        if (pendingSyncCount > 0) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = valryColors.negativeContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = valryColors.negative,
+                    )
+                    Text(
+                        text = tr(
+                            "Perhatian: Masih ada $pendingSyncCount perubahan offline yang belum diunggah ke Cloud. Sebaiknya hubungkan internet dan Sinkronkan dulu sebelum keluar.",
+                            "Warning: $pendingSyncCount offline changes have not finished uploading yet. Sync while online first before signing out.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = valryColors.negative,
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier.weight(1f).height(52.dp),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Text(tr("Batal", "Cancel"))
+            }
+            Button(
+                onClick = onConfirmSignOut,
+                modifier = Modifier.weight(1f).height(52.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text(tr("Keluar", "Sign Out"))
+            }
+        }
+    }
+}
+
 private data class ReleaseLogEntry(
     val version: String,
     val title: String,
@@ -611,6 +898,17 @@ private data class ReleaseLogEntry(
 )
 
 private val releaseHistory = listOf(
+    ReleaseLogEntry(
+        version = "v1.6.0",
+        title = "Login & Sync Cloud Gmail, Tab Me, Keyboard HP & Dompet Ringkas",
+        notes = listOf(
+            "Menghubungkan Login & Sign Up wajib Gmail ke Firebase Auth + Cloud Firestore dengan pemeriksaan email terdaftar dan sapaan nama panggilan otomatis dari Gmail.",
+            "Menambahkan pengenalan interaktif (Onboarding) seusai Sign Up: edit profil, tema terang/gelap/sistem & Liquid Glass live preview, saldo awal dompet, dan target anggaran bulanan.",
+            "Mengaktifkan penyimpanan offline-first (Room SQLite + outbox antrean otomatis) agar transaksi offline langsung tersinkron ke Firebase saat internet tersedia kembali.",
+            "Mengganti numpad kustom di Add Transaksi & Add Dompet menjadi input langsung keyboard numerik HP serta merapikan warna & ikon dompet ke dalam picker sheet.",
+            "Memperbarui Tab Pengaturan menjadi Tab Me lengkap dengan foto profil Google, Ringkasan Finansialku, Pengingat Harian, Privasi Otomatis, serta Terms of Use & Privacy Policy.",
+        ),
+    ),
     ReleaseLogEntry(
         version = "v1.5.1",
         title = "Header Sticky Beranda, Privasi Beranimasi & Refresh Rate Adaptif",

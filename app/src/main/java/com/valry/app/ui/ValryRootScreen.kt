@@ -1,6 +1,9 @@
 package com.valry.app.ui
 
 import android.animation.ValueAnimator
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,6 +60,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -76,6 +80,7 @@ import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.i18n.localizedActionLabel
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
+import com.valry.app.core.reminder.DailyReminderScheduler
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlannedBill
 import com.valry.app.domain.model.PlanningSection
@@ -85,6 +90,9 @@ import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.transaction.TransactionPeriodFilter
 import com.valry.app.domain.transaction.TransactionSortOrder
+import com.valry.app.ui.auth.AuthViewModel
+import com.valry.app.ui.auth.LegalDocumentSheet
+import com.valry.app.ui.auth.LegalDocumentType
 import com.valry.app.ui.category.CategoryEditorSheet
 import com.valry.app.ui.category.CategoryManageScreen
 import com.valry.app.ui.category.CategoryViewModel
@@ -103,11 +111,13 @@ import com.valry.app.ui.planning.PlanningScreen
 import com.valry.app.ui.planning.PlanningViewModel
 import com.valry.app.ui.settings.AppUpdateSheet
 import com.valry.app.ui.settings.ChangelogSheet
+import com.valry.app.ui.settings.DailyReminderSheet
 import com.valry.app.ui.settings.LanguageSettingsSheet
 import com.valry.app.ui.settings.LiquidGlassSettingsSheet
 import com.valry.app.ui.settings.ProfileEditorSheet
 import com.valry.app.ui.settings.SettingsScreen
 import com.valry.app.ui.settings.SettingsViewModel
+import com.valry.app.ui.settings.SignOutConfirmSheet
 import com.valry.app.ui.settings.ThemeSettingsSheet
 import com.valry.app.ui.transaction.AddEditTransactionSheet
 import com.valry.app.ui.transaction.TransactionCategoryPickerSheet
@@ -120,7 +130,9 @@ import com.valry.app.ui.transactions.TransactionTypeSortSheet
 import com.valry.app.ui.transactions.TransactionWalletFilterSheet
 import com.valry.app.ui.transactions.TransactionsScreen
 import com.valry.app.ui.transactions.TransactionsViewModel
+import com.valry.app.ui.wallet.WalletColorPickerSheet
 import com.valry.app.ui.wallet.WalletEditorSheet
+import com.valry.app.ui.wallet.WalletIconPickerSheet
 import com.valry.app.ui.wallet.WalletScreen
 import com.valry.app.ui.wallet.WalletTransferSheet
 import com.valry.app.ui.wallet.WalletViewModel
@@ -158,6 +170,11 @@ private data class WalletEditorRequest(
     val editingWallet: Wallet?,
 )
 
+private enum class WalletStylePickerModal {
+    COLOR,
+    ICON,
+}
+
 private data class WalletTransferRequest(
     val initialFromWallet: Wallet?,
 )
@@ -180,18 +197,24 @@ private enum class SettingsModalSheet {
     THEME,
     LIQUID_GLASS,
     LANGUAGE,
+    DAILY_REMINDER,
     APP_UPDATE,
     CHANGELOG,
+    TERMS_OF_USE,
+    PRIVACY_POLICY,
+    SIGN_OUT_CONFIRM,
 }
 
 @Composable
 fun ValryRootScreen(
     preferencesController: ValryPreferencesController,
     modifier: Modifier = Modifier,
+    authViewModel: AuthViewModel = hiltViewModel(),
 ) {
     val prefs = preferencesController.preferences
     val lang = ValryThemeTokens.language
     val valryColors = ValryThemeTokens.colors
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val hazeState = rememberHazeState()
@@ -211,6 +234,7 @@ fun ValryRootScreen(
     val planningState by planningViewModel.uiState.collectAsStateWithLifecycle()
     val transactionSheetState by transactionSheetViewModel.uiState.collectAsStateWithLifecycle()
     val settingsUpdateState by settingsViewModel.updateState.collectAsStateWithLifecycle()
+    val cloudSyncState by settingsViewModel.cloudSyncState.collectAsStateWithLifecycle()
 
     val tabs = ValryTab.entries
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
@@ -253,6 +277,15 @@ fun ValryRootScreen(
     if (walletEditorRequest != null) {
         lastWalletEditorRequest = walletEditorRequest
     }
+    var walletEditorColorKey by remember { mutableStateOf("indigo") }
+    var walletEditorIconKey by remember { mutableStateOf("wallet") }
+    var activeWalletPicker by remember { mutableStateOf<WalletStylePickerModal?>(null) }
+    var lastWalletPicker by remember { mutableStateOf<WalletStylePickerModal?>(null) }
+    if (activeWalletPicker != null) {
+        lastWalletPicker = activeWalletPicker
+    }
+    var walletPickerOriginBounds by remember { mutableStateOf<Rect?>(null) }
+    var walletPickerProgress by remember { mutableFloatStateOf(0f) }
 
     var walletTransferRequest by remember { mutableStateOf<WalletTransferRequest?>(null) }
     var lastWalletTransferRequest by remember { mutableStateOf<WalletTransferRequest?>(null) }
@@ -325,6 +358,7 @@ fun ValryRootScreen(
         activeTxPicker != null ||
         categoryEditorRequest != null ||
         walletEditorRequest != null ||
+        activeWalletPicker != null ||
         walletTransferRequest != null ||
         planningSheetRequest != null ||
         activeTransactionModal != null ||
@@ -401,6 +435,9 @@ fun ValryRootScreen(
         secondaryOriginBounds = originBounds ?: contextualFabBounds.rect
         secondaryOriginColor = if (fromFab) primaryFabOriginColor else rowOriginColor
         secondaryOriginCorner = 22.dp
+        walletEditorColorKey = wallet?.colorKey ?: "indigo"
+        walletEditorIconKey = wallet?.iconKey ?: "wallet"
+        activeWalletPicker = null
         walletEditorRequest = WalletEditorRequest(editingWallet = wallet)
     }
 
@@ -486,6 +523,7 @@ fun ValryRootScreen(
                             secondarySheetProgress,
                             tertiarySheetProgress,
                             transactionModalProgress,
+                            walletPickerProgress,
                         ).coerceIn(0f, 1f)
                         val stageScale = lerp(1f, 0.968f, topSheetProgress)
                         scaleX = stageScale
@@ -529,6 +567,7 @@ fun ValryRootScreen(
                     ValryTab.HOME -> HomeScreen(
                         viewModel = homeViewModel,
                         displayName = prefs.displayName,
+                        photoUrl = prefs.photoUrl,
                         hideWalletBalance = prefs.hideWalletBalance,
                         onToggleHideBalance = preferencesController.onToggleHideWalletBalance,
                         onProfileClick = { selectedTab = ValryTab.SETTINGS },
@@ -632,6 +671,8 @@ fun ValryRootScreen(
                         viewModel = settingsViewModel,
                         preferencesController = preferencesController,
                         onOpenProfileEditor = { bounds -> openSettingsSheet(SettingsModalSheet.PROFILE, bounds) },
+                        onOpenDailyReminder = { bounds -> openSettingsSheet(SettingsModalSheet.DAILY_REMINDER, bounds) },
+                        onOpenPlanning = { selectedTab = ValryTab.PLANNING },
                         onOpenThemeSettings = { bounds -> openSettingsSheet(SettingsModalSheet.THEME, bounds) },
                         onOpenGlassSettings = { bounds -> openSettingsSheet(SettingsModalSheet.LIQUID_GLASS, bounds) },
                         onOpenLanguageSettings = { bounds -> openSettingsSheet(SettingsModalSheet.LANGUAGE, bounds) },
@@ -646,6 +687,10 @@ fun ValryRootScreen(
                             openSettingsSheet(SettingsModalSheet.APP_UPDATE, bounds)
                         },
                         onOpenChangelog = { bounds -> openSettingsSheet(SettingsModalSheet.CHANGELOG, bounds) },
+                        onOpenTermsOfUse = { bounds -> openSettingsSheet(SettingsModalSheet.TERMS_OF_USE, bounds) },
+                        onOpenPrivacyPolicy = { bounds -> openSettingsSheet(SettingsModalSheet.PRIVACY_POLICY, bounds) },
+                        onRequestSignOut = { bounds -> openSettingsSheet(SettingsModalSheet.SIGN_OUT_CONFIRM, bounds) },
+                        onConnectGmailFromGuest = { authViewModel.openAuthFromGuestMode() },
                         onShowMessage = ::showInfoSnackbar,
                         modifier = pageModifier,
                     )
@@ -939,12 +984,25 @@ fun ValryRootScreen(
             },
             sheetContainerColor = sheetSurfaceColor,
             originCornerRadius = secondaryOriginCorner,
-            onDismissRequest = { walletEditorRequest = null },
-            onProgressChanged = { secondarySheetProgress = it },
+            onDismissRequest = {
+                activeWalletPicker = null
+                walletEditorRequest = null
+            },
+            onProgressChanged = { secondarySheetProgress = maxOf(it, walletPickerProgress) },
         ) {
             lastWalletEditorRequest?.let { req ->
                 WalletEditorSheet(
                     editingWallet = req.editingWallet,
+                    selectedColorKey = walletEditorColorKey,
+                    selectedIconKey = walletEditorIconKey,
+                    onOpenColorPicker = { bounds ->
+                        walletPickerOriginBounds = bounds
+                        activeWalletPicker = WalletStylePickerModal.COLOR
+                    },
+                    onOpenIconPicker = { bounds ->
+                        walletPickerOriginBounds = bounds
+                        activeWalletPicker = WalletStylePickerModal.ICON
+                    },
                     onSave = { name, iconKey, colorKey, initialBalance ->
                         walletViewModel.saveWallet(
                             editingWallet = req.editingWallet,
@@ -953,6 +1011,7 @@ fun ValryRootScreen(
                             colorKey = colorKey,
                             initialBalance = initialBalance,
                             onSaved = {
+                                activeWalletPicker = null
                                 walletEditorRequest = null
                                 showInfoSnackbar(
                                     if (req.editingWallet == null) {
@@ -965,6 +1024,35 @@ fun ValryRootScreen(
                         )
                     },
                 )
+            }
+        }
+
+        FluidMorphSheet(
+            visible = activeWalletPicker != null,
+            originBoundsInRoot = walletPickerOriginBounds,
+            originContainerColor = chipIdleOriginColor,
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = 18.dp,
+            onDismissRequest = { activeWalletPicker = null },
+            onProgressChanged = { walletPickerProgress = it },
+        ) {
+            when (lastWalletPicker) {
+                WalletStylePickerModal.COLOR -> WalletColorPickerSheet(
+                    selectedColorKey = walletEditorColorKey,
+                    onSelectColor = { nextColor ->
+                        walletEditorColorKey = nextColor
+                        activeWalletPicker = null
+                    },
+                )
+                WalletStylePickerModal.ICON -> WalletIconPickerSheet(
+                    selectedIconKey = walletEditorIconKey,
+                    selectedColorKey = walletEditorColorKey,
+                    onSelectIcon = { nextIcon ->
+                        walletEditorIconKey = nextIcon
+                        activeWalletPicker = null
+                    },
+                )
+                null -> Unit
             }
         }
 
@@ -1156,10 +1244,13 @@ fun ValryRootScreen(
             when (lastSettingsModal) {
                 SettingsModalSheet.PROFILE -> ProfileEditorSheet(
                     currentDisplayName = prefs.displayName,
+                    googleDefaultNickname = prefs.googleDefaultNickname,
+                    email = prefs.accountEmail,
+                    photoUrl = prefs.photoUrl,
                     onSaveDisplayName = { newName ->
-                        preferencesController.onUpdateDisplayName(newName)
+                        authViewModel.updateProfileDisplayName(newName, preferencesController)
                         activeSettingsModal = null
-                        showInfoSnackbar(lang.pick("Profil lokal diperbarui", "Local profile updated"))
+                        showInfoSnackbar(lang.pick("Profil diperbarui", "Profile updated"))
                     },
                 )
                 SettingsModalSheet.THEME -> ThemeSettingsSheet(
@@ -1179,6 +1270,26 @@ fun ValryRootScreen(
                     },
                     onClose = { activeSettingsModal = null },
                 )
+                SettingsModalSheet.DAILY_REMINDER -> DailyReminderSheet(
+                    enabled = prefs.dailyReminderEnabled,
+                    hour = prefs.dailyReminderHour,
+                    onSaveReminder = { enabled, hour ->
+                        preferencesController.onUpdateDailyReminder(enabled, hour)
+                        DailyReminderScheduler.scheduleOrCancel(context, enabled, hour)
+                        activeSettingsModal = null
+                        showInfoSnackbar(
+                            if (enabled) {
+                                lang.pick(
+                                    "Pengingat harian dijadwalkan pukul %02d:00".format(hour),
+                                    "Daily reminder scheduled at %02d:00".format(hour),
+                                )
+                            } else {
+                                lang.pick("Pengingat harian dimatikan", "Daily reminder turned off")
+                            },
+                        )
+                    },
+                    onClose = { activeSettingsModal = null },
+                )
                 SettingsModalSheet.APP_UPDATE -> AppUpdateSheet(
                     state = settingsUpdateState,
                     onCheckUpdates = settingsViewModel::checkForUpdates,
@@ -1188,6 +1299,23 @@ fun ValryRootScreen(
                 )
                 SettingsModalSheet.CHANGELOG -> ChangelogSheet(
                     onClose = { activeSettingsModal = null },
+                )
+                SettingsModalSheet.TERMS_OF_USE -> LegalDocumentSheet(
+                    documentType = LegalDocumentType.TERMS_OF_USE,
+                    onClose = { activeSettingsModal = null },
+                )
+                SettingsModalSheet.PRIVACY_POLICY -> LegalDocumentSheet(
+                    documentType = LegalDocumentType.PRIVACY_POLICY,
+                    onClose = { activeSettingsModal = null },
+                )
+                SettingsModalSheet.SIGN_OUT_CONFIRM -> SignOutConfirmSheet(
+                    email = prefs.accountEmail,
+                    pendingSyncCount = cloudSyncState.pendingCount,
+                    onConfirmSignOut = {
+                        activeSettingsModal = null
+                        authViewModel.signOut(context.findHostActivity(), preferencesController)
+                    },
+                    onCancel = { activeSettingsModal = null },
                 )
                 null -> Unit
             }
@@ -1294,4 +1422,10 @@ fun ValryRootScreen(
             }
         }
     }
+}
+
+private tailrec fun Context.findHostActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findHostActivity()
+    else -> null
 }

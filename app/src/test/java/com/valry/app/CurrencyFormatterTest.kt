@@ -77,4 +77,16 @@ class CurrencyFormatterTest {
             KeypadInputReducer.addIncrement(nearMax, 50_000L),
         )
     }
+
+    @Test
+    fun parseDigitsToAmount_stripsFormattingLeadingZerosAndAppliesCap() {
+        assertEquals(0L, CurrencyFormatter.parseDigitsToAmount(""))
+        assertEquals(0L, CurrencyFormatter.parseDigitsToAmount("abc.,"))
+        assertEquals(500L, CurrencyFormatter.parseDigitsToAmount("000500"))
+        assertEquals(1_250_000L, CurrencyFormatter.parseDigitsToAmount("1.250.000"))
+        assertEquals(
+            CurrencyFormatter.MAX_AMOUNT,
+            CurrencyFormatter.parseDigitsToAmount("999999999999999"),
+        )
+    }
 }

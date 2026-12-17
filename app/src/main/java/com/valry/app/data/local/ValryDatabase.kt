@@ -6,11 +6,13 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.valry.app.data.local.dao.CategoryDao
+import com.valry.app.data.local.dao.PendingSyncDao
 import com.valry.app.data.local.dao.PlanningDao
 import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.local.dao.WalletDao
 import com.valry.app.data.local.entity.BudgetEntity
 import com.valry.app.data.local.entity.CategoryEntity
+import com.valry.app.data.local.entity.PendingSyncEntity
 import com.valry.app.data.local.entity.PlannedBillEntity
 import com.valry.app.data.local.entity.SavingGoalEntity
 import com.valry.app.data.local.entity.TransactionEntity
@@ -24,8 +26,9 @@ import com.valry.app.data.local.entity.WalletEntity
         BudgetEntity::class,
         PlannedBillEntity::class,
         SavingGoalEntity::class,
+        PendingSyncEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -34,6 +37,7 @@ abstract class ValryDatabase : RoomDatabase() {
     abstract fun walletDao(): WalletDao
     abstract fun transactionDao(): TransactionDao
     abstract fun planningDao(): PlanningDao
+    abstract fun pendingSyncDao(): PendingSyncDao
 }
 
 object ValryMigrations {
@@ -130,6 +134,22 @@ object ValryMigrations {
                     `colorKey` TEXT NOT NULL,
                     `targetEpochDay` INTEGER,
                     `createdAtMillis` INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `pending_sync_ops` (
+                    `entityType` TEXT NOT NULL,
+                    `entityId` INTEGER NOT NULL,
+                    `action` TEXT NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`entityType`, `entityId`)
                 )
                 """.trimIndent(),
             )
