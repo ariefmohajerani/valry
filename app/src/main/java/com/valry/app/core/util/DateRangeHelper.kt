@@ -8,12 +8,18 @@ import java.util.Locale
 object DateRangeHelper {
     private val indonesianLocale = Locale.forLanguageTag("id-ID")
     private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", indonesianLocale)
+    private val shortMonthYearFormatter = DateTimeFormatter.ofPattern("MMM yyyy", indonesianLocale)
     private val shortDateFormatter = DateTimeFormatter.ofPattern("d MMM", indonesianLocale)
     private val fullDayDateFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", indonesianLocale)
     private val fullMonthDayFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", indonesianLocale)
 
     fun formatMonthYear(yearMonth: YearMonth): String {
         val raw = yearMonth.format(monthYearFormatter)
+        return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(indonesianLocale) else it.toString() }
+    }
+
+    fun formatShortMonthYear(yearMonth: YearMonth): String {
+        val raw = yearMonth.format(shortMonthYearFormatter)
         return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(indonesianLocale) else it.toString() }
     }
 
@@ -55,6 +61,12 @@ object DateRangeHelper {
     fun monthBounds(yearMonth: YearMonth): ClosedRange<Long> {
         val start = yearMonth.atDay(1).toEpochDay()
         val end = yearMonth.atEndOfMonth().toEpochDay()
+        return start..end
+    }
+
+    fun yearBounds(year: Int): ClosedRange<Long> {
+        val start = LocalDate.of(year, 1, 1).toEpochDay()
+        val end = LocalDate.of(year, 12, 31).toEpochDay()
         return start..end
     }
 

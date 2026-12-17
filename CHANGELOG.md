@@ -2,6 +2,19 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.4.1] - 2026-12-17
+
+### Changed
+- **Grouped Transaction Filter Bar (`TransactionsScreen`)**: Replaced the stacked search box, segmented type/scope controls, month switcher, and inline filter row with a clean `"Transaksi"` header (plus conditional `"Reset"`) and 1 horizontal row of 4 grouped filter pills (`Semua`, `Kategori`, `Periode`, `Dompet`).
+- **Bottom Sheet Filters (`TransactionFilterSheets`)**:
+  - `Semua` opens `TransactionTypeSortSheet` for transaction type (`Semua`, `Pengeluaran`, `Pemasukan`) and sort order (`Terbaru`, `Terlama`, `Nominal Terbesar`, `Nominal Terkecil`).
+  - `Kategori` opens `TransactionCategoryFilterSheet` with a 4-column circular icon grid supporting multi-category selection, `"Reset"`, and `"Terapkan"`.
+  - `Periode` opens `TransactionPeriodFilterSheet` with 6 single-choice modes (`Semua`, `Bulan Ini`, `Bulan-Tahun`, `Tahun`, `Tanggal`, `Rentang`) and inline month/year/date pickers.
+  - `Dompet` opens `TransactionWalletFilterSheet` for multi-wallet selection.
+
+### Added
+- **Floating Search Pill (`ValryRootScreen` & `TransactionSearchSheet`)**: Added a compact floating `"Search"` pill centered above the Liquid Glass dock on `Tab Transaksi` that appears immediately on tab entry, hides while scrolling, reappears `0.8s` after scrolling stops, and morphs into a focused search sheet with quick category/wallet shortcuts and live result count.
+
 ## [v1.4.0] - 2026-12-17
 
 ### Added

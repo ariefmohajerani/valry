@@ -7,11 +7,38 @@ import com.valry.app.domain.model.TransactionType
 import java.time.LocalDate
 import java.time.YearMonth
 
-enum class TransactionHistoryScope(val label: String) {
-    MONTH("Bulan"),
-    SEVEN_DAYS("7 Hari"),
-    THIRTY_DAYS("30 Hari"),
-    ALL_TIME("Semua"),
+sealed interface TransactionPeriodFilter {
+    val label: String
+
+    data object All : TransactionPeriodFilter {
+        override val label: String = "Semua"
+    }
+
+    data object CurrentMonth : TransactionPeriodFilter {
+        override val label: String = "Bulan Ini"
+    }
+
+    data class MonthYear(val yearMonth: YearMonth) : TransactionPeriodFilter {
+        override val label: String = DateRangeHelper.formatShortMonthYear(yearMonth)
+    }
+
+    data class Year(val year: Int) : TransactionPeriodFilter {
+        override val label: String = year.toString()
+    }
+
+    data class SingleDate(val epochDay: Long) : TransactionPeriodFilter {
+        override val label: String = DateRangeHelper.formatShortDate(epochDay)
+    }
+
+    data class DateRange(val startEpochDay: Long, val endEpochDay: Long) : TransactionPeriodFilter {
+        override val label: String = buildString {
+            val minDay = minOf(startEpochDay, endEpochDay)
+            val maxDay = maxOf(startEpochDay, endEpochDay)
+            append(DateRangeHelper.formatShortDate(minDay))
+            append(" - ")
+            append(DateRangeHelper.formatShortDate(maxDay))
+        }
+    }
 }
 
 enum class TransactionSortOrder(val label: String) {
@@ -22,14 +49,21 @@ enum class TransactionSortOrder(val label: String) {
 }
 
 data class TransactionFilterCriteria(
-    val scope: TransactionHistoryScope = TransactionHistoryScope.MONTH,
-    val selectedMonth: YearMonth = YearMonth.now(),
+    val period: TransactionPeriodFilter = TransactionPeriodFilter.All,
     val typeFilter: TransactionType? = null,
-    val walletId: Long? = null,
-    val categoryId: Long? = null,
+    val walletIds: Set<Long> = emptySet(),
+    val categoryIds: Set<Long> = emptySet(),
     val searchQuery: String = "",
     val sortOrder: TransactionSortOrder = TransactionSortOrder.NEWEST,
-)
+) {
+    val hasActiveFilters: Boolean
+        get() = period != TransactionPeriodFilter.All ||
+            typeFilter != null ||
+            walletIds.isNotEmpty() ||
+            categoryIds.isNotEmpty() ||
+            searchQuery.isNotBlank() ||
+            sortOrder != TransactionSortOrder.NEWEST
+}
 
 object TransactionFilterEngine {
     fun filterAndSort(
@@ -37,19 +71,27 @@ object TransactionFilterEngine {
         criteria: TransactionFilterCriteria,
         today: LocalDate = LocalDate.now(),
     ): List<Transaction> {
-        val bounds: ClosedRange<Long>? = when (criteria.scope) {
-            TransactionHistoryScope.MONTH -> DateRangeHelper.monthBounds(criteria.selectedMonth)
-            TransactionHistoryScope.SEVEN_DAYS -> DateRangeHelper.lastDaysBounds(7L, today)
-            TransactionHistoryScope.THIRTY_DAYS -> DateRangeHelper.lastDaysBounds(30L, today)
-            TransactionHistoryScope.ALL_TIME -> null
+        val bounds: ClosedRange<Long>? = when (val period = criteria.period) {
+            TransactionPeriodFilter.All -> null
+            TransactionPeriodFilter.CurrentMonth -> DateRangeHelper.monthBounds(YearMonth.from(today))
+            is TransactionPeriodFilter.MonthYear -> DateRangeHelper.monthBounds(period.yearMonth)
+            is TransactionPeriodFilter.Year -> DateRangeHelper.yearBounds(period.year)
+            is TransactionPeriodFilter.SingleDate -> period.epochDay..period.epochDay
+            is TransactionPeriodFilter.DateRange -> {
+                val minDay = minOf(period.startEpochDay, period.endEpochDay)
+                val maxDay = maxOf(period.startEpochDay, period.endEpochDay)
+                minDay..maxDay
+            }
         }
 
         val normalizedQuery = criteria.searchQuery.trim()
         val filtered = allTransactions.filter { tx ->
             val inDateRange = bounds == null || tx.epochDay in bounds
             val matchesType = criteria.typeFilter == null || tx.type == criteria.typeFilter
-            val matchesWallet = criteria.walletId == null || tx.wallet?.id == criteria.walletId
-            val matchesCategory = criteria.categoryId == null || tx.category.id == criteria.categoryId
+            val matchesWallet = criteria.walletIds.isEmpty() ||
+                (tx.wallet != null && tx.wallet.id in criteria.walletIds)
+            val matchesCategory = criteria.categoryIds.isEmpty() ||
+                tx.category.id in criteria.categoryIds
             val matchesQuery = normalizedQuery.isEmpty() ||
                 tx.category.name.contains(normalizedQuery, ignoreCase = true) ||
                 tx.note.contains(normalizedQuery, ignoreCase = true) ||

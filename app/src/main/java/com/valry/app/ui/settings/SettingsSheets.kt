@@ -89,6 +89,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.4.1",
+        title = "Filter Transaksi Ringkas & Floating Search",
+        notes = listOf(
+            "Menyederhanakan bagian atas Tab Transaksi menjadi 1 baris pill filter (Semua, Kategori, Periode, Dompet) yang membuka bottom sheet interaktif.",
+            "Menambahkan pill Search mengambang di tengah bawah di atas dock navigasi yang sembunyi otomatis saat scroll dan muncul kembali 0,8 detik setelah berhenti.",
+            "Menambahkan 6 mode filter periode transaksi (Semua, Bulan Ini, Bulan-Tahun, Tahun, Tanggal, Rentang) dan grid pilih multi-kategori.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.4.0",
         title = "5-Tab, Dompet, Perencanaan & Pengaturan",
         notes = listOf(

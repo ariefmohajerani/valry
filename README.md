@@ -13,8 +13,8 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
   - Hero monthly cashflow summary (`CashflowSummaryHeader`), live total wallet balance card, period switchers (`7 Hari / Bulan Ini / 3 Bulan`), Cubic Bezier **Spending Trend Chart** with scrubbing bead, and **Category Breakdown Donut** with quick drill-down to `Transaksi`.
 
 - **Searchable Transaction History (`TransactionsScreen`)**
-  - Dedicated history tab with live search across notes, categories, and wallets.
-  - Time scope (`Bulan`, `7 Hari`, `30 Hari`, `Semua`), transaction type segmented filter (`Semua / Pengeluaran / Pemasukan`), **Wallet** filter, **Category** filter, and **Sort Order** (`Terbaru`, `Terlama`, `Nominal Terbesar`, `Nominal Terkecil`).
+  - Clean single-row grouped filter bar (`Semua`, `Kategori`, `Periode`, `Dompet`) backed by Fluid Morph bottom sheets supporting transaction type + sorting, multi-category grid selection, 6-mode period picking (`Semua`, `Bulan Ini`, `Bulan-Tahun`, `Tahun`, `Tanggal`, `Rentang`), and multi-wallet selection.
+  - Scroll-aware floating `"Search"` pill anchored above the Liquid Glass dock (hides during scroll and reappears 0.8s after idle) that morphs into a focused search sheet.
   - Swipe-to-delete with undo snackbar and container-transform edit sheet (`AddEditTransactionSheet`).
 
 - **Multi-Wallet Management (`WalletScreen`)**
@@ -65,7 +65,7 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release).
-2. Download **`valry-v1.4.0.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+2. Download **`valry-v1.4.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
 3. If upgrading from an older debug APK, uninstall the previous debug app if Android prompts a signature mismatch.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 

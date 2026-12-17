@@ -3,7 +3,6 @@ package com.valry.app.ui.transactions
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.data.repository.CategoryRepository
 import com.valry.app.data.repository.TransactionRepository
 import com.valry.app.data.repository.WalletRepository
@@ -14,7 +13,7 @@ import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.transaction.TransactionFilterCriteria
 import com.valry.app.domain.transaction.TransactionFilterEngine
-import com.valry.app.domain.transaction.TransactionHistoryScope
+import com.valry.app.domain.transaction.TransactionPeriodFilter
 import com.valry.app.domain.transaction.TransactionSortOrder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,21 +22,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.YearMonth
 import javax.inject.Inject
 
 @Immutable
 data class TransactionsUiState(
     val criteria: TransactionFilterCriteria = TransactionFilterCriteria(),
-    val canAdvanceMonth: Boolean = false,
-    val wallets: List<Wallet> = emptyList(),
-    val categories: List<Category> = emptyList(),
     val dailyGroups: List<DailyTransactionGroup> = emptyList(),
+    val categories: List<Category> = emptyList(),
+    val wallets: List<Wallet> = emptyList(),
     val filteredCount: Int = 0,
     val filteredExpenseTotal: Long = 0L,
     val filteredIncomeTotal: Long = 0L,
-    val hasAnyTransactionsInLedger: Boolean = false,
-    val hasActiveFilters: Boolean = false,
+    val hasAnyTransaction: Boolean = false,
     val isLoading: Boolean = true,
 )
 
@@ -59,39 +55,35 @@ class TransactionsViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<TransactionsUiState> = combine(
-        criteria,
         transactionRepository.observeAllTransactions(),
-        categoryRepository.observeAllCategories(),
-        walletRepository.observeAllWallets(),
-    ) { currentCriteria, allTransactions, allCategories, allWallets ->
+        categoryRepository.observeActiveCategories(),
+        walletRepository.observeActiveWallets(),
+        criteria,
+    ) { allTransactions, categories, wallets, currentCriteria ->
         val filtered = TransactionFilterEngine.filterAndSort(
             allTransactions = allTransactions,
             criteria = currentCriteria,
         )
-        val groups = TransactionFilterEngine.groupByDay(
+        val dailyGroups = TransactionFilterEngine.groupByDay(
             transactions = filtered,
             sortOrder = currentCriteria.sortOrder,
         )
-        val activeCategories = allCategories.filter { !it.isArchived }
-        val activeWallets = allWallets.filter { !it.isArchived }
-        val currentMonth = YearMonth.now()
-        val hasFilters = currentCriteria.typeFilter != null ||
-            currentCriteria.walletId != null ||
-            currentCriteria.categoryId != null ||
-            currentCriteria.searchQuery.isNotBlank() ||
-            currentCriteria.sortOrder != TransactionSortOrder.NEWEST
+        val expenseTotal = filtered
+            .filter { it.type == TransactionType.EXPENSE }
+            .sumOf { it.amount }
+        val incomeTotal = filtered
+            .filter { it.type == TransactionType.INCOME }
+            .sumOf { it.amount }
 
         TransactionsUiState(
             criteria = currentCriteria,
-            canAdvanceMonth = currentCriteria.selectedMonth.isBefore(currentMonth),
-            wallets = activeWallets,
-            categories = activeCategories,
-            dailyGroups = groups,
+            dailyGroups = dailyGroups,
+            categories = categories,
+            wallets = wallets,
             filteredCount = filtered.size,
-            filteredExpenseTotal = filtered.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount },
-            filteredIncomeTotal = filtered.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
-            hasAnyTransactionsInLedger = allTransactions.isNotEmpty(),
-            hasActiveFilters = hasFilters,
+            filteredExpenseTotal = expenseTotal,
+            filteredIncomeTotal = incomeTotal,
+            hasAnyTransaction = allTransactions.isNotEmpty(),
             isLoading = false,
         )
     }.stateIn(
@@ -100,70 +92,48 @@ class TransactionsViewModel @Inject constructor(
         initialValue = TransactionsUiState(),
     )
 
-    fun selectScope(scope: TransactionHistoryScope) {
-        criteria.value = criteria.value.copy(scope = scope)
-    }
-
-    fun previousMonth() {
+    fun applyTypeAndSort(
+        typeFilter: TransactionType?,
+        sortOrder: TransactionSortOrder,
+    ) {
         criteria.value = criteria.value.copy(
-            selectedMonth = criteria.value.selectedMonth.minusMonths(1),
+            typeFilter = typeFilter,
+            sortOrder = sortOrder,
         )
     }
 
-    fun nextMonth() {
-        val currentMonth = YearMonth.now()
-        if (criteria.value.selectedMonth.isBefore(currentMonth)) {
-            criteria.value = criteria.value.copy(
-                selectedMonth = criteria.value.selectedMonth.plusMonths(1),
-            )
-        }
+    fun applyCategoryFilter(categoryIds: Set<Long>) {
+        criteria.value = criteria.value.copy(categoryIds = categoryIds)
     }
 
-    fun selectTypeFilter(type: TransactionType?) {
-        val currentCatId = criteria.value.categoryId
-        criteria.value = criteria.value.copy(
-            typeFilter = type,
-            categoryId = if (type != null && currentCatId != null) currentCatId else currentCatId,
-        )
+    fun applyPeriodFilter(period: TransactionPeriodFilter) {
+        criteria.value = criteria.value.copy(period = period)
     }
 
-    fun selectWalletFilter(walletId: Long?) {
-        val next = if (criteria.value.walletId == walletId) null else walletId
-        criteria.value = criteria.value.copy(walletId = next)
-    }
-
-    fun selectCategoryFilter(categoryId: Long?) {
-        val next = if (criteria.value.categoryId == categoryId) null else categoryId
-        criteria.value = criteria.value.copy(categoryId = next)
+    fun applyWalletFilter(walletIds: Set<Long>) {
+        criteria.value = criteria.value.copy(walletIds = walletIds)
     }
 
     fun updateSearchQuery(query: String) {
         criteria.value = criteria.value.copy(searchQuery = query)
     }
 
-    fun selectSortOrder(sortOrder: TransactionSortOrder) {
-        criteria.value = criteria.value.copy(sortOrder = sortOrder)
+    fun resetAllFilters() {
+        criteria.value = TransactionFilterCriteria()
     }
 
     fun openWithCategoryFilter(categoryId: Long, type: TransactionType) {
-        criteria.value = criteria.value.copy(
+        criteria.value = TransactionFilterCriteria(
+            period = TransactionPeriodFilter.All,
             typeFilter = type,
-            categoryId = categoryId,
-            scope = TransactionHistoryScope.ALL_TIME,
+            categoryIds = setOf(categoryId),
         )
     }
 
     fun openWithWalletFilter(walletId: Long) {
-        criteria.value = criteria.value.copy(
-            walletId = walletId,
-            scope = TransactionHistoryScope.ALL_TIME,
-        )
-    }
-
-    fun resetFilters() {
         criteria.value = TransactionFilterCriteria(
-            scope = criteria.value.scope,
-            selectedMonth = criteria.value.selectedMonth,
+            period = TransactionPeriodFilter.All,
+            walletIds = setOf(walletId),
         )
     }
 
@@ -179,20 +149,10 @@ class TransactionsViewModel @Inject constructor(
     }
 
     fun undoDelete() {
-        val pending = lastDeletedTransaction ?: return
+        val toRestore = lastDeletedTransaction ?: return
         lastDeletedTransaction = null
         viewModelScope.launch {
-            transactionRepository.restoreTransaction(pending)
-        }
-    }
-
-    fun loadSampleData() {
-        viewModelScope.launch {
-            criteria.value = criteria.value.copy(
-                scope = TransactionHistoryScope.MONTH,
-                selectedMonth = YearMonth.now(),
-            )
-            transactionRepository.seedSampleTransactionsIfEmpty()
+            transactionRepository.restoreTransaction(toRestore)
         }
     }
 }

@@ -2,34 +2,62 @@ package com.valry.app.ui
 
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -37,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.FluidMorphSheet
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
+import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryPreferencesController
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlannedBill
@@ -45,6 +74,8 @@ import com.valry.app.domain.model.SavingGoal
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
+import com.valry.app.domain.transaction.TransactionPeriodFilter
+import com.valry.app.domain.transaction.TransactionSortOrder
 import com.valry.app.ui.category.CategoryEditorSheet
 import com.valry.app.ui.category.CategoryManageScreen
 import com.valry.app.ui.category.CategoryViewModel
@@ -65,6 +96,11 @@ import com.valry.app.ui.settings.SettingsScreen
 import com.valry.app.ui.settings.SettingsViewModel
 import com.valry.app.ui.transaction.AddEditTransactionSheet
 import com.valry.app.ui.transaction.TransactionSheetViewModel
+import com.valry.app.ui.transactions.TransactionCategoryFilterSheet
+import com.valry.app.ui.transactions.TransactionPeriodFilterSheet
+import com.valry.app.ui.transactions.TransactionSearchSheet
+import com.valry.app.ui.transactions.TransactionTypeSortSheet
+import com.valry.app.ui.transactions.TransactionWalletFilterSheet
 import com.valry.app.ui.transactions.TransactionsScreen
 import com.valry.app.ui.transactions.TransactionsViewModel
 import com.valry.app.ui.wallet.WalletEditorSheet
@@ -102,6 +138,14 @@ private data class WalletTransferRequest(
     val initialFromWallet: Wallet?,
 )
 
+private enum class TransactionModalSheet {
+    TYPE_SORT,
+    CATEGORY,
+    PERIOD,
+    WALLET,
+    SEARCH,
+}
+
 @Composable
 fun ValryRootScreen(
     preferencesController: ValryPreferencesController,
@@ -121,6 +165,7 @@ fun ValryRootScreen(
     val categoryViewModel: CategoryViewModel = hiltViewModel()
     val transactionSheetViewModel: TransactionSheetViewModel = hiltViewModel()
 
+    val transactionsState by transactionsViewModel.uiState.collectAsStateWithLifecycle()
     val walletState by walletViewModel.uiState.collectAsStateWithLifecycle()
     val planningState by planningViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -171,6 +216,26 @@ fun ValryRootScreen(
     var showProfileSheet by remember { mutableStateOf(false) }
     var showChangelogSheet by remember { mutableStateOf(false) }
 
+    var activeTransactionModal by remember { mutableStateOf<TransactionModalSheet?>(null) }
+    var lastTransactionModal by remember { mutableStateOf<TransactionModalSheet?>(null) }
+    if (activeTransactionModal != null) {
+        lastTransactionModal = activeTransactionModal
+    }
+    var transactionModalSession by remember { mutableIntStateOf(0) }
+    var transactionModalOriginBounds by remember { mutableStateOf<Rect?>(null) }
+    var transactionModalOriginColor by remember { mutableStateOf(Color.Unspecified) }
+    var transactionModalOriginCorner by remember { mutableStateOf(100.dp) }
+    var transactionModalProgress by remember { mutableFloatStateOf(0f) }
+
+    var isFloatingSearchVisible by remember { mutableStateOf(true) }
+    val floatingSearchBounds = remember { BoundsHolder() }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == ValryTab.TRANSACTIONS) {
+            isFloatingSearchVisible = true
+        }
+    }
+
     val contextualFabBounds = remember { BoundsHolder() }
 
     var transactionOriginBounds by remember { mutableStateOf<Rect?>(null) }
@@ -202,6 +267,7 @@ fun ValryRootScreen(
         walletEditorRequest != null ||
         walletTransferRequest != null ||
         planningSheetRequest != null ||
+        activeTransactionModal != null ||
         showCategoryManagerSheet ||
         showProfileSheet ||
         showChangelogSheet
@@ -282,6 +348,19 @@ fun ValryRootScreen(
         planningSheetRequest = request
     }
 
+    fun openTransactionModal(
+        mode: TransactionModalSheet,
+        originBounds: Rect?,
+        originColor: Color,
+        originCorner: Dp = 100.dp,
+    ) {
+        transactionModalSession++
+        transactionModalOriginBounds = originBounds
+        transactionModalOriginColor = originColor
+        transactionModalOriginCorner = originCorner
+        activeTransactionModal = mode
+    }
+
     fun handleContextualFabClick() {
         when (selectedTab) {
             ValryTab.HOME, ValryTab.TRANSACTIONS -> openQuickAddFromFab()
@@ -320,6 +399,7 @@ fun ValryRootScreen(
                             categorySheetProgress,
                             secondarySheetProgress,
                             tertiarySheetProgress,
+                            transactionModalProgress,
                         ).coerceIn(0f, 1f)
                         val stageScale = lerp(1f, 0.968f, topSheetProgress)
                         scaleX = stageScale
@@ -379,6 +459,37 @@ fun ValryRootScreen(
                         onAddFirstTransaction = ::openQuickAddFromCta,
                         onEditTransaction = ::openEditTransaction,
                         onTransactionDeleted = ::showUndoDeleteSnackbar,
+                        onOpenTypeSortSheet = { bounds ->
+                            val isActive = transactionsState.criteria.typeFilter != null ||
+                                transactionsState.criteria.sortOrder != TransactionSortOrder.NEWEST
+                            openTransactionModal(
+                                mode = TransactionModalSheet.TYPE_SORT,
+                                originBounds = bounds,
+                                originColor = if (isActive) tonalCtaColor else rowOriginColor,
+                            )
+                        },
+                        onOpenCategorySheet = { bounds ->
+                            openTransactionModal(
+                                mode = TransactionModalSheet.CATEGORY,
+                                originBounds = bounds,
+                                originColor = if (transactionsState.criteria.categoryIds.isNotEmpty()) tonalCtaColor else rowOriginColor,
+                            )
+                        },
+                        onOpenPeriodSheet = { bounds ->
+                            openTransactionModal(
+                                mode = TransactionModalSheet.PERIOD,
+                                originBounds = bounds,
+                                originColor = if (transactionsState.criteria.period != TransactionPeriodFilter.All) tonalCtaColor else rowOriginColor,
+                            )
+                        },
+                        onOpenWalletSheet = { bounds ->
+                            openTransactionModal(
+                                mode = TransactionModalSheet.WALLET,
+                                originBounds = bounds,
+                                originColor = if (transactionsState.criteria.walletIds.isNotEmpty()) tonalCtaColor else rowOriginColor,
+                            )
+                        },
+                        onFloatingSearchVisibleChanged = { visible -> isFloatingSearchVisible = visible },
                         modifier = pageModifier,
                     )
 
@@ -493,6 +604,102 @@ fun ValryRootScreen(
             onFabBoundsChanged = { bounds -> contextualFabBounds.rect = bounds },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+
+        val currentSearchQuery = transactionsState.criteria.searchQuery
+        val hasSearchQuery = currentSearchQuery.isNotBlank()
+        val floatingSearchColor = if (hasSearchQuery) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+        val floatingSearchContentColor = if (hasSearchQuery) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+
+        AnimatedVisibility(
+            visible = selectedTab == ValryTab.TRANSACTIONS && isFloatingSearchVisible && !anySheetOpen,
+            enter = fadeIn(MotionSpecs.gentleSpring()) +
+                slideInVertically(MotionSpecs.gentleSpring()) { it / 2 } +
+                scaleIn(initialScale = 0.9f, animationSpec = MotionSpecs.gentleSpring()),
+            exit = fadeOut(MotionSpecs.gentleSpring()) +
+                slideOutVertically(MotionSpecs.gentleSpring()) { it / 2 } +
+                scaleOut(targetScale = 0.9f, animationSpec = MotionSpecs.gentleSpring()),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 90.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(100.dp),
+                color = floatingSearchColor,
+                shadowElevation = 6.dp,
+                tonalElevation = 4.dp,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                ),
+                modifier = Modifier
+                    .widthIn(max = 172.dp)
+                    .height(44.dp)
+                    .onGloballyPositioned { floatingSearchBounds.rect = it.boundsInRoot() }
+                    .clip(RoundedCornerShape(100.dp))
+                    .tactilePress(
+                        withHaptic = true,
+                        onClick = {
+                            openTransactionModal(
+                                mode = TransactionModalSheet.SEARCH,
+                                originBounds = floatingSearchBounds.rect,
+                                originColor = floatingSearchColor,
+                                originCorner = 100.dp,
+                            )
+                        },
+                    ),
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        end = if (hasSearchQuery) 10.dp else 18.dp,
+                        top = 10.dp,
+                        bottom = 10.dp,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Cari transaksi",
+                        tint = floatingSearchContentColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = if (hasSearchQuery) currentSearchQuery.trim() else "Search",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = floatingSearchContentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (hasSearchQuery) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .clickable { transactionsViewModel.updateSearchQuery("") },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Hapus pencarian",
+                                tint = floatingSearchContentColor,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         FluidMorphSheet(
             visible = showTransactionSheet,
@@ -799,6 +1006,68 @@ fun ValryRootScreen(
                         )
                     },
                 )
+            }
+        }
+
+        FluidMorphSheet(
+            visible = activeTransactionModal != null,
+            originBoundsInRoot = transactionModalOriginBounds,
+            originContainerColor = if (transactionModalOriginColor == Color.Unspecified) {
+                rowOriginColor
+            } else {
+                transactionModalOriginColor
+            },
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = transactionModalOriginCorner,
+            onDismissRequest = { activeTransactionModal = null },
+            onProgressChanged = { transactionModalProgress = it },
+        ) {
+            when (lastTransactionModal) {
+                TransactionModalSheet.TYPE_SORT -> TransactionTypeSortSheet(
+                    initialType = transactionsState.criteria.typeFilter,
+                    initialSortOrder = transactionsState.criteria.sortOrder,
+                    sessionKey = transactionModalSession,
+                    onApply = { typeFilter, sortOrder ->
+                        transactionsViewModel.applyTypeAndSort(typeFilter, sortOrder)
+                        activeTransactionModal = null
+                    },
+                )
+                TransactionModalSheet.CATEGORY -> TransactionCategoryFilterSheet(
+                    categories = transactionsState.categories,
+                    initialCategoryIds = transactionsState.criteria.categoryIds,
+                    sessionKey = transactionModalSession,
+                    onApply = { categoryIds ->
+                        transactionsViewModel.applyCategoryFilter(categoryIds)
+                        activeTransactionModal = null
+                    },
+                )
+                TransactionModalSheet.PERIOD -> TransactionPeriodFilterSheet(
+                    initialPeriod = transactionsState.criteria.period,
+                    sessionKey = transactionModalSession,
+                    onApply = { period ->
+                        transactionsViewModel.applyPeriodFilter(period)
+                        activeTransactionModal = null
+                    },
+                )
+                TransactionModalSheet.WALLET -> TransactionWalletFilterSheet(
+                    wallets = transactionsState.wallets,
+                    initialWalletIds = transactionsState.criteria.walletIds,
+                    sessionKey = transactionModalSession,
+                    onApply = { walletIds ->
+                        transactionsViewModel.applyWalletFilter(walletIds)
+                        activeTransactionModal = null
+                    },
+                )
+                TransactionModalSheet.SEARCH -> TransactionSearchSheet(
+                    query = transactionsState.criteria.searchQuery,
+                    matchCount = transactionsState.filteredCount,
+                    categories = transactionsState.categories,
+                    wallets = transactionsState.wallets,
+                    sessionKey = transactionModalSession,
+                    onQueryChange = transactionsViewModel::updateSearchQuery,
+                    onClose = { activeTransactionModal = null },
+                )
+                null -> Unit
             }
         }
     }

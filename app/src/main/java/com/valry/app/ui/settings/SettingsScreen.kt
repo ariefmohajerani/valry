@@ -392,7 +392,7 @@ fun SettingsScreen(
                 SettingsActionRow(
                     icon = Icons.Rounded.Description,
                     title = "Catatan Rilis",
-                    subtitle = "Valry v1.4.0 (Build 6) · Offline-first",
+                    subtitle = "Valry v1.4.1 (Build 7) · Offline-first",
                     containerShape = RoundedCornerShape(24.dp),
                     iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
