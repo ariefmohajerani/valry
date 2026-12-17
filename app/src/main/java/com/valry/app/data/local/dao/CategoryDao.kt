@@ -29,17 +29,40 @@ interface CategoryDao {
     @Query("SELECT COALESCE(MAX(sortOrder), 0) FROM categories")
     suspend fun getMaxSortOrder(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertCategory(category: CategoryEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreCategory(category: CategoryEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(categories: List<CategoryEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(categories: List<CategoryEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreCategories(categories: List<CategoryEntity>): List<Long>
 
     @Update
     suspend fun updateCategory(category: CategoryEntity)
+
+    @Update
+    suspend fun updateCategories(categories: List<CategoryEntity>)
+
+    @androidx.room.Transaction
+    suspend fun insertCategory(category: CategoryEntity): Long {
+        val insertedRowId = insertIgnoreCategory(category)
+        if (insertedRowId == -1L) {
+            updateCategory(category)
+            return category.id
+        }
+        return insertedRowId
+    }
+
+    @androidx.room.Transaction
+    suspend fun upsertAll(categories: List<CategoryEntity>) {
+        if (categories.isEmpty()) return
+        val results = insertIgnoreCategories(categories)
+        val toUpdate = itemsToUpdateAfterIgnore(categories, results)
+        if (toUpdate.isNotEmpty()) {
+            updateCategories(toUpdate)
+        }
+    }
 
     @Query("UPDATE categories SET isArchived = :archived WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean)

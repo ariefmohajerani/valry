@@ -1,6 +1,7 @@
 package com.valry.app
 
 import com.valry.app.core.util.SyncIdGenerator
+import com.valry.app.data.local.dao.itemsToUpdateAfterIgnore
 import com.valry.app.domain.model.BudgetOverview
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
@@ -109,5 +110,22 @@ class SyncAndAuthLogicTest {
         assertEquals(4, snapshot.activeDaysThisMonth)
         assertEquals(3, snapshot.loggingStreakDays)
         assertEquals(1_000_000L, snapshot.monthlyBudgetLimit)
+    }
+
+    @Test
+    fun itemsToUpdateAfterIgnore_selectsOnlyConflictedRowsForInPlaceUpdate() {
+        val cats = listOf(
+            Category(id = 1L, name = "Makan", type = TransactionType.EXPENSE, iconKey = "food", colorKey = "clay"),
+            Category(id = 2L, name = "Gaji", type = TransactionType.INCOME, iconKey = "salary", colorKey = "sage"),
+            Category(id = 3L, name = "Kopi", type = TransactionType.EXPENSE, iconKey = "coffee", colorKey = "amber"),
+        )
+
+        // Rows 1L and 3L already existed (-1L on IGNORE insert), while 2L was newly inserted (rowId = 2L)
+        val toUpdate = itemsToUpdateAfterIgnore(cats, listOf(-1L, 2L, -1L))
+        assertEquals(listOf(1L, 3L), toUpdate.map { it.id })
+
+        // Empty or all-fresh inserts trigger zero updates
+        assertTrue(itemsToUpdateAfterIgnore(cats, listOf(10L, 11L, 12L)).isEmpty())
+        assertTrue(itemsToUpdateAfterIgnore(emptyList<Category>(), emptyList()).isEmpty())
     }
 }

@@ -34,6 +34,8 @@ import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.data.local.entity.WalletEntity
 import com.valry.app.domain.model.TransactionType
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,8 +91,23 @@ class CloudSyncManager @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val firebaseAuth: FirebaseAuth,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        lastError.value = throwable.message ?: throwable.javaClass.simpleName
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + exceptionHandler)
     private val syncMutex = Mutex()
+
+    private fun launchGuarded(block: suspend CoroutineScope.() -> Unit) {
+        scope.launch {
+            try {
+                block()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                lastError.value = t.message ?: t.javaClass.simpleName
+            }
+        }
+    }
 
     private val syncPrefs by lazy {
         context.getSharedPreferences(PREFS_SYNC, Context.MODE_PRIVATE)
@@ -140,7 +157,7 @@ class CloudSyncManager @Inject constructor(
 
     init {
         registerNetworkMonitor()
-        scope.launch {
+        launchGuarded {
             syncOutboxHelper.flushSignals.collect {
                 if (activeUid.value != null && isOnline.value) {
                     flushAndSyncInternal(triggerInitialPull = false)
@@ -155,7 +172,7 @@ class CloudSyncManager @Inject constructor(
             override fun onAvailable(network: Network) {
                 isOnline.value = checkCurrentConnectivity()
                 if (isOnline.value && activeUid.value != null) {
-                    scope.launch { flushAndSyncInternal(triggerInitialPull = false) }
+                    launchGuarded { flushAndSyncInternal(triggerInitialPull = false) }
                 }
             }
 
@@ -168,7 +185,7 @@ class CloudSyncManager @Inject constructor(
                 val wasOnline = isOnline.value
                 isOnline.value = validated
                 if (!wasOnline && validated && activeUid.value != null) {
-                    scope.launch { flushAndSyncInternal(triggerInitialPull = false) }
+                    launchGuarded { flushAndSyncInternal(triggerInitialPull = false) }
                 }
             }
         }
@@ -194,7 +211,7 @@ class CloudSyncManager @Inject constructor(
             triggerManualSync()
             return
         }
-        scope.launch {
+        launchGuarded {
             syncMutex.withLock {
                 detachListenersLocked()
                 activeUid.value = uid
@@ -208,14 +225,17 @@ class CloudSyncManager @Inject constructor(
                     enqueueLocalSnapshotLocked()
                 }
             }
-            attachListeners(uid)
-            flushAndSyncInternal(triggerInitialPull = true)
+            try {
+                flushAndSyncInternal(triggerInitialPull = true)
+            } finally {
+                attachListeners(uid)
+            }
         }
     }
 
     fun triggerManualSync() {
         if (activeUid.value == null) return
-        scope.launch {
+        launchGuarded {
             flushAndSyncInternal(triggerInitialPull = true)
         }
     }
@@ -490,9 +510,9 @@ class CloudSyncManager @Inject constructor(
 
         listenerRegistrations += userRef.addSnapshotListener { snapshot, _ ->
             if (snapshot == null || !snapshot.exists() || snapshot.metadata.hasPendingWrites()) return@addSnapshotListener
-            scope.launch {
+            launchGuarded {
                 val pendingProfile = pendingSyncDao.getPendingIdsForType(SyncEntityType.PROFILE)
-                if (pendingProfile.isNotEmpty()) return@launch
+                if (pendingProfile.isNotEmpty()) return@launchGuarded
                 val name = snapshot.getString("displayName").orEmpty()
                 val photo = snapshot.getString("photoUrl").orEmpty()
                 val onboarding = snapshot.getBoolean("onboardingCompleted") ?: true
@@ -503,7 +523,7 @@ class CloudSyncManager @Inject constructor(
         listenerRegistrations += userRef.collection(COL_CATEGORIES).addSnapshotListener { snap, _ ->
             if (snap == null || snap.metadata.hasPendingWrites()) return@addSnapshotListener
             val items = snap.documents.mapNotNull { it.toCategoryEntityOrNull() }
-            scope.launch {
+            launchGuarded {
                 syncMutex.withLock {
                     val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.CATEGORY).toSet()
                     val toUpsert = items.filter { it.id !in pending }
@@ -515,7 +535,7 @@ class CloudSyncManager @Inject constructor(
         listenerRegistrations += userRef.collection(COL_WALLETS).addSnapshotListener { snap, _ ->
             if (snap == null || snap.metadata.hasPendingWrites()) return@addSnapshotListener
             val items = snap.documents.mapNotNull { it.toWalletEntityOrNull() }
-            scope.launch {
+            launchGuarded {
                 syncMutex.withLock {
                     val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.WALLET).toSet()
                     val toUpsert = items.filter { it.id !in pending }
@@ -526,9 +546,10 @@ class CloudSyncManager @Inject constructor(
 
         listenerRegistrations += userRef.collection(COL_TRANSACTIONS).addSnapshotListener { snap, _ ->
             if (snap == null || snap.metadata.hasPendingWrites()) return@addSnapshotListener
+            val isServerSnapshot = !snap.metadata.isFromCache
             val items = snap.documents.mapNotNull { it.toTransactionEntityOrNull() }
             val remoteIds = items.map { it.id }.toSet()
-            scope.launch {
+            launchGuarded {
                 syncMutex.withLock {
                     val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.TRANSACTION).toSet()
                     val validCats = categoryDao.getAllSnapshot().map { it.id }.toSet()
@@ -539,9 +560,11 @@ class CloudSyncManager @Inject constructor(
                                 (it.walletId == null || it.walletId in validWals)
                         }
                         if (toUpsert.isNotEmpty()) transactionDao.insertAll(toUpsert)
-                        transactionDao.getAllEntitiesSnapshot()
-                            .filter { it.id !in remoteIds && it.id !in pending }
-                            .forEach { transactionDao.deleteTransactionById(it.id) }
+                        if (isServerSnapshot) {
+                            transactionDao.getAllEntitiesSnapshot()
+                                .filter { it.id !in remoteIds && it.id !in pending }
+                                .forEach { transactionDao.deleteTransactionById(it.id) }
+                        }
                     }
                 }
             }
@@ -549,9 +572,10 @@ class CloudSyncManager @Inject constructor(
 
         listenerRegistrations += userRef.collection(COL_BUDGETS).addSnapshotListener { snap, _ ->
             if (snap == null || snap.metadata.hasPendingWrites()) return@addSnapshotListener
+            val isServerSnapshot = !snap.metadata.isFromCache
             val items = snap.documents.mapNotNull { it.toBudgetEntityOrNull() }
             val remoteIds = items.map { it.id }.toSet()
-            scope.launch {
+            launchGuarded {
                 syncMutex.withLock {
                     val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.BUDGET).toSet()
                     val validCats = categoryDao.getAllSnapshot().map { it.id }.toSet()
@@ -560,9 +584,11 @@ class CloudSyncManager @Inject constructor(
                             it.id !in pending && (it.categoryId == null || it.categoryId in validCats)
                         }
                         if (toUpsert.isNotEmpty()) planningDao.upsertAllBudgets(toUpsert)
-                        planningDao.getAllBudgetsSnapshot()
-                            .filter { it.id !in remoteIds && it.id !in pending }
-                            .forEach { planningDao.deleteBudgetById(it.id) }
+                        if (isServerSnapshot) {
+                            planningDao.getAllBudgetsSnapshot()
+                                .filter { it.id !in remoteIds && it.id !in pending }
+                                .forEach { planningDao.deleteBudgetById(it.id) }
+                        }
                     }
                 }
             }
@@ -570,18 +596,21 @@ class CloudSyncManager @Inject constructor(
 
         listenerRegistrations += userRef.collection(COL_BILLS).addSnapshotListener { snap, _ ->
             if (snap == null || snap.metadata.hasPendingWrites()) return@addSnapshotListener
+            val isServerSnapshot = !snap.metadata.isFromCache
             val items = snap.documents.mapNotNull { it.toPlannedBillEntityOrNull() }
             val remoteIds = items.map { it.id }.toSet()
-            scope.launch {
+            launchGuarded {
                 syncMutex.withLock {
                     val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.BILL).toSet()
                     val validCats = categoryDao.getAllSnapshot().map { it.id }.toSet()
                     database.withTransaction {
                         val toUpsert = items.filter { it.id !in pending && it.categoryId in validCats }
                         if (toUpsert.isNotEmpty()) planningDao.upsertAllBills(toUpsert)
-                        planningDao.getAllBillsSnapshot()
-                            .filter { it.id !in remoteIds && it.id !in pending }
-                            .forEach { planningDao.deleteBillById(it.id) }
+                        if (isServerSnapshot) {
+                            planningDao.getAllBillsSnapshot()
+                                .filter { it.id !in remoteIds && it.id !in pending }
+                                .forEach { planningDao.deleteBillById(it.id) }
+                        }
                     }
                 }
             }
@@ -589,17 +618,20 @@ class CloudSyncManager @Inject constructor(
 
         listenerRegistrations += userRef.collection(COL_GOALS).addSnapshotListener { snap, _ ->
             if (snap == null || snap.metadata.hasPendingWrites()) return@addSnapshotListener
+            val isServerSnapshot = !snap.metadata.isFromCache
             val items = snap.documents.mapNotNull { it.toSavingGoalEntityOrNull() }
             val remoteIds = items.map { it.id }.toSet()
-            scope.launch {
+            launchGuarded {
                 syncMutex.withLock {
                     val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.GOAL).toSet()
                     database.withTransaction {
                         val toUpsert = items.filter { it.id !in pending }
                         if (toUpsert.isNotEmpty()) planningDao.upsertAllSavingGoals(toUpsert)
-                        planningDao.getAllSavingGoalsSnapshot()
-                            .filter { it.id !in remoteIds && it.id !in pending }
-                            .forEach { planningDao.deleteSavingGoalById(it.id) }
+                        if (isServerSnapshot) {
+                            planningDao.getAllSavingGoalsSnapshot()
+                                .filter { it.id !in remoteIds && it.id !in pending }
+                                .forEach { planningDao.deleteSavingGoalById(it.id) }
+                        }
                     }
                 }
             }

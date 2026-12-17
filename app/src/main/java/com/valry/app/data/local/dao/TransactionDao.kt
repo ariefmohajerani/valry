@@ -49,14 +49,37 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions")
     suspend fun countAll(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertTransaction(transaction: TransactionEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreTransaction(transaction: TransactionEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(transactions: List<TransactionEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreTransactions(transactions: List<TransactionEntity>): List<Long>
 
     @Update
     suspend fun updateTransaction(transaction: TransactionEntity)
+
+    @Update
+    suspend fun updateTransactions(transactions: List<TransactionEntity>)
+
+    @androidx.room.Transaction
+    suspend fun insertTransaction(transaction: TransactionEntity): Long {
+        val insertedRowId = insertIgnoreTransaction(transaction)
+        if (insertedRowId == -1L) {
+            updateTransaction(transaction)
+            return transaction.id
+        }
+        return insertedRowId
+    }
+
+    @androidx.room.Transaction
+    suspend fun insertAll(transactions: List<TransactionEntity>) {
+        if (transactions.isEmpty()) return
+        val results = insertIgnoreTransactions(transactions)
+        val toUpdate = itemsToUpdateAfterIgnore(transactions, results)
+        if (toUpdate.isNotEmpty()) {
+            updateTransactions(toUpdate)
+        }
+    }
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteTransactionById(id: Long)

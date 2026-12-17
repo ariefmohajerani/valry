@@ -29,20 +29,40 @@ interface WalletDao {
     @Query("SELECT COALESCE(MAX(sortOrder), 0) FROM wallets")
     suspend fun getMaxSortOrder(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertWallet(wallet: WalletEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreWallet(wallet: WalletEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(wallets: List<WalletEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(wallets: List<WalletEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreWallets(wallets: List<WalletEntity>): List<Long>
 
     @Update
     suspend fun updateWallet(wallet: WalletEntity)
 
     @Update
     suspend fun updateWallets(wallets: List<WalletEntity>)
+
+    @androidx.room.Transaction
+    suspend fun insertWallet(wallet: WalletEntity): Long {
+        val insertedRowId = insertIgnoreWallet(wallet)
+        if (insertedRowId == -1L) {
+            updateWallet(wallet)
+            return wallet.id
+        }
+        return insertedRowId
+    }
+
+    @androidx.room.Transaction
+    suspend fun upsertAll(wallets: List<WalletEntity>) {
+        if (wallets.isEmpty()) return
+        val results = insertIgnoreWallets(wallets)
+        val toUpdate = itemsToUpdateAfterIgnore(wallets, results)
+        if (toUpdate.isNotEmpty()) {
+            updateWallets(toUpdate)
+        }
+    }
 
     @Query("UPDATE wallets SET isArchived = :archived WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean)

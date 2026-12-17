@@ -2,6 +2,14 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.6.1] - 2026-12-17
+
+### Fixed
+- **Post-Login Force-Close Crash on Local Data Upgrades (`CategoryDao`, `WalletDao`, `TransactionDao`, `PlanningDao`, `CloudSyncManager`, `AuthRepository`, `DatabaseModule`)**: Replaced SQLite `OnConflictStrategy.REPLACE` (which executed `DELETE` + `INSERT` internally and tripped `ON DELETE RESTRICT` / `ON DELETE CASCADE` / `ON DELETE SET NULL` foreign keys on existing local transactions, budgets, and bills) with non-deleting `@Insert(onConflict = OnConflictStrategy.IGNORE)` + `@Update` inside `@Transaction`. Added `CoroutineExceptionHandler` + `launchGuarded` wrappers across `CloudSyncManager` and `AuthRepository`, guarded `FirebaseFirestore.firestoreSettings` initialization with `runCatching`, ran `flushAndSyncInternal` inside `try/finally` before attaching listeners, and restricted snapshot delete reconciliation to server snapshots (`!snap.metadata.isFromCache`).
+
+### Changed
+- **Minimalist Centered Login & Sign Up (`ValryAuthScreen`)**: Redesigned the Login and Sign Up screen to remove top-heavy layout clutter and showcase centered Valry branding (`84dp` `Cookie9Sided` wallet emblem, prominent `Valry` display wordmark, clean 1-line subtitle), quiet top-right language switcher, full-width Google CTA, offline local ledger entry option when local data exists, bottom Sign Up / Log In switch, and `Terms of Use` / `Privacy Policy` sheet triggers inside a responsive `BoxWithConstraints` + `verticalScroll` layout.
+
 ## [v1.6.0] - 2026-12-17
 
 ### Added

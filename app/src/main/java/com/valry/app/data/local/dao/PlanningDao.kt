@@ -30,14 +30,37 @@ interface PlanningDao {
     @Query("SELECT * FROM budgets ORDER BY id ASC")
     suspend fun getAllBudgetsSnapshot(): List<BudgetEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertBudget(budget: BudgetEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreBudget(budget: BudgetEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAllBudgets(budgets: List<BudgetEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreBudgets(budgets: List<BudgetEntity>): List<Long>
 
     @Update
     suspend fun updateBudget(budget: BudgetEntity)
+
+    @Update
+    suspend fun updateBudgets(budgets: List<BudgetEntity>)
+
+    @androidx.room.Transaction
+    suspend fun insertBudget(budget: BudgetEntity): Long {
+        val insertedRowId = insertIgnoreBudget(budget)
+        if (insertedRowId == -1L) {
+            updateBudget(budget)
+            return budget.id
+        }
+        return insertedRowId
+    }
+
+    @androidx.room.Transaction
+    suspend fun upsertAllBudgets(budgets: List<BudgetEntity>) {
+        if (budgets.isEmpty()) return
+        val results = insertIgnoreBudgets(budgets)
+        val toUpdate = itemsToUpdateAfterIgnore(budgets, results)
+        if (toUpdate.isNotEmpty()) {
+            updateBudgets(toUpdate)
+        }
+    }
 
     @Query("DELETE FROM budgets WHERE id = :id")
     suspend fun deleteBudgetById(id: Long)
@@ -55,14 +78,37 @@ interface PlanningDao {
     @Query("SELECT * FROM planned_bills WHERE id = :id LIMIT 1")
     suspend fun getBillById(id: Long): PlannedBillEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertBill(bill: PlannedBillEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreBill(bill: PlannedBillEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAllBills(bills: List<PlannedBillEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreBills(bills: List<PlannedBillEntity>): List<Long>
 
     @Update
     suspend fun updateBill(bill: PlannedBillEntity)
+
+    @Update
+    suspend fun updateBills(bills: List<PlannedBillEntity>)
+
+    @androidx.room.Transaction
+    suspend fun insertBill(bill: PlannedBillEntity): Long {
+        val insertedRowId = insertIgnoreBill(bill)
+        if (insertedRowId == -1L) {
+            updateBill(bill)
+            return bill.id
+        }
+        return insertedRowId
+    }
+
+    @androidx.room.Transaction
+    suspend fun upsertAllBills(bills: List<PlannedBillEntity>) {
+        if (bills.isEmpty()) return
+        val results = insertIgnoreBills(bills)
+        val toUpdate = itemsToUpdateAfterIgnore(bills, results)
+        if (toUpdate.isNotEmpty()) {
+            updateBills(toUpdate)
+        }
+    }
 
     @Query("DELETE FROM planned_bills WHERE id = :id")
     suspend fun deleteBillById(id: Long)
@@ -79,14 +125,37 @@ interface PlanningDao {
     @Query("SELECT * FROM saving_goals WHERE id = :id LIMIT 1")
     suspend fun getSavingGoalById(id: Long): SavingGoalEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSavingGoal(goal: SavingGoalEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreSavingGoal(goal: SavingGoalEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAllSavingGoals(goals: List<SavingGoalEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreSavingGoals(goals: List<SavingGoalEntity>): List<Long>
 
     @Update
     suspend fun updateSavingGoal(goal: SavingGoalEntity)
+
+    @Update
+    suspend fun updateSavingGoals(goals: List<SavingGoalEntity>)
+
+    @androidx.room.Transaction
+    suspend fun insertSavingGoal(goal: SavingGoalEntity): Long {
+        val insertedRowId = insertIgnoreSavingGoal(goal)
+        if (insertedRowId == -1L) {
+            updateSavingGoal(goal)
+            return goal.id
+        }
+        return insertedRowId
+    }
+
+    @androidx.room.Transaction
+    suspend fun upsertAllSavingGoals(goals: List<SavingGoalEntity>) {
+        if (goals.isEmpty()) return
+        val results = insertIgnoreSavingGoals(goals)
+        val toUpdate = itemsToUpdateAfterIgnore(goals, results)
+        if (toUpdate.isNotEmpty()) {
+            updateSavingGoals(toUpdate)
+        }
+    }
 
     @Query("DELETE FROM saving_goals WHERE id = :id")
     suspend fun deleteSavingGoalById(id: Long)

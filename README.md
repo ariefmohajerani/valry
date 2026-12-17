@@ -9,7 +9,7 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
 ## Features
 
 - **Gmail-Only Firebase Auth & 4-Step Onboarding (`ValryAuthScreen`, `ValryOnboardingScreen`)**
-  - Dedicated Login and Sign Up experience restricted to Gmail (`@gmail.com` / `@googlemail.com`) via Android Credential Manager with Google Play Services fallback.
+  - Clean minimalist Login and Sign Up experience showcasing centered Valry branding, restricted to Gmail (`@gmail.com` / `@googlemail.com`) via Android Credential Manager with Google Play Services fallback.
   - Strict login verification checks Cloud Firestore `users/{uid}` on the server before permitting access, showing a localized prompt to sign up first if the Gmail address has not registered yet.
   - First-time Gmail sign-up flows through a 4-step introduction covering nickname confirmation & language, live Theme / Material You / Liquid Glass preview, optional opening wallet balances + `Sembunyikan Saldo Saat Buka`, and optional monthly budget setup.
   - Automatically syncs Gmail profile photo into `HomeScreen`, Tab `Me`, onboarding, and profile editing with an offline-cached `UserProfileAvatar`, defaulting display names to the Gmail first nickname (editable anytime in `Me`).
@@ -41,7 +41,7 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
   - Clean connected preference rows opening focused sheets for **Tema & Warna**, **Efek Liquid Glass**, live **Bahasa** switching (`Bahasa Indonesia` & `English`), **Kelola Kategori**, **Ekspor Transaksi ke CSV**, **Periksa Pembaruan** (GitHub Releases APK updater), **Catatan Rilis**, **Terms of Use**, **Privacy Policy**, and **Sign Out**.
 
 - **Offline-First Storage, Outbox Cloud Sync & Adaptive High Refresh Rate**
-  - Signed-in sessions launch immediately (0ms wait) from **Room** SQLite (`Schema v3` + `MIGRATION_2_3`) and Firestore offline cache (`PersistentCacheSettings`).
+  - Signed-in sessions launch immediately (0ms wait) from **Room** SQLite (`Schema v3` + `MIGRATION_2_3`) and Firestore offline cache (`PersistentCacheSettings`) using non-deleting upserts that keep local foreign keys intact.
   - Any creates, updates, or deletes made offline enqueue safely in `PendingSyncEntity` and flush automatically in foreign-key order to Cloud Firestore on project `valry-9ea7c` as soon as connectivity returns.
   - Zero third-party ads or analytics trackers.
   - `AdaptiveRefreshRateManager` dynamically unlocks 90Hz / 120Hz / 144Hz / LTPO display modes matching device settings and Android 15+ touch frame-rate boost while stepping down cleanly when Battery Saver or a 60Hz cap is active.
@@ -76,8 +76,8 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Me > Periksa Pembaruan** (available in `v1.4.2+`).
-2. Download **`valry-v1.6.0.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
-3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards are signed with the same permanent release certificate and update in-place cleanly via **Me > Periksa Pembaruan**.
+2. Download **`valry-v1.6.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.0`, and `v1.6.1`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 
 ### Option 2: Build from Source

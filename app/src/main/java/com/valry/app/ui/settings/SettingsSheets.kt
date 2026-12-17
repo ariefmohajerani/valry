@@ -899,6 +899,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.6.1",
+        title = "Perbaikan Crash Sinkronisasi Login & Login Minimalis",
+        notes = listOf(
+            "Memperbaiki bug force close setelah login ketika data transaksi lokal disinkronkan ke Room SQLite menggunakan strategi upsert non-destruktif yang menjaga relasi kategori dan dompet.",
+            "Menambahkan pelindung coroutine dan pembatasan rekonsiliasi hapus hanya untuk snapshot server Firestore agar cache offline tidak memicu penghapusan atau error fatal saat startup.",
+            "Merombak total tampilan Login & Sign Up agar lebih ringkas dan minimalis dengan logo serta nama Valry menonjol di tengah layar.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.6.0",
         title = "Login & Sync Cloud Gmail, Tab Me, Keyboard HP & Dompet Ringkas",
         notes = listOf(

@@ -15,6 +15,8 @@ import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.remote.CloudSyncManager
 import com.valry.app.data.remote.GoogleSignInCredentialResult
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -80,7 +82,8 @@ class AuthRepository @Inject constructor(
     private val cloudSyncManager: CloudSyncManager,
     private val transactionDao: TransactionDao,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val exceptionHandler = CoroutineExceptionHandler { _, _ -> }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + exceptionHandler)
 
     private val sessionPrefs by lazy {
         context.getSharedPreferences(PREFS_SESSION, Context.MODE_PRIVATE)
@@ -91,53 +94,65 @@ class AuthRepository @Inject constructor(
 
     init {
         scope.launch {
-            val current = _authStage.value
-            if (current is AuthStage.Unauthenticated) {
-                val hasLocalTx = transactionDao.countAll() > 0
-                if (hasLocalTx) {
-                    _authStage.value = AuthStage.Unauthenticated(canContinueLocalOffline = true)
+            try {
+                val current = _authStage.value
+                if (current is AuthStage.Unauthenticated) {
+                    val hasLocalTx = transactionDao.countAll() > 0
+                    if (hasLocalTx) {
+                        _authStage.value = AuthStage.Unauthenticated(canContinueLocalOffline = true)
+                    }
+                } else if (current is AuthStage.Authenticated && current.profile != null) {
+                    cloudSyncManager.startForUser(
+                        uid = current.profile.uid,
+                        enqueueExistingLocalIfFirstLink = false,
+                    )
+                } else if (current is AuthStage.Onboarding) {
+                    cloudSyncManager.startForUser(
+                        uid = current.profile.uid,
+                        enqueueExistingLocalIfFirstLink = false,
+                    )
                 }
-            } else if (current is AuthStage.Authenticated && current.profile != null) {
-                cloudSyncManager.startForUser(
-                    uid = current.profile.uid,
-                    enqueueExistingLocalIfFirstLink = false,
-                )
-            } else if (current is AuthStage.Onboarding) {
-                cloudSyncManager.startForUser(
-                    uid = current.profile.uid,
-                    enqueueExistingLocalIfFirstLink = false,
-                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                // Local stage fallback stays valid if startup check hits transient error
             }
         }
 
         scope.launch {
-            cloudSyncManager.profileUpdates.collect { update ->
-                when (val current = _authStage.value) {
-                    is AuthStage.Authenticated -> {
-                        val existing = current.profile ?: return@collect
-                        val nextProfile = existing.copy(
-                            displayName = update.displayName.ifBlank { existing.displayName },
-                            photoUrl = update.photoUrl.ifBlank { existing.photoUrl },
-                            onboardingCompleted = update.onboardingCompleted,
-                        )
-                        persistSessionProfile(nextProfile, isRegistered = true)
-                        _authStage.value = current.copy(profile = nextProfile)
-                    }
-                    is AuthStage.Onboarding -> {
-                        val nextProfile = current.profile.copy(
-                            displayName = update.displayName.ifBlank { current.profile.displayName },
-                            photoUrl = update.photoUrl.ifBlank { current.profile.photoUrl },
-                            onboardingCompleted = update.onboardingCompleted,
-                        )
-                        persistSessionProfile(nextProfile, isRegistered = true)
-                        _authStage.value = if (nextProfile.onboardingCompleted) {
-                            AuthStage.Authenticated(profile = nextProfile, isLocalOfflineGuest = false)
-                        } else {
-                            AuthStage.Onboarding(profile = nextProfile)
+            try {
+                cloudSyncManager.profileUpdates.collect { update ->
+                    when (val current = _authStage.value) {
+                        is AuthStage.Authenticated -> {
+                            val existing = current.profile ?: return@collect
+                            val nextProfile = existing.copy(
+                                displayName = update.displayName.ifBlank { existing.displayName },
+                                photoUrl = update.photoUrl.ifBlank { existing.photoUrl },
+                                onboardingCompleted = update.onboardingCompleted,
+                            )
+                            persistSessionProfile(nextProfile, isRegistered = true)
+                            _authStage.value = current.copy(profile = nextProfile)
                         }
+                        is AuthStage.Onboarding -> {
+                            val nextProfile = current.profile.copy(
+                                displayName = update.displayName.ifBlank { current.profile.displayName },
+                                photoUrl = update.photoUrl.ifBlank { current.profile.photoUrl },
+                                onboardingCompleted = update.onboardingCompleted,
+                            )
+                            persistSessionProfile(nextProfile, isRegistered = true)
+                            _authStage.value = if (nextProfile.onboardingCompleted) {
+                                AuthStage.Authenticated(profile = nextProfile, isLocalOfflineGuest = false)
+                            } else {
+                                AuthStage.Onboarding(profile = nextProfile)
+                            }
+                        }
+                        else -> Unit
                     }
-                    else -> Unit
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                // Ignore transient stream failures cleanly
             }
         }
     }
