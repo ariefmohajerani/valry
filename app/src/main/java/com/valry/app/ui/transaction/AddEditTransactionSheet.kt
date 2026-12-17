@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -56,14 +58,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.component.FluidCurrencyDisplay
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
-import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
@@ -113,16 +113,10 @@ fun AddEditTransactionSheet(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ExpressiveSegmentedControl(
-                items = TransactionType.entries,
-                selectedItem = state.type,
-                onItemSelected = viewModel::selectType,
-                label = { it.localizedLabel(lang) },
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            TransactionTypeStateBadge(
+                type = state.type,
+                isEditing = state.isEditing,
                 modifier = Modifier.weight(1f),
-                horizontalPaddingDp = 10,
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -410,6 +404,55 @@ private fun CompactFieldSelectorCard(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun TransactionTypeStateBadge(
+    type: TransactionType,
+    isEditing: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val valryColors = ValryThemeTokens.colors
+    val isIncome = type == TransactionType.INCOME
+    val containerColor = if (isIncome) valryColors.positiveContainer else valryColors.negativeContainer
+    val contentColor = if (isIncome) valryColors.positive else valryColors.negative
+    val icon = if (isIncome) Icons.Rounded.SouthWest else Icons.Rounded.NorthEast
+    val label = when {
+        isEditing && isIncome -> tr("Ubah Pemasukan", "Edit Income")
+        isEditing -> tr("Ubah Pengeluaran", "Edit Expense")
+        isIncome -> tr("Tambah Pemasukan", "New Income")
+        else -> tr("Tambah Pengeluaran", "New Expense")
+    }
+
+    Box(modifier = modifier, contentAlignment = Alignment.CenterStart) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = containerColor,
+            modifier = Modifier.heightIn(min = 44.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

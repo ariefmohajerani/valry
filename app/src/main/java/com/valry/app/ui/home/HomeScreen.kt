@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,12 +54,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
@@ -68,8 +73,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
+import com.valry.app.core.designsystem.component.PrivacyAnimatedText
+import com.valry.app.core.designsystem.component.PrivacyEyeToggleButton
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
@@ -86,6 +94,8 @@ import com.valry.app.domain.model.TransactionType
 import com.valry.app.ui.analytics.components.CategoryBreakdownCard
 import com.valry.app.ui.analytics.components.SpendingTrendChart
 import com.valry.app.ui.home.components.CashflowSummaryHeader
+import com.valry.app.ui.home.components.PinnedCashflowStickyHeader
+import com.valry.app.ui.home.components.computeCashflowHeaderCollapseProgress
 import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -94,6 +104,7 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     displayName: String,
     hideWalletBalance: Boolean,
+    onToggleHideBalance: (Boolean) -> Unit,
     onProfileClick: () -> Unit,
     onOpenWallets: () -> Unit,
     onOpenTransactionsByCategory: (Long, TransactionType) -> Unit,
@@ -103,6 +114,8 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val valryColors = ValryThemeTokens.colors
     val lang = ValryThemeTokens.language
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val listState = rememberLazyListState()
     val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 148.dp
     val chartAccentColor = if (state.focusType == TransactionType.EXPENSE) {
         MaterialTheme.colorScheme.primary
@@ -115,160 +128,217 @@ fun HomeScreen(
         AnalyticsPeriod.THREE_MONTHS -> tr("3 Bulan Terakhir", "Last 3 Months")
     }
 
-    LazyColumn(
+    val summaryItemIndex = 2
+    val rawCollapseProgress by remember {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val summaryItem = layoutInfo.visibleItemsInfo.firstOrNull { it.key == "cashflow_summary" }
+            computeCashflowHeaderCollapseProgress(
+                firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                summaryItemIndex = summaryItemIndex,
+                summaryItemOffsetPx = summaryItem?.offset,
+                summaryItemSizePx = summaryItem?.size,
+            )
+        }
+    }
+    val animatedCollapseProgress by animateFloatAsState(
+        targetValue = rawCollapseProgress,
+        animationSpec = MotionSpecs.SnappySpring,
+        label = "home_cashflow_collapse_progress",
+    )
+    val collapseProgress = if (animationsEnabled) animatedCollapseProgress else rawCollapseProgress
+
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(
-            start = 18.dp,
-            end = 18.dp,
-            top = 12.dp,
-            bottom = bottomNavReserve,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .background(MaterialTheme.colorScheme.background),
     ) {
-        item(key = "header_greeting") {
-            HomeTopBar(
-                displayName = displayName,
-                onProfileClick = onProfileClick,
-            )
-        }
-
-        item(key = "period_controls") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ExpressiveSegmentedControl(
-                    items = AnalyticsPeriod.entries,
-                    selectedItem = state.period,
-                    onItemSelected = viewModel::selectPeriod,
-                    label = { it.localizedLabel(lang) },
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.fillMaxWidth(),
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(
+                start = 18.dp,
+                end = 18.dp,
+                top = 12.dp,
+                bottom = bottomNavReserve,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "header_greeting") {
+                HomeTopBar(
+                    displayName = displayName,
+                    hideBalance = hideWalletBalance,
+                    onToggleHideBalance = { onToggleHideBalance(!hideWalletBalance) },
+                    onProfileClick = onProfileClick,
                 )
+            }
 
-                AnimatedVisibility(
-                    visible = state.period == AnalyticsPeriod.MONTH,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    HomeMonthSwitcher(
-                        selectedMonth = state.anchorMonth,
-                        canAdvanceMonth = state.canAdvanceMonth,
-                        onPreviousMonth = viewModel::previousMonth,
-                        onNextMonth = viewModel::nextMonth,
+            item(key = "period_controls") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ExpressiveSegmentedControl(
+                        items = AnalyticsPeriod.entries,
+                        selectedItem = state.period,
+                        onItemSelected = viewModel::selectPeriod,
+                        label = { it.localizedLabel(lang) },
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                }
-            }
-        }
 
-        item(key = "cashflow_summary") {
-            CashflowSummaryHeader(
-                summary = state.summary,
-                monthLabel = localizedPeriodLabel,
-            )
-        }
-
-        item(key = "wallet_balance_strip") {
-            WalletOverviewBanner(
-                totalBalance = state.totalWalletBalance,
-                hideBalance = hideWalletBalance,
-                onClick = onOpenWallets,
-            )
-        }
-
-        if (state.isLoading) {
-            item(key = "home_loading") {
-                HomeLoadingCard()
-            }
-        } else if (!state.hasAnyTransactionsInLedger) {
-            item(key = "home_empty_onboarding") {
-                HomeEmptyOnboardingCard(
-                    onAddClick = onAddFirstTransaction,
-                    onLoadSampleData = viewModel::loadSampleData,
-                )
-            }
-        } else {
-            item(key = "analytics_section_header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = tr("Analitik Arus Kas", "Cashflow Analytics"),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = tr("Tren harian dan proporsi kategori", "Daily trend and category share"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    AnimatedVisibility(
+                        visible = state.period == AnalyticsPeriod.MONTH,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        HomeMonthSwitcher(
+                            selectedMonth = state.anchorMonth,
+                            canAdvanceMonth = state.canAdvanceMonth,
+                            onPreviousMonth = viewModel::previousMonth,
+                            onNextMonth = viewModel::nextMonth,
                         )
                     }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    ExpressiveSegmentedControl(
-                        items = TransactionType.entries,
-                        selectedItem = state.focusType,
-                        onItemSelected = viewModel::selectFocusType,
-                        label = { type -> type.shortFocusLabel(lang) },
-                        modifier = Modifier.width(156.dp),
-                        horizontalPaddingDp = 8,
-                    )
                 }
             }
 
-            item(key = "spending_trend_chart") {
-                SpendingTrendChart(
-                    points = state.analytics.dailySeries,
-                    dailyAverage = state.analytics.dailyAverageFocused,
-                    peakDay = state.analytics.peakDay,
-                    focusType = state.focusType,
-                    accentColor = chartAccentColor,
+            item(key = "cashflow_summary") {
+                CashflowSummaryHeader(
+                    summary = state.summary,
+                    monthLabel = localizedPeriodLabel,
+                    hideAmounts = hideWalletBalance,
+                    modifier = Modifier.graphicsLayer {
+                        val p = collapseProgress
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                        scaleX = lerp(1f, 0.92f, p)
+                        scaleY = lerp(1f, 0.90f, p)
+                        alpha = (1f - p * 1.15f).coerceIn(0f, 1f)
+                        translationY = -p * 14.dp.toPx()
+                    },
                 )
             }
 
-            item(key = "category_breakdown") {
-                CategoryBreakdownCard(
-                    slices = state.analytics.categorySlices,
-                    totalAmount = state.analytics.focusedTotal,
-                    focusType = state.focusType,
-                    selectedCategoryId = state.selectedCategoryId,
-                    onSelectCategory = viewModel::toggleCategorySelection,
+            item(key = "wallet_balance_strip") {
+                WalletOverviewBanner(
+                    totalBalance = state.totalWalletBalance,
+                    hideBalance = hideWalletBalance,
+                    onClick = onOpenWallets,
                 )
             }
 
-            val selectedSlice = state.analytics.categorySlices
-                .firstOrNull { it.category.id == state.selectedCategoryId }
-            if (selectedSlice != null) {
-                item(key = "open_category_transactions") {
-                    FilledTonalButton(
-                        onClick = {
-                            onOpenTransactionsByCategory(selectedSlice.category.id, state.focusType)
-                        },
+            if (state.isLoading) {
+                item(key = "home_loading") {
+                    HomeLoadingCard()
+                }
+            } else if (!state.hasAnyTransactionsInLedger) {
+                item(key = "home_empty_onboarding") {
+                    HomeEmptyOnboardingCard(
+                        onAddClick = onAddFirstTransaction,
+                        onLoadSampleData = viewModel::loadSampleData,
+                    )
+                }
+            } else {
+                item(key = "analytics_section_header") {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(20.dp),
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val catName = selectedSlice.category.localizedName(lang)
-                        Text(
-                            text = tr(
-                                "Lihat Riwayat $catName (${selectedSlice.transactionCount})",
-                                "View $catName History (${selectedSlice.transactionCount})",
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr("Analitik Arus Kas", "Cashflow Analytics"),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = tr("Tren harian dan proporsi kategori", "Daily trend and category share"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        ExpressiveSegmentedControl(
+                            items = TransactionType.entries,
+                            selectedItem = state.focusType,
+                            onItemSelected = viewModel::selectFocusType,
+                            label = { type -> type.shortFocusLabel(lang) },
+                            modifier = Modifier.width(156.dp),
+                            horizontalPaddingDp = 8,
                         )
                     }
                 }
+
+                item(key = "spending_trend_chart") {
+                    SpendingTrendChart(
+                        points = state.analytics.dailySeries,
+                        dailyAverage = state.analytics.dailyAverageFocused,
+                        peakDay = state.analytics.peakDay,
+                        focusType = state.focusType,
+                        accentColor = chartAccentColor,
+                        hideAmounts = hideWalletBalance,
+                    )
+                }
+
+                item(key = "category_breakdown") {
+                    CategoryBreakdownCard(
+                        slices = state.analytics.categorySlices,
+                        totalAmount = state.analytics.focusedTotal,
+                        focusType = state.focusType,
+                        selectedCategoryId = state.selectedCategoryId,
+                        onSelectCategory = viewModel::toggleCategorySelection,
+                        hideAmounts = hideWalletBalance,
+                    )
+                }
+
+                val selectedSlice = state.analytics.categorySlices
+                    .firstOrNull { it.category.id == state.selectedCategoryId }
+                if (selectedSlice != null) {
+                    item(key = "open_category_transactions") {
+                        FilledTonalButton(
+                            onClick = {
+                                onOpenTransactionsByCategory(selectedSlice.category.id, state.focusType)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(20.dp),
+                        ) {
+                            val catName = selectedSlice.category.localizedName(lang)
+                            Text(
+                                text = tr(
+                                    "Lihat Riwayat $catName (${selectedSlice.transactionCount})",
+                                    "View $catName History (${selectedSlice.transactionCount})",
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
             }
+        }
+
+        if (collapseProgress > 0.02f) {
+            PinnedCashflowStickyHeader(
+                summary = state.summary,
+                hideAmounts = hideWalletBalance,
+                onToggleHideAmounts = { onToggleHideBalance(!hideWalletBalance) },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .graphicsLayer {
+                        val reveal = ((collapseProgress - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                        alpha = reveal
+                        translationY = (1f - reveal) * (-20.dp.toPx())
+                        scaleX = lerp(0.95f, 1f, reveal)
+                        scaleY = lerp(0.95f, 1f, reveal)
+                    },
+            )
         }
     }
 }
@@ -276,6 +346,8 @@ fun HomeScreen(
 @Composable
 private fun HomeTopBar(
     displayName: String,
+    hideBalance: Boolean,
+    onToggleHideBalance: () -> Unit,
     onProfileClick: () -> Unit,
 ) {
     val lang = ValryThemeTokens.language
@@ -313,7 +385,18 @@ private fun HomeTopBar(
             )
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+
+        PrivacyEyeToggleButton(
+            isHidden = hideBalance,
+            onToggle = onToggleHideBalance,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+
+        Spacer(modifier = Modifier.width(8.dp))
 
         val profileDesc = tr("Profil dan Pengaturan", "Profile and Settings")
         // Default local avatar placeholder until account sync is introduced.
@@ -393,12 +476,10 @@ private fun WalletOverviewBanner(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        text = if (hideBalance) {
-                            "Rp •••••••"
-                        } else {
-                            CurrencyFormatter.formatRupiah(totalBalance)
-                        },
+                    PrivacyAnimatedText(
+                        visibleText = CurrencyFormatter.formatRupiah(totalBalance),
+                        hiddenText = "Rp ••••••",
+                        isHidden = hideBalance,
                         style = ValryThemeTokens.numeric.titleMetric,
                         color = MaterialTheme.colorScheme.onSurface,
                     )

@@ -383,14 +383,8 @@ fun ValryRootScreen(
         showTransactionSheet = true
     }
 
-    fun openQuickAddFromCta(originBounds: Rect?) {
-        isTxSpeedDialExpanded = false
-        transactionSheetViewModel.startNew()
-        transactionOriginBounds = originBounds ?: contextualFabBounds.rect
-        transactionOriginColor = if (originBounds != null) primaryCtaColor else primaryFabOriginColor
-        transactionOriginCorner = 22.dp
-        transactionOriginIsFab = (originBounds == null)
-        showTransactionSheet = true
+    fun openQuickAddFromCta(@Suppress("UNUSED_PARAMETER") originBounds: Rect?) {
+        isTxSpeedDialExpanded = true
     }
 
     fun openEditTransaction(transaction: Transaction, originBounds: Rect?) {
@@ -536,6 +530,7 @@ fun ValryRootScreen(
                         viewModel = homeViewModel,
                         displayName = prefs.displayName,
                         hideWalletBalance = prefs.hideWalletBalance,
+                        onToggleHideBalance = preferencesController.onToggleHideWalletBalance,
                         onProfileClick = { selectedTab = ValryTab.SETTINGS },
                         onOpenWallets = { selectedTab = ValryTab.WALLETS },
                         onOpenTransactionsByCategory = { categoryId, type ->
@@ -1216,6 +1211,7 @@ fun ValryRootScreen(
                 CategoryEditorSheet(
                     editingCategory = request.editingCategory,
                     initialType = request.initialType,
+                    lockType = request.linkToTransactionSheet,
                     onDismiss = { categoryEditorRequest = null },
                     onSave = { name, type, iconKey, colorKey ->
                         categoryViewModel.saveCategory(

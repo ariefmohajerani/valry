@@ -52,6 +52,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.valry.app.core.designsystem.component.PrivacyAnimatedText
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.i18n.tr
@@ -71,6 +72,7 @@ fun SpendingTrendChart(
     focusType: TransactionType,
     accentColor: Color,
     modifier: Modifier = Modifier,
+    hideAmounts: Boolean = false,
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
@@ -176,8 +178,10 @@ fun SpendingTrendChart(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(
-                            text = CurrencyFormatter.formatCompactRupiah(peakDay.amount),
+                        PrivacyAnimatedText(
+                            visibleText = CurrencyFormatter.formatCompactRupiah(peakDay.amount),
+                            hiddenText = "••••",
+                            isHidden = hideAmounts,
                             style = numericType.titleMetric,
                             color = accentColor,
                         )
@@ -226,20 +230,30 @@ fun SpendingTrendChart(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Text(
-                                    text = CurrencyFormatter.formatRupiah(point.amount),
+                                PrivacyAnimatedText(
+                                    visibleText = CurrencyFormatter.formatRupiah(point.amount),
+                                    hiddenText = "Rp ••••••",
+                                    isHidden = hideAmounts,
                                     style = numericType.bodyMetric,
                                     color = accentColor,
                                 )
                             }
                         }
                     } else {
-                        Text(
-                            text = if (dailyAverage > 0L) {
-                                "${tr("Rata-rata harian", "Daily average")}: ${CurrencyFormatter.formatRupiah(dailyAverage)}"
-                            } else {
-                                tr("Belum ada aktivitas pada rentang ini", "No activity in this range yet")
-                            },
+                        val avgVisible = if (dailyAverage > 0L) {
+                            "${tr("Rata-rata harian", "Daily average")}: ${CurrencyFormatter.formatRupiah(dailyAverage)}"
+                        } else {
+                            tr("Belum ada aktivitas pada rentang ini", "No activity in this range yet")
+                        }
+                        val avgHidden = if (dailyAverage > 0L) {
+                            "${tr("Rata-rata harian", "Daily average")}: Rp ••••••"
+                        } else {
+                            tr("Belum ada aktivitas pada rentang ini", "No activity in this range yet")
+                        }
+                        PrivacyAnimatedText(
+                            visibleText = avgVisible,
+                            hiddenText = avgHidden,
+                            isHidden = hideAmounts,
                             style = numericType.labelMetric,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -324,7 +338,7 @@ fun SpendingTrendChart(
                         pathEffect = if (fraction > 0f) dashEffect else null,
                     )
                     val labelLayout = textMeasurer.measure(
-                        text = CurrencyFormatter.formatCompactRupiah(value),
+                        text = if (hideAmounts) "•••" else CurrencyFormatter.formatCompactRupiah(value),
                         style = axisTextStyle,
                     )
                     drawText(

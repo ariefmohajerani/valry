@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import com.valry.app.core.designsystem.theme.ValryTheme
 import com.valry.app.core.designsystem.theme.ValryThemeMode
 import com.valry.app.core.designsystem.theme.rememberValryPreferencesController
+import com.valry.app.core.util.AdaptiveRefreshRateManager
 import com.valry.app.ui.ValryRootScreen
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -18,6 +19,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AdaptiveRefreshRateManager.observeAdaptiveRefreshRate(this)
+        AdaptiveRefreshRateManager.applyAdaptiveRefreshRate(this)
         setContent {
             val prefsController = rememberValryPreferencesController()
             val prefs = prefsController.preferences

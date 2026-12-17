@@ -6,6 +6,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,8 +37,6 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -65,6 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.AnimatedHeroAmount
+import com.valry.app.core.designsystem.component.PrivacyAnimatedText
+import com.valry.app.core.designsystem.component.PrivacyEyeToggleButton
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
@@ -178,38 +179,29 @@ fun WalletScreen(
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                         )
 
-                        IconButton(
-                            onClick = { onToggleHideBalance(!hideBalance) },
-                            modifier = Modifier.size(44.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (hideBalance) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = if (hideBalance) {
-                                    tr("Tampilkan saldo", "Show balance")
-                                } else {
-                                    tr("Sembunyikan saldo", "Hide balance")
-                                },
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
+                        PrivacyEyeToggleButton(
+                            isHidden = hideBalance,
+                            onToggle = { onToggleHideBalance(!hideBalance) },
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            activeContainerColor = MaterialTheme.colorScheme.primary,
+                            activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.22f),
+                            ),
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    if (hideBalance) {
-                        Text(
-                            text = "Rp •••••••",
-                            style = numericType.displayHero,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    } else {
-                        AnimatedHeroAmount(
-                            amount = state.totalBalance,
-                            formattedText = CurrencyFormatter.formatRupiah(state.totalBalance),
-                            style = numericType.displayHero,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
+                    AnimatedHeroAmount(
+                        amount = state.totalBalance,
+                        formattedText = CurrencyFormatter.formatRupiah(state.totalBalance),
+                        style = numericType.displayHero,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        isHidden = hideBalance,
+                    )
                 }
             }
         }
@@ -295,16 +287,12 @@ fun WalletScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = if (hideBalance) {
-                                        "Rp •••••••"
-                                    } else {
-                                        CurrencyFormatter.formatRupiah(summary.currentBalance)
-                                    },
+                                PrivacyAnimatedText(
+                                    visibleText = CurrencyFormatter.formatRupiah(summary.currentBalance),
+                                    hiddenText = "Rp ••••••",
+                                    isHidden = hideBalance,
                                     style = numericType.titleMetric.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
 
@@ -507,8 +495,10 @@ private fun WalletExpandedDetails(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        text = if (hideBalance) "••••" else CurrencyFormatter.formatCompactRupiah(summary.wallet.initialBalance),
+                    PrivacyAnimatedText(
+                        visibleText = CurrencyFormatter.formatCompactRupiah(summary.wallet.initialBalance),
+                        hiddenText = "••••",
+                        isHidden = hideBalance,
                         style = numericType.labelMetric,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -519,8 +509,10 @@ private fun WalletExpandedDetails(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        text = if (hideBalance) "••••" else "+${CurrencyFormatter.formatCompactRupiah(summary.totalIncome)}",
+                    PrivacyAnimatedText(
+                        visibleText = "+${CurrencyFormatter.formatCompactRupiah(summary.totalIncome)}",
+                        hiddenText = "••••",
+                        isHidden = hideBalance,
                         style = numericType.labelMetric,
                         color = valryColors.positive,
                     )
@@ -531,8 +523,10 @@ private fun WalletExpandedDetails(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        text = if (hideBalance) "••••" else "-${CurrencyFormatter.formatCompactRupiah(summary.totalExpense)}",
+                    PrivacyAnimatedText(
+                        visibleText = "-${CurrencyFormatter.formatCompactRupiah(summary.totalExpense)}",
+                        hiddenText = "••••",
+                        isHidden = hideBalance,
                         style = numericType.labelMetric,
                         color = valryColors.negative,
                     )

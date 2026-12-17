@@ -612,6 +612,16 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.5.1",
+        title = "Header Sticky Beranda, Privasi Beranimasi & Refresh Rate Adaptif",
+        notes = listOf(
+            "Menambahkan transisi scroll mulus pada kartu Pengeluaran & Pemasukan di Beranda agar menyusut lalu menempel sebagai sticky header ringkas di atas layar.",
+            "Menghadirkan tombol mata privasi beranimasi di Beranda dan menyamakan animasi buka-tutup nominal di seluruh metrik Beranda (ringkasan, dompet, tren harian, donat kategori) dan Tab Dompet.",
+            "Mengaktifkan dukungan refresh rate adaptif (90Hz / 120Hz / 144Hz / LTPO) mengikuti mode layar dan pengaturan perangkat serta tetap hemat saat Battery Saver aktif.",
+            "Mengganti pemilih ganda Pengeluaran/Pemasukan di sheet transaksi dan kategori menjadi badge status kontekstual sesuai anak FAB Speed-Dial yang dipilih.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.5.0",
         title = "Nominal Merah, Liquid Glass Speed-Dial & Pengaturan Ringkas Bilingual",
         notes = listOf(

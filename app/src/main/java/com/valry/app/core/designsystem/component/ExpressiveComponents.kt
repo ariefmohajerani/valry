@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.motion.MotionSpecs
+import com.valry.app.core.i18n.tr
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -235,6 +236,7 @@ fun AnimatedHeroAmount(
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
+    isHidden: Boolean = false,
     @Suppress("UNUSED_PARAMETER") maxLines: Int = 1,
 ) {
     FluidCurrencyDisplay(
@@ -243,6 +245,8 @@ fun AnimatedHeroAmount(
         style = style,
         color = color,
         textAlignCenter = false,
+        isHidden = isHidden,
+        hiddenContentDescription = tr("Nominal disembunyikan", "Amount hidden"),
         modifier = modifier,
     )
 }

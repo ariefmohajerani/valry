@@ -50,4 +50,15 @@ class FluidCurrencyTokenTest {
         assertEquals("sign" to "+", incomeTokens[0].id to incomeTokens[0].text)
         assertEquals("rp" to "Rp ", incomeTokens[1].id to incomeTokens[1].text)
     }
+
+    @Test
+    fun `masked currency string keeps rp prefix and bullet glyph ids`() {
+        val maskedTokens = buildCurrencyGlyphTokens("Rp ••••••")
+
+        assertEquals(7, maskedTokens.size)
+        assertEquals("rp" to "Rp ", maskedTokens[0].id to maskedTokens[0].text)
+        for (i in 0 until 6) {
+            assertEquals("d_$i" to "•", maskedTokens[i + 1].id to maskedTokens[i + 1].text)
+        }
+    }
 }

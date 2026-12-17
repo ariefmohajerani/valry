@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.valry.app.core.designsystem.component.PrivacyAnimatedText
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
@@ -87,6 +88,7 @@ fun CategoryBreakdownCard(
     selectedCategoryId: Long?,
     onSelectCategory: (Long?) -> Unit,
     modifier: Modifier = Modifier,
+    hideAmounts: Boolean = false,
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
@@ -341,17 +343,23 @@ fun CategoryBreakdownCard(
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
                                     )
-                                    Text(
-                                        text = "$pct%",
+                                    PrivacyAnimatedText(
+                                        visibleText = "$pct%",
+                                        hiddenText = "••%",
+                                        isHidden = hideAmounts,
                                         style = numericType.headlineMetric,
                                         color = CategoryCatalog
                                             .colorFor(activeSlice.category.colorKey)
                                             .accent(valryColors.isDark),
+                                        textAlign = TextAlign.Center,
                                     )
-                                    Text(
-                                        text = CurrencyFormatter.formatCompactRupiah(activeSlice.amount),
+                                    PrivacyAnimatedText(
+                                        visibleText = CurrencyFormatter.formatCompactRupiah(activeSlice.amount),
+                                        hiddenText = "••••",
+                                        isHidden = hideAmounts,
                                         style = numericType.labelMetric,
                                         color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
                                     )
                                 } else {
                                     Text(
@@ -359,10 +367,13 @@ fun CategoryBreakdownCard(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    Text(
-                                        text = CurrencyFormatter.formatCompactRupiah(totalAmount),
+                                    PrivacyAnimatedText(
+                                        visibleText = CurrencyFormatter.formatCompactRupiah(totalAmount),
+                                        hiddenText = "••••",
+                                        isHidden = hideAmounts,
                                         style = numericType.headlineMetric,
                                         color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
                                     )
                                     Text(
                                         text = tr("${slices.size} kategori", "${slices.size} categories"),
@@ -390,6 +401,7 @@ fun CategoryBreakdownCard(
                             shape = rowShape,
                             isSelected = slice.category.id == selectedCategoryId,
                             dimmed = selectedCategoryId != null && slice.category.id != selectedCategoryId,
+                            hideAmounts = hideAmounts,
                             onClick = { onSelectCategory(slice.category.id) },
                         )
                     }
@@ -405,6 +417,7 @@ private fun CategorySliceRow(
     shape: RoundedCornerShape,
     isSelected: Boolean,
     dimmed: Boolean,
+    hideAmounts: Boolean,
     onClick: () -> Unit,
 ) {
     val valryColors = ValryThemeTokens.colors
@@ -477,18 +490,22 @@ private fun CategorySliceRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = tr(
+                    PrivacyAnimatedText(
+                        visibleText = tr(
                             "${slice.transactionCount} transaksi · $pct%",
                             "${slice.transactionCount} entries · $pct%",
                         ),
+                        hiddenText = tr("•• transaksi · ••%", "•• entries · ••%"),
+                        isHidden = hideAmounts,
                         style = numericType.labelMetric,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                Text(
-                    text = CurrencyFormatter.formatRupiah(slice.amount),
+                PrivacyAnimatedText(
+                    visibleText = CurrencyFormatter.formatRupiah(slice.amount),
+                    hiddenText = "Rp ••••••",
+                    isHidden = hideAmounts,
                     style = numericType.bodyMetric,
                     color = titleColor,
                 )

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -41,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.icon.CategoryCatalog
@@ -60,6 +64,7 @@ fun CategoryEditorSheet(
     initialType: TransactionType,
     @Suppress("UNUSED_PARAMETER") onDismiss: () -> Unit,
     onSave: (name: String, type: TransactionType, iconKey: String, colorKey: String) -> Unit,
+    lockType: Boolean = false,
 ) {
     val isDark = ValryThemeTokens.colors.isDark
     val lang = ValryThemeTokens.language
@@ -146,8 +151,8 @@ fun CategoryEditorSheet(
                 }
             }
 
-            // Type is locked while editing to keep existing transactions consistent.
-            if (editingCategory == null) {
+            // Type is locked while editing or when launched inline from a transaction picker.
+            if (editingCategory == null && !lockType) {
                 ExpressiveSegmentedControl(
                     items = TransactionType.entries,
                     selectedItem = selectedType,
@@ -158,6 +163,36 @@ fun CategoryEditorSheet(
                     selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            } else {
+                val valryColors = ValryThemeTokens.colors
+                val isIncome = selectedType == TransactionType.INCOME
+                val badgeBg = if (isIncome) valryColors.positiveContainer else valryColors.negativeContainer
+                val badgeFg = if (isIncome) valryColors.positive else valryColors.negative
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = badgeBg,
+                        modifier = Modifier.heightIn(min = 40.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (isIncome) Icons.Rounded.SouthWest else Icons.Rounded.NorthEast,
+                                contentDescription = null,
+                                tint = badgeFg,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = selectedType.localizedLabel(lang),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = badgeFg,
+                            )
+                        }
+                    }
+                }
             }
 
             OutlinedTextField(

@@ -2,6 +2,16 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.5.1] - 2026-12-17
+
+### Added
+- **Sticky Collapsing Cashflow Summary Header (`HomeScreen` & `CashflowSummaryHeader`)**: Scrolling down `Beranda` smoothly scales and fades the hero `Pengeluaran` & `Pemasukan` summary card while revealing a pinned solid M3 tonal `PinnedCashflowStickyHeader` below the status bar with a quick-toggle privacy eye button.
+- **Beranda & Wallet Animated Privacy Controls (`PrivacyControls` & `FluidCurrencyDisplay`)**: Added `PrivacyEyeToggleButton` to `HomeTopBar` and `PinnedCashflowStickyHeader`, masking and un-masking every figure across `CashflowSummaryHeader`, `WalletOverviewBanner`, `SpendingTrendChart` (peak, daily average, scrub readout, Y-axis), and `CategoryBreakdownCard` (donut center & category breakdowns), while upgrading `WalletScreen` (`Total Saldo`, wallet balances, and detail tiles) to the same blinking eye morph and staggered shutter/roll digit animations.
+- **Adaptive High Refresh Rate (`AdaptiveRefreshRateManager`)**: Dynamically selects the highest same-resolution refresh rate mode (90Hz / 120Hz / 144Hz / LTPO) matching display settings (`peak_refresh_rate`, `user_refresh_rate`, `miui_refresh_rate`) while backing off under Battery Saver or 60Hz user caps, plus Android 15+ (`API 35+`) touch frame-rate boost and `REQUESTED_FRAME_RATE_CATEGORY_HIGH`.
+
+### Changed
+- **Contextual Transaction Type State Header (`AddEditTransactionSheet`, `TransactionPickerSheets`, `CategoryEditorSheet`)**: Removed the redundant top `[ Expense | Income ]` segmented switcher and inline category group switcher in favor of semantic Expense/Income state badges matching the Speed-Dial child FAB choice, locking category type when creating categories inline from a transaction and expanding Speed-Dial options directly from the empty-state CTA.
+
 ## [v1.5.0] - 2026-12-17
 
 ### Added

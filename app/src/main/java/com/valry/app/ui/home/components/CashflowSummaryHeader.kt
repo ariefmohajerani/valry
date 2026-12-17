@@ -1,6 +1,7 @@
 package com.valry.app.ui.home.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -28,10 +31,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.component.AnimatedHeroAmount
+import com.valry.app.core.designsystem.component.PrivacyAnimatedText
+import com.valry.app.core.designsystem.component.PrivacyEyeToggleButton
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.i18n.tr
@@ -44,6 +50,7 @@ fun CashflowSummaryHeader(
     summary: CashflowSummary,
     monthLabel: String,
     modifier: Modifier = Modifier,
+    hideAmounts: Boolean = false,
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
@@ -130,8 +137,11 @@ fun CashflowSummaryHeader(
                             valryColors.negativeContainer
                         },
                     ) {
-                        Text(
-                            text = "${tr("Sisa", "Net")} ${CurrencyFormatter.formatSignedNetRupiah(summary.netBalance)}",
+                        val netWord = tr("Sisa", "Net")
+                        PrivacyAnimatedText(
+                            visibleText = "$netWord ${CurrencyFormatter.formatSignedNetRupiah(summary.netBalance)}",
+                            hiddenText = "$netWord Rp ••••",
+                            isHidden = hideAmounts,
                             style = numericType.labelMetric,
                             color = if (isNetPositive) valryColors.positive else valryColors.negative,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -146,6 +156,7 @@ fun CashflowSummaryHeader(
                     formattedText = CurrencyFormatter.formatRupiah(summary.totalExpense),
                     style = numericType.displayHero,
                     color = MaterialTheme.colorScheme.onSurface,
+                    isHidden = hideAmounts,
                 )
 
                 if (summary.totalIncome > 0L || summary.totalExpense > 0L) {
@@ -183,6 +194,7 @@ fun CashflowSummaryHeader(
                 amount = summary.totalIncome,
                 formattedValue = CurrencyFormatter.formatRupiah(summary.totalIncome),
                 accentColor = valryColors.positive,
+                isHidden = hideAmounts,
                 shape = leftTileShape,
                 modifier = Modifier.weight(1f),
             )
@@ -191,6 +203,7 @@ fun CashflowSummaryHeader(
                 amount = summary.dailyAverageExpense,
                 formattedValue = CurrencyFormatter.formatRupiah(summary.dailyAverageExpense),
                 accentColor = MaterialTheme.colorScheme.onSurface,
+                isHidden = hideAmounts,
                 shape = rightTileShape,
                 modifier = Modifier.weight(1f),
             )
@@ -199,11 +212,143 @@ fun CashflowSummaryHeader(
 }
 
 @Composable
+fun PinnedCashflowStickyHeader(
+    summary: CashflowSummary,
+    hideAmounts: Boolean,
+    onToggleHideAmounts: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val valryColors = ValryThemeTokens.colors
+    val numericType = ValryThemeTokens.numeric
+    val bgColor = MaterialTheme.colorScheme.background
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        bgColor,
+                        bgColor.copy(alpha = 0.94f),
+                        Color.Transparent,
+                    ),
+                ),
+            )
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NorthEast,
+                            contentDescription = null,
+                            tint = valryColors.negative,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = tr("Pengeluaran", "Expenses"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    PrivacyAnimatedText(
+                        visibleText = CurrencyFormatter.formatRupiah(summary.totalExpense),
+                        hiddenText = "Rp ••••••",
+                        isHidden = hideAmounts,
+                        style = numericType.titleMetric,
+                        color = valryColors.negative,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(28.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SouthWest,
+                            contentDescription = null,
+                            tint = valryColors.positive,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = tr("Pemasukan", "Income"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    PrivacyAnimatedText(
+                        visibleText = CurrencyFormatter.formatRupiah(summary.totalIncome),
+                        hiddenText = "Rp ••••••",
+                        isHidden = hideAmounts,
+                        style = numericType.titleMetric,
+                        color = valryColors.positive,
+                    )
+                }
+
+                PrivacyEyeToggleButton(
+                    isHidden = hideAmounts,
+                    onToggle = onToggleHideAmounts,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+    }
+}
+
+internal fun computeCashflowHeaderCollapseProgress(
+    firstVisibleItemIndex: Int,
+    summaryItemIndex: Int,
+    summaryItemOffsetPx: Int?,
+    summaryItemSizePx: Int?,
+): Float {
+    if (firstVisibleItemIndex > summaryItemIndex) return 1f
+    if (summaryItemOffsetPx == null || summaryItemSizePx == null || summaryItemSizePx <= 0) {
+        return 0f
+    }
+    val startOffset = summaryItemSizePx * 0.10f
+    val endOffset = -summaryItemSizePx * 0.68f
+    return ((startOffset - summaryItemOffsetPx) / (startOffset - endOffset)).coerceIn(0f, 1f)
+}
+
+@Composable
 private fun MetricSubTile(
     label: String,
     amount: Long,
     formattedValue: String,
     accentColor: Color,
+    isHidden: Boolean,
     shape: RoundedCornerShape,
     modifier: Modifier = Modifier,
 ) {
@@ -230,6 +375,7 @@ private fun MetricSubTile(
                 formattedText = formattedValue,
                 style = ValryThemeTokens.numeric.titleMetric,
                 color = accentColor,
+                isHidden = isHidden,
             )
         }
     }

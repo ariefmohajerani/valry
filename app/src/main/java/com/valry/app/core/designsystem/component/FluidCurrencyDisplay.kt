@@ -117,6 +117,7 @@ private class AnimatedGlyphState(
     var rollProgress: Float = 1f,
     var vRollProgress: Float = 0f,
     var rollDirection: Int = 1,
+    var rollDelaySec: Float = 0f,
     var enterDelaySec: Float = 0f,
     var isExiting: Boolean = false,
 )
@@ -140,6 +141,9 @@ fun FluidCurrencyDisplay(
     color: Color,
     modifier: Modifier = Modifier,
     textAlignCenter: Boolean = true,
+    isHidden: Boolean = false,
+    hiddenMaskText: String = "Rp ••••••",
+    hiddenContentDescription: String = "Nominal disembunyikan",
 ) {
     val resolvedStyle = remember(style) {
         style.copy(fontFeatureSettings = "tnum")
@@ -147,6 +151,7 @@ fun FluidCurrencyDisplay(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val displayFormattedText = if (isHidden) hiddenMaskText else formattedText
 
     val layoutCache = remember(textMeasurer, resolvedStyle) {
         HashMap<String, TextLayoutResult>()
@@ -168,10 +173,10 @@ fun FluidCurrencyDisplay(
     var previousFormatted by remember { mutableLongStateOf(Long.MIN_VALUE) }
     var drawTick by remember { mutableIntStateOf(0) }
 
-    val activeTokens = remember(formattedText) { buildCurrencyGlyphTokens(formattedText) }
+    val activeTokens = remember(displayFormattedText) { buildCurrencyGlyphTokens(displayFormattedText) }
 
-    // Reconcile tokens whenever formattedText or amount changes
-    val textChanged = engine.lastFormattedText != formattedText || previousFormatted != amount
+    // Reconcile tokens whenever displayed text or amount changes
+    val textChanged = engine.lastFormattedText != displayFormattedText || previousFormatted != amount
     if (textChanged) {
         previousFormatted = amount
         val totalDirection = when {
@@ -181,7 +186,7 @@ fun FluidCurrencyDisplay(
             else -> 1
         }
         engine.previousAmount = amount
-        engine.lastFormattedText = formattedText
+        engine.lastFormattedText = displayFormattedText
 
         val existingById = engine.renderOrder.associateBy { it.id }
 
@@ -240,6 +245,7 @@ fun FluidCurrencyDisplay(
                         if (!ex.isExiting) {
                             ex.isExiting = true
                             ex.enterDelaySec = 0f
+                            ex.rollDelaySec = 0f
                             ex.rollDirection = totalDirection
                         }
                         ex.targetWidth = 0f
@@ -255,6 +261,7 @@ fun FluidCurrencyDisplay(
             }
 
             var enterBatchOrder = 0
+            var maskRollOrder = 0
             var cursor = 0f
 
             for (token in activeTokens) {
@@ -267,14 +274,21 @@ fun FluidCurrencyDisplay(
                         prev.currentText = token.text
                         prev.rollProgress = 0f
                         prev.vRollProgress = 0f
-                        val prevNum = prev.outgoingText?.firstOrNull()?.digitToIntOrNull()
-                        val newNum = token.text.firstOrNull()?.digitToIntOrNull()
-                        prev.rollDirection = when {
-                            token.text == "0" && prev.id == "d_0" -> -1
-                            engine.previousAmount > 0L && prevNum != null && newNum != null -> {
-                                if (totalDirection != 0) totalDirection else if (newNum >= prevNum) 1 else -1
+                        val isPrivacyRoll = prev.outgoingText == "•" || token.text == "•"
+                        if (isPrivacyRoll) {
+                            prev.rollDirection = if (token.text == "•") 1 else -1
+                            prev.rollDelaySec = (maskRollOrder++ * 0.012f).coerceAtMost(0.06f)
+                        } else {
+                            prev.rollDelaySec = 0f
+                            val prevNum = prev.outgoingText?.firstOrNull()?.digitToIntOrNull()
+                            val newNum = token.text.firstOrNull()?.digitToIntOrNull()
+                            prev.rollDirection = when {
+                                token.text == "0" && prev.id == "d_0" -> -1
+                                engine.previousAmount > 0L && prevNum != null && newNum != null -> {
+                                    if (totalDirection != 0) totalDirection else if (newNum >= prevNum) 1 else -1
+                                }
+                                else -> totalDirection
                             }
-                            else -> totalDirection
                         }
                     }
                     if (prev.isExiting) {
@@ -302,7 +316,7 @@ fun FluidCurrencyDisplay(
                         enterProgress = 0f,
                         alpha = 0f,
                         rollProgress = 1f,
-                        rollDirection = totalDirection,
+                        rollDirection = if (token.text == "•") 1 else totalDirection,
                         enterDelaySec = delay,
                     )
                     nextOrder += fresh
@@ -446,7 +460,10 @@ fun FluidCurrencyDisplay(
                     }
 
                     if (g.outgoingText != null) {
-                        if (abs(g.rollProgress - 1f) > 0.003f || abs(g.vRollProgress) > 0.01f) {
+                        if (g.rollDelaySec > 0f) {
+                            g.rollDelaySec = (g.rollDelaySec - dt).coerceAtLeast(0f)
+                            anyActive = true
+                        } else if (abs(g.rollProgress - 1f) > 0.003f || abs(g.vRollProgress) > 0.01f) {
                             val nextR = stepSpring(
                                 value = g.rollProgress,
                                 velocity = g.vRollProgress,
@@ -482,7 +499,7 @@ fun FluidCurrencyDisplay(
             .fillMaxWidth()
             .height(lineHeightDp)
             .semantics {
-                contentDescription = formattedText
+                contentDescription = if (isHidden) hiddenContentDescription else formattedText
             },
     ) {
         // Read drawTick inside Canvas scope so state reads invalidate draw only (no recomposition)
