@@ -37,6 +37,9 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                window.decorView.setBackgroundColor(
+                    if (isDark) 0xFF121318.toInt() else 0xFFF8F9FE.toInt(),
+                )
             }
             ValryTheme(
                 themeMode = prefs.themeMode,

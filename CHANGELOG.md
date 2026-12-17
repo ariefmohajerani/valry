@@ -2,6 +2,17 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.4.3] - 2026-12-17
+
+### Fixed
+- **Dark Mode `TransactionsScreen` & Window Canvas**: Added explicit theme background fills to `TransactionsScreen`, `ValryRootScreen`, and `MainActivity`'s `decorView`, plus stronger dark-mode surface contrast for grouped filter chips (`surfaceContainer` / `onSurface`).
+- **True Dark & Light Haze `GlassBottomDock` Sync**: Synchronized `LocalConfiguration.uiMode` night bits in `ValryTheme` with Valry's in-app Theme Mode (`Sistem`, `Terang`, `Gelap`) so Haze 2.2.0 applies true dark obsidian glass physics in Dark Mode even when the Android OS is in Light Mode.
+- **Accidental Swipe-to-Delete Sensitivity**: Replaced M3 `SwipeToDismissBox` with an intentional horizontal drag handler requiring a 68% swipe threshold before arming deletion.
+
+### Added
+- **Configurable Liquid Glass Intensity (`SettingsScreen` & `GlassBottomDock`)**: Added `"Efek Liquid Glass"` slider and quick presets (`Frosted`, `Seimbang`, `Crystal`) persisted via `SharedPreferences` to control refraction, blur radius, specular rim highlights, edge dispersion, and tint depth live.
+- **Swipe-Into-Trash Choreography (`DailyTransactionSection`)**: Added a custom hinged `AnimatedTrashBin` canvas whose lid pops open as you drag, swings wide on release, pulls the shrinking card smoothly along an arc into the open bin, snaps shut with a gulp bounce, and collapses cleanly before Undo Snackbar delivery.
+
 ## [v1.4.2] - 2026-12-17
 
 ### Added

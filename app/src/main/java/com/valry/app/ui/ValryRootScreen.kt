@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -263,6 +264,7 @@ fun ValryRootScreen(
     val primaryCtaColor = MaterialTheme.colorScheme.primary
     val tonalCtaColor = MaterialTheme.colorScheme.secondaryContainer
     val rowOriginColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val chipIdleOriginColor = MaterialTheme.colorScheme.surfaceContainer
     val chipOriginColor = MaterialTheme.colorScheme.secondaryContainer
 
     val anySheetOpen = showTransactionSheet ||
@@ -391,10 +393,15 @@ fun ValryRootScreen(
         isSheetExpanded = showTransactionSheet || walletEditorRequest != null || planningSheetRequest != null,
     )
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
                 .hazeSource(state = hazeState)
                 .graphicsLayer {
                     if (animationsEnabled) {
@@ -469,28 +476,28 @@ fun ValryRootScreen(
                             openTransactionModal(
                                 mode = TransactionModalSheet.TYPE_SORT,
                                 originBounds = bounds,
-                                originColor = if (isActive) tonalCtaColor else rowOriginColor,
+                                originColor = if (isActive) tonalCtaColor else chipIdleOriginColor,
                             )
                         },
                         onOpenCategorySheet = { bounds ->
                             openTransactionModal(
                                 mode = TransactionModalSheet.CATEGORY,
                                 originBounds = bounds,
-                                originColor = if (transactionsState.criteria.categoryIds.isNotEmpty()) tonalCtaColor else rowOriginColor,
+                                originColor = if (transactionsState.criteria.categoryIds.isNotEmpty()) tonalCtaColor else chipIdleOriginColor,
                             )
                         },
                         onOpenPeriodSheet = { bounds ->
                             openTransactionModal(
                                 mode = TransactionModalSheet.PERIOD,
                                 originBounds = bounds,
-                                originColor = if (transactionsState.criteria.period != TransactionPeriodFilter.All) tonalCtaColor else rowOriginColor,
+                                originColor = if (transactionsState.criteria.period != TransactionPeriodFilter.All) tonalCtaColor else chipIdleOriginColor,
                             )
                         },
                         onOpenWalletSheet = { bounds ->
                             openTransactionModal(
                                 mode = TransactionModalSheet.WALLET,
                                 originBounds = bounds,
-                                originColor = if (transactionsState.criteria.walletIds.isNotEmpty()) tonalCtaColor else rowOriginColor,
+                                originColor = if (transactionsState.criteria.walletIds.isNotEmpty()) tonalCtaColor else chipIdleOriginColor,
                             )
                         },
                         onFloatingSearchVisibleChanged = { visible -> isFloatingSearchVisible = visible },
@@ -606,6 +613,7 @@ fun ValryRootScreen(
             fabConfig = fabConfig,
             onSelectTab = { tab -> selectedTab = tab },
             onFabClick = ::handleContextualFabClick,
+            glassIntensity = prefs.glassIntensity,
             fabMorphProgress = {
                 maxOf(
                     if (transactionOriginIsFab) transactionSheetProgress else 0f,

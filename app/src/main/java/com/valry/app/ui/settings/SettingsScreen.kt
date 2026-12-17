@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,12 +40,17 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,11 +83,13 @@ import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.util.GreetingHelper
 import com.valry.app.domain.update.AppVersionHelper
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -348,6 +356,123 @@ fun SettingsScreen(
                                     onShowMessage("Palet ${seed.label} diterapkan")
                                 },
                             )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val glassPercent = (prefs.glassIntensity * 100f).roundToInt().coerceIn(0, 100)
+                            val glassModeLabel = when {
+                                prefs.glassIntensity < 0.35f -> "Frosted halus · Blur pekat"
+                                prefs.glassIntensity <= 0.70f -> "Seimbang · Refraksi lembut"
+                                else -> "Crystal Liquid · Refraksi & kilau tajam"
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SettingsIconBadge(
+                                    icon = Icons.Rounded.WaterDrop,
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Efek Liquid Glass",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = glassModeLabel,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Text(
+                                    text = "$glassPercent%",
+                                    style = ValryThemeTokens.numeric.labelMetric,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+
+                            val sliderState = rememberSliderState(
+                                value = prefs.glassIntensity,
+                            )
+                            LaunchedEffect(prefs.glassIntensity) {
+                                if (abs(sliderState.value - prefs.glassIntensity) > 0.005f) {
+                                    sliderState.value = prefs.glassIntensity
+                                }
+                            }
+                            Slider(
+                                state = sliderState,
+                                onValueChange = { next ->
+                                    sliderState.value = next
+                                    preferencesController.onUpdateGlassIntensity(next)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .semantics {
+                                        contentDescription = "Intensitas efek Liquid Glass $glassPercent persen"
+                                    },
+                            )
+
+                            val presets = listOf(
+                                "Frosted" to 0.22f,
+                                "Seimbang" to 0.52f,
+                                "Crystal" to 0.84f,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                presets.forEach { (presetLabel, presetValue) ->
+                                    val isActive = prefs.glassIntensity in (presetValue - 0.06f)..(presetValue + 0.06f)
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isActive) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
+                                        border = if (isActive) {
+                                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                                        } else {
+                                            null
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 44.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .tactilePress(
+                                                withHaptic = true,
+                                                onClick = { preferencesController.onUpdateGlassIntensity(presetValue) },
+                                            )
+                                            .semantics {
+                                                role = Role.RadioButton
+                                                selected = isActive
+                                                contentDescription = "Preset Liquid Glass $presetLabel"
+                                            },
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 44.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = presetLabel,
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                                ),
+                                                color = if (isActive) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

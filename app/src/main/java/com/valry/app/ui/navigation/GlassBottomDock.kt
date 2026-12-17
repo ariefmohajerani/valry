@@ -62,6 +62,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -74,8 +76,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
+import com.valry.app.core.designsystem.theme.DEFAULT_GLASS_INTENSITY
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -85,12 +89,98 @@ import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.GlassTransformPivot
 import dev.chrisbanes.haze.glass.GlassTransformTarget
+import dev.chrisbanes.haze.glass.OpticalSizeValue
+import dev.chrisbanes.haze.glass.RefractionProfile
 import dev.chrisbanes.haze.glass.SurfaceProfile
 import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.glass.hazeGlassContainer
 import dev.chrisbanes.haze.glass.material3.material3
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+
+@Immutable
+internal data class DockGlassSpec(
+    val blurRadiusDp: Float,
+    val refractionStrength: Float,
+    val refractionDisplacementDp: Float,
+    val edgeWidthDp: Float,
+    val refractionHeightFraction: Float,
+    val refractionFoldStrength: Float,
+    val refractionDetailIntensity: Float,
+    val depth: Float,
+    val chromaticAberrationStrength: Float,
+    val backdropAlpha: Float,
+    val tintAlpha: Float,
+    val whitePoint: Float,
+    val contrast: Float,
+    val chromaMultiplier: Float,
+    val specularIntensity: Float,
+    val ambientResponse: Float,
+    val edgeShadowAlpha: Float,
+    val rimIntensity: Float,
+    val rimWidthDp: Float,
+    val rimSides: Float,
+    val outlineAlpha: Float,
+    val outlineTopBottom: Float,
+)
+
+internal fun resolveDockGlassSpec(
+    intensity: Float,
+    isDark: Boolean,
+): DockGlassSpec {
+    val t = intensity.coerceIn(0f, 1f)
+    return if (isDark) {
+        DockGlassSpec(
+            blurRadiusDp = lerp(20f, 2.2f, t),
+            refractionStrength = lerp(0.38f, 0.96f, t).coerceIn(0f, 1f),
+            refractionDisplacementDp = lerp(20f, 58f, t),
+            edgeWidthDp = lerp(18f, 30f, t),
+            refractionHeightFraction = lerp(0.14f, 0.38f, t).coerceIn(0f, 1f),
+            refractionFoldStrength = lerp(0.06f, 0.46f, t).coerceIn(0f, 1f),
+            refractionDetailIntensity = lerp(0f, 0.76f, t).coerceIn(0f, 1f),
+            depth = lerp(0.28f, 0.72f, t).coerceIn(0f, 1f),
+            chromaticAberrationStrength = lerp(0f, 0.14f, t).coerceIn(0f, 1f),
+            backdropAlpha = lerp(0.62f, 0.20f, t).coerceIn(0f, 1f),
+            tintAlpha = lerp(0.72f, 0.30f, t).coerceIn(0f, 1f),
+            whitePoint = lerp(-0.26f, -0.15f, t).coerceIn(-1f, 1f),
+            contrast = lerp(-0.24f, 0.10f, t).coerceIn(-1f, 1f),
+            chromaMultiplier = lerp(1.14f, 1.34f, t).coerceIn(0f, 2f),
+            specularIntensity = lerp(0.32f, 0.64f, t).coerceIn(0f, 1f),
+            ambientResponse = lerp(0.08f, 0.22f, t).coerceIn(0f, 1f),
+            edgeShadowAlpha = 0.42f,
+            rimIntensity = lerp(0.24f, 0.56f, t).coerceIn(0f, 1f),
+            rimWidthDp = lerp(0.9f, 1.3f, t),
+            rimSides = lerp(0.10f, 0.36f, t).coerceIn(0f, 1f),
+            outlineAlpha = lerp(0.10f, 0.22f, t).coerceIn(0f, 1f),
+            outlineTopBottom = 0.45f,
+        )
+    } else {
+        DockGlassSpec(
+            blurRadiusDp = lerp(20f, 2.2f, t),
+            refractionStrength = lerp(0.38f, 0.96f, t).coerceIn(0f, 1f),
+            refractionDisplacementDp = lerp(20f, 58f, t),
+            edgeWidthDp = lerp(18f, 30f, t),
+            refractionHeightFraction = lerp(0.14f, 0.38f, t).coerceIn(0f, 1f),
+            refractionFoldStrength = lerp(0.06f, 0.46f, t).coerceIn(0f, 1f),
+            refractionDetailIntensity = lerp(0f, 0.76f, t).coerceIn(0f, 1f),
+            depth = lerp(0.28f, 0.72f, t).coerceIn(0f, 1f),
+            chromaticAberrationStrength = lerp(0f, 0.11f, t).coerceIn(0f, 1f),
+            backdropAlpha = lerp(0.68f, 0.18f, t).coerceIn(0f, 1f),
+            tintAlpha = lerp(0.62f, 0.16f, t).coerceIn(0f, 1f),
+            whitePoint = lerp(0.05f, 0.01f, t).coerceIn(-1f, 1f),
+            contrast = lerp(-0.08f, 0.10f, t).coerceIn(-1f, 1f),
+            chromaMultiplier = lerp(1.08f, 1.24f, t).coerceIn(0f, 2f),
+            specularIntensity = lerp(0.42f, 0.72f, t).coerceIn(0f, 1f),
+            ambientResponse = lerp(0.14f, 0.28f, t).coerceIn(0f, 1f),
+            edgeShadowAlpha = 0.14f,
+            rimIntensity = lerp(0.58f, 0.94f, t).coerceIn(0f, 1f),
+            rimWidthDp = lerp(0.9f, 1.3f, t),
+            rimSides = lerp(0.06f, 0.32f, t).coerceIn(0f, 1f),
+            outlineAlpha = 0.22f,
+            outlineTopBottom = 0.38f,
+        )
+    }
+}
 
 @Immutable
 data class DockFabConfig(
@@ -149,6 +239,7 @@ fun GlassBottomDock(
     onSelectTab: (ValryTab) -> Unit,
     onFabClick: () -> Unit,
     modifier: Modifier = Modifier,
+    glassIntensity: Float = DEFAULT_GLASS_INTENSITY,
     fabMorphProgress: () -> Float = { 0f },
     onFabBoundsChanged: (Rect) -> Unit = {},
 ) {
@@ -168,27 +259,74 @@ fun GlassBottomDock(
         )
     }
 
-    val sharedOptics = remember {
-        GlassOptics.regular.copy(
-            refractionStrength = 0.78f,
-            refractionDisplacement = 26.dp,
-        )
+    val quantizedIntensity = remember(glassIntensity) {
+        (glassIntensity.coerceIn(0f, 1f) * 100f).roundToInt() / 100f
+    }
+    val glassSpec = remember(quantizedIntensity, valryColors.isDark) {
+        resolveDockGlassSpec(intensity = quantizedIntensity, isDark = valryColors.isDark)
+    }
+    val dockTintColor = if (valryColors.isDark) {
+        Color(0xFF0B0D13).copy(alpha = glassSpec.tintAlpha)
+    } else {
+        colorScheme.surfaceContainerLowest.copy(alpha = glassSpec.tintAlpha)
+    }
+    val dockBackdropColor = if (valryColors.isDark) {
+        Color(0xFF0E1016).copy(alpha = glassSpec.backdropAlpha)
+    } else {
+        colorScheme.surface.copy(alpha = glassSpec.backdropAlpha)
     }
 
     val dockBaseStyle = GlassStyle.regular.material3(
-        containerColor = colorScheme.surface.copy(alpha = if (valryColors.isDark) 0.48f else 0.64f),
-        tint = valryColors.glassTint,
+        containerColor = dockBackdropColor,
+        tint = dockTintColor,
     )
-    val dockStyle = remember(dockBaseStyle, dockShape, sharedOptics) {
+    val dockStyle = remember(
+        dockBaseStyle,
+        dockShape,
+        glassSpec,
+        valryColors.isDark,
+    ) {
+        val opticsSpec = GlassOptics.regular.copy(
+            refractionStrength = glassSpec.refractionStrength,
+            refractionHeightFraction = glassSpec.refractionHeightFraction,
+            refractionDisplacement = glassSpec.refractionDisplacementDp.dp,
+            depth = OpticalSizeValue.Fixed(glassSpec.depth),
+            blurRadius = OpticalSizeValue.Fixed(glassSpec.blurRadiusDp.dp),
+            refractionFoldStrength = glassSpec.refractionFoldStrength,
+            refractionDetailIntensity = glassSpec.refractionDetailIntensity,
+            refractionProfile = RefractionProfile.Edge(glassSpec.edgeWidthDp.dp),
+        )
+        val outlineColor = if (valryColors.isDark) {
+            Color.White.copy(alpha = glassSpec.outlineAlpha)
+        } else {
+            Color.Black.copy(alpha = glassSpec.outlineAlpha)
+        }
         dockBaseStyle.then {
             shape(dockShape)
             surfaceProfile(SurfaceProfile.Squircle)
-            optics(sharedOptics)
+            optics(opticsSpec)
+            specularIntensity(glassSpec.specularIntensity)
+            ambientResponse(glassSpec.ambientResponse)
+            edgeShadow(Color.Black.copy(alpha = glassSpec.edgeShadowAlpha))
+            contrast(glassSpec.contrast)
+            whitePoint(glassSpec.whitePoint)
+            chromaMultiplier(glassSpec.chromaMultiplier)
+            chromaticAberrationStrength(glassSpec.chromaticAberrationStrength)
+            rimHighlight(
+                intensity = glassSpec.rimIntensity,
+                width = glassSpec.rimWidthDp.dp,
+                sides = glassSpec.rimSides,
+            )
+            edgeOutline(
+                color = outlineColor,
+                width = 0.8.dp,
+                topAndBottomStrength = glassSpec.outlineTopBottom,
+            )
             pressed {
-                lightingIntensity(0.70f)
-                refractionMultiplier(1.04f)
-                whitePointDelta(0.03f)
-                scale(1.01f)
+                lightingIntensity(if (valryColors.isDark) 0.56f else 0.78f)
+                refractionMultiplier(1.06f)
+                whitePointDelta(if (valryColors.isDark) 0.02f else 0.04f)
+                scale(1.012f)
             }
         }
     }
@@ -269,7 +407,18 @@ fun GlassBottomDock(
                 }
             }
 
-            val pillColor = colorScheme.secondaryContainer.copy(alpha = if (valryColors.isDark) 0.88f else 0.94f)
+            val pillColor = colorScheme.secondaryContainer.copy(
+                alpha = if (valryColors.isDark) {
+                    lerp(0.88f, 0.72f, quantizedIntensity)
+                } else {
+                    lerp(0.94f, 0.80f, quantizedIntensity)
+                },
+            )
+            val pillRimColor = if (valryColors.isDark) {
+                Color.White.copy(alpha = lerp(0.08f, 0.22f, quantizedIntensity))
+            } else {
+                Color.White.copy(alpha = lerp(0.35f, 0.65f, quantizedIntensity))
+            }
             Spacer(
                 modifier = Modifier
                     .matchParentSize()
@@ -287,6 +436,13 @@ fun GlassBottomDock(
                             topLeft = Offset(leftPx, 0f),
                             size = Size(widthPx, size.height),
                             cornerRadius = CornerRadius(pillRadiusPx, pillRadiusPx),
+                        )
+                        drawRoundRect(
+                            color = pillRimColor,
+                            topLeft = Offset(leftPx + 0.5.dp.toPx(), 0.5.dp.toPx()),
+                            size = Size((widthPx - 1.dp.toPx()).coerceAtLeast(1f), (size.height - 1.dp.toPx()).coerceAtLeast(1f)),
+                            cornerRadius = CornerRadius(pillRadiusPx, pillRadiusPx),
+                            style = Stroke(width = 1.dp.toPx()),
                         )
                     },
             )
@@ -357,6 +513,8 @@ fun GlassBottomDock(
                     val contentColor by animateColorAsState(
                         targetValue = if (isSelected) {
                             colorScheme.onSecondaryContainer
+                        } else if (valryColors.isDark) {
+                            colorScheme.onSurface.copy(alpha = 0.82f)
                         } else {
                             colorScheme.onSurfaceVariant
                         },

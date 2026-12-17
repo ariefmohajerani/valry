@@ -2,6 +2,7 @@ package com.valry.app.core.designsystem.theme
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -20,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import com.valry.app.core.designsystem.motion.MotionSpecs
@@ -30,6 +32,9 @@ private const val KEY_THEME_MODE = "theme_mode"
 private const val KEY_ACCENT_SEED = "accent_seed"
 private const val KEY_DISPLAY_NAME = "display_name"
 private const val KEY_HIDE_WALLET_BALANCE = "hide_wallet_balance"
+private const val KEY_GLASS_INTENSITY = "glass_intensity"
+
+const val DEFAULT_GLASS_INTENSITY = 0.78f
 
 @Immutable
 data class ValryUiPreferences(
@@ -38,6 +43,7 @@ data class ValryUiPreferences(
     val accentSeed: ValryAccentSeed = ValryAccentSeed.INDIGO,
     val displayName: String = "",
     val hideWalletBalance: Boolean = false,
+    val glassIntensity: Float = DEFAULT_GLASS_INTENSITY,
 )
 
 @Immutable
@@ -48,6 +54,7 @@ data class ValryPreferencesController(
     val onSelectAccentSeed: (ValryAccentSeed) -> Unit,
     val onUpdateDisplayName: (String) -> Unit,
     val onToggleHideWalletBalance: (Boolean) -> Unit,
+    val onUpdateGlassIntensity: (Float) -> Unit,
 )
 
 @Composable
@@ -66,6 +73,7 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
                 accentSeed = ValryAccentSeed.fromKey(prefs.getString(KEY_ACCENT_SEED, null)),
                 displayName = prefs.getString(KEY_DISPLAY_NAME, "").orEmpty(),
                 hideWalletBalance = prefs.getBoolean(KEY_HIDE_WALLET_BALANCE, false),
+                glassIntensity = prefs.getFloat(KEY_GLASS_INTENSITY, DEFAULT_GLASS_INTENSITY).coerceIn(0f, 1f),
             ),
         )
     }
@@ -93,6 +101,11 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
                 state = state.copy(hideWalletBalance = next)
                 prefs.edit { putBoolean(KEY_HIDE_WALLET_BALANCE, next) }
             },
+            onUpdateGlassIntensity = { next ->
+                val clamped = next.coerceIn(0f, 1f)
+                state = state.copy(glassIntensity = clamped)
+                prefs.edit { putFloat(KEY_GLASS_INTENSITY, clamped) }
+            },
         )
     }
 }
@@ -112,6 +125,17 @@ fun ValryTheme(
         ValryThemeMode.DARK -> true
     }
     val context = LocalContext.current
+    val baseConfig = LocalConfiguration.current
+    val themedConfiguration = remember(baseConfig, darkTheme) {
+        Configuration(baseConfig).apply {
+            val nightMask = if (darkTheme) {
+                Configuration.UI_MODE_NIGHT_YES
+            } else {
+                Configuration.UI_MODE_NIGHT_NO
+            }
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMask
+        }
+    }
     val rawColorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -131,6 +155,7 @@ fun ValryTheme(
     val numericTypography = ValryNumericTypography()
 
     CompositionLocalProvider(
+        LocalConfiguration provides themedConfiguration,
         LocalValryColors provides extendedColors,
         LocalValryNumericTypography provides numericTypography,
     ) {

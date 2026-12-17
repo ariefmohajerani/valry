@@ -122,6 +122,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.4.3",
+        title = "Dark Mode, Kontrol Liquid Glass & Animasi Hapus ke Tong Sampah",
+        notes = listOf(
+            "Memperbaiki background Tab Transaksi agar tetap gelap konsisten saat Mode Aplikasi Gelap aktif di sistem Terang.",
+            "Menyelaraskan mode malam dock Liquid Glass Haze 2.2.0 dengan tema aplikasi dan menambahkan slider plus preset Frosted, Seimbang, serta Crystal di Pengaturan.",
+            "Memperbaiki sensitivitas geser untuk hapus transaksi menjadi 68% lebar kartu disertai animasi tutup tong sampah terbuka dan kartu meluncur masuk ke tong sampah.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.4.2",
         title = "Pembaruan Langsung & Kunci Rilis Permanen",
         notes = listOf(
