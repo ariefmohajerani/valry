@@ -8,6 +8,7 @@ import com.valry.app.data.repository.CategoryRepository
 import com.valry.app.data.repository.TransactionRepository
 import com.valry.app.data.repository.WalletRepository
 import com.valry.app.domain.analytics.SpendingAnalyticsCalculator
+import com.valry.app.domain.model.AnalyticsFocusMode
 import com.valry.app.domain.model.AnalyticsPeriod
 import com.valry.app.domain.model.SpendingAnalytics
 import com.valry.app.domain.model.TransactionType
@@ -50,7 +51,9 @@ data class HomeUiState(
     val periodLabel: String = DateRangeHelper.formatMonthYear(YearMonth.now()),
     val canAdvanceMonth: Boolean = false,
     val focusType: TransactionType = TransactionType.EXPENSE,
+    val focusMode: AnalyticsFocusMode = AnalyticsFocusMode.EXPENSE,
     val selectedCategoryId: Long? = null,
+    val selectedTotalSliceType: TransactionType? = null,
     val totalWalletBalance: Long = 0L,
     val summary: CashflowSummary = CashflowSummary(),
     val analytics: SpendingAnalytics = SpendingAnalyticsCalculator.calculate(
@@ -59,6 +62,7 @@ data class HomeUiState(
         focusType = TransactionType.EXPENSE,
         startEpochDay = DateRangeHelper.monthBounds(YearMonth.now()).start,
         endEpochDay = DateRangeHelper.monthBounds(YearMonth.now()).endInclusive,
+        focusMode = AnalyticsFocusMode.EXPENSE,
     ),
     val hasAnyTransactionsInLedger: Boolean = false,
     val isLoading: Boolean = true,
@@ -74,8 +78,9 @@ class HomeViewModel @Inject constructor(
 
     private val selectedPeriod = MutableStateFlow(AnalyticsPeriod.MONTH)
     private val anchorMonth = MutableStateFlow(YearMonth.now())
-    private val focusType = MutableStateFlow(TransactionType.EXPENSE)
+    private val focusMode = MutableStateFlow(AnalyticsFocusMode.EXPENSE)
     private val selectedCategoryId = MutableStateFlow<Long?>(null)
+    private val selectedTotalSliceType = MutableStateFlow<TransactionType?>(null)
 
     init {
         viewModelScope.launch {
@@ -120,19 +125,21 @@ class HomeViewModel @Inject constructor(
 
     val uiState: StateFlow<HomeUiState> = combine(
         periodQueryFlow,
-        focusType,
+        focusMode,
         selectedCategoryId,
+        selectedTotalSliceType,
         periodTransactionsFlow,
         totalWalletBalanceFlow,
         hasAnyTransactionsFlow,
     ) { values ->
         val query = values[0] as HomePeriodQuery
-        val type = values[1] as TransactionType
+        val mode = values[1] as AnalyticsFocusMode
         val catId = values[2] as Long?
+        val totalSliceType = values[3] as TransactionType?
         @Suppress("UNCHECKED_CAST")
-        val transactions = values[3] as List<com.valry.app.domain.model.Transaction>
-        val totalBalance = values[4] as Long
-        val hasAny = values[5] as Boolean
+        val transactions = values[4] as List<com.valry.app.domain.model.Transaction>
+        val totalBalance = values[5] as Long
+        val hasAny = values[6] as Boolean
 
         val today = LocalDate.now()
         val currentMonth = YearMonth.now()
@@ -162,25 +169,30 @@ class HomeViewModel @Inject constructor(
             else -> 0f
         }
 
+        val resolvedFocusType = mode.toTransactionTypeOrNull() ?: TransactionType.EXPENSE
         val analytics = SpendingAnalyticsCalculator.calculate(
             transactions = transactions,
             period = query.period,
-            focusType = type,
+            focusType = resolvedFocusType,
             startEpochDay = query.startEpochDay,
             endEpochDay = query.endEpochDay,
+            focusMode = mode,
         )
 
         val validSelectedCategoryId = catId?.takeIf { id ->
             analytics.categorySlices.any { it.category.id == id }
         }
+        val validTotalSlice = if (mode == AnalyticsFocusMode.TOTAL) totalSliceType else null
 
         HomeUiState(
             period = query.period,
             anchorMonth = query.anchorMonth,
             periodLabel = query.label,
             canAdvanceMonth = query.anchorMonth.isBefore(currentMonth),
-            focusType = type,
+            focusType = resolvedFocusType,
+            focusMode = mode,
             selectedCategoryId = validSelectedCategoryId,
+            selectedTotalSliceType = validTotalSlice,
             totalWalletBalance = totalBalance,
             summary = CashflowSummary(
                 totalExpense = totalExpense,
@@ -202,18 +214,25 @@ class HomeViewModel @Inject constructor(
     fun selectPeriod(period: AnalyticsPeriod) {
         selectedPeriod.value = period
         selectedCategoryId.value = null
+        selectedTotalSliceType.value = null
+    }
+
+    fun selectFocusMode(mode: AnalyticsFocusMode) {
+        if (focusMode.value != mode) {
+            focusMode.value = mode
+            selectedCategoryId.value = null
+            selectedTotalSliceType.value = null
+        }
     }
 
     fun selectFocusType(type: TransactionType) {
-        if (focusType.value != type) {
-            focusType.value = type
-            selectedCategoryId.value = null
-        }
+        selectFocusMode(AnalyticsFocusMode.fromTransactionType(type))
     }
 
     fun previousMonth() {
         anchorMonth.value = anchorMonth.value.minusMonths(1)
         selectedCategoryId.value = null
+        selectedTotalSliceType.value = null
     }
 
     fun nextMonth() {
@@ -221,11 +240,16 @@ class HomeViewModel @Inject constructor(
         if (anchorMonth.value.isBefore(currentMonth)) {
             anchorMonth.value = anchorMonth.value.plusMonths(1)
             selectedCategoryId.value = null
+            selectedTotalSliceType.value = null
         }
     }
 
     fun toggleCategorySelection(categoryId: Long?) {
         selectedCategoryId.value = if (selectedCategoryId.value == categoryId) null else categoryId
+    }
+
+    fun toggleTotalSliceSelection(type: TransactionType?) {
+        selectedTotalSliceType.value = if (selectedTotalSliceType.value == type) null else type
     }
 
     fun loadSampleData() {

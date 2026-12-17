@@ -73,14 +73,18 @@ import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.FluidMorphSheet
+import com.valry.app.core.designsystem.component.formatInsufficientBalanceMessage
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.theme.ValryPreferencesController
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.i18n.localizedActionLabel
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.reminder.DailyReminderScheduler
+import com.valry.app.core.util.DateRangeHelper
+import com.valry.app.data.repository.AuthStage
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlannedBill
 import com.valry.app.domain.model.PlanningSection
@@ -105,12 +109,17 @@ import com.valry.app.ui.navigation.rememberTintedLiquidGlassStyle
 import com.valry.app.ui.navigation.resolveActionGlassSpec
 import com.valry.app.ui.planning.BillEditorSheet
 import com.valry.app.ui.planning.BudgetEditorSheet
+import com.valry.app.ui.planning.BudgetScopePickerSheet
+import com.valry.app.ui.planning.GoalColorPickerSheet
 import com.valry.app.ui.planning.GoalDepositSheet
 import com.valry.app.ui.planning.GoalEditorSheet
+import com.valry.app.ui.planning.GoalIconPickerSheet
+import com.valry.app.ui.planning.PlanningCategoryPickerSheet
 import com.valry.app.ui.planning.PlanningScreen
 import com.valry.app.ui.planning.PlanningViewModel
 import com.valry.app.ui.settings.AppUpdateSheet
 import com.valry.app.ui.settings.ChangelogSheet
+import com.valry.app.ui.settings.ClearTransactionsConfirmSheet
 import com.valry.app.ui.settings.DailyReminderSheet
 import com.valry.app.ui.settings.LanguageSettingsSheet
 import com.valry.app.ui.settings.LiquidGlassSettingsSheet
@@ -175,6 +184,13 @@ private enum class WalletStylePickerModal {
     ICON,
 }
 
+private enum class PlanningSubPickerModal {
+    BUDGET_SCOPE,
+    BILL_CATEGORY,
+    GOAL_COLOR,
+    GOAL_ICON,
+}
+
 private data class WalletTransferRequest(
     val initialFromWallet: Wallet?,
 )
@@ -198,6 +214,7 @@ private enum class SettingsModalSheet {
     LIQUID_GLASS,
     LANGUAGE,
     DAILY_REMINDER,
+    CLEAR_TRANSACTIONS_CONFIRM,
     APP_UPDATE,
     CHANGELOG,
     TERMS_OF_USE,
@@ -235,6 +252,9 @@ fun ValryRootScreen(
     val transactionSheetState by transactionSheetViewModel.uiState.collectAsStateWithLifecycle()
     val settingsUpdateState by settingsViewModel.updateState.collectAsStateWithLifecycle()
     val cloudSyncState by settingsViewModel.cloudSyncState.collectAsStateWithLifecycle()
+    val meSnapshot by settingsViewModel.meSnapshotState.collectAsStateWithLifecycle()
+    val isClearingTransactions by settingsViewModel.isClearingTransactions.collectAsStateWithLifecycle()
+    val authStage by settingsViewModel.authStage.collectAsStateWithLifecycle()
 
     val tabs = ValryTab.entries
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
@@ -298,6 +318,16 @@ fun ValryRootScreen(
     if (planningSheetRequest != null) {
         lastPlanningSheetRequest = planningSheetRequest
     }
+    var billEditorCategoryId by remember { mutableStateOf<Long?>(null) }
+    var goalEditorColorKey by remember { mutableStateOf("indigo") }
+    var goalEditorIconKey by remember { mutableStateOf("flag") }
+    var activePlanningPicker by remember { mutableStateOf<PlanningSubPickerModal?>(null) }
+    var lastPlanningPicker by remember { mutableStateOf<PlanningSubPickerModal?>(null) }
+    if (activePlanningPicker != null) {
+        lastPlanningPicker = activePlanningPicker
+    }
+    var planningPickerOriginBounds by remember { mutableStateOf<Rect?>(null) }
+    var planningPickerProgress by remember { mutableFloatStateOf(0f) }
 
     var showCategoryManagerSheet by remember { mutableStateOf(false) }
     var activeSettingsModal by remember { mutableStateOf<SettingsModalSheet?>(null) }
@@ -361,6 +391,7 @@ fun ValryRootScreen(
         activeWalletPicker != null ||
         walletTransferRequest != null ||
         planningSheetRequest != null ||
+        activePlanningPicker != null ||
         activeTransactionModal != null ||
         showCategoryManagerSheet ||
         activeSettingsModal != null
@@ -452,6 +483,18 @@ fun ValryRootScreen(
         secondaryOriginBounds = originBounds ?: contextualFabBounds.rect
         secondaryOriginColor = if (fromFab) primaryFabOriginColor else rowOriginColor
         secondaryOriginCorner = 22.dp
+        activePlanningPicker = null
+        when (request) {
+            is PlanningSheetRequest.Bill -> {
+                billEditorCategoryId = request.editingBill?.category?.id
+                    ?: planningState.expenseCategories.firstOrNull()?.id
+            }
+            is PlanningSheetRequest.Goal -> {
+                goalEditorColorKey = request.editingGoal?.colorKey ?: "indigo"
+                goalEditorIconKey = request.editingGoal?.iconKey ?: "flag"
+            }
+            else -> Unit
+        }
         planningSheetRequest = request
     }
 
@@ -524,6 +567,7 @@ fun ValryRootScreen(
                             tertiarySheetProgress,
                             transactionModalProgress,
                             walletPickerProgress,
+                            planningPickerProgress,
                         ).coerceIn(0f, 1f)
                         val stageScale = lerp(1f, 0.968f, topSheetProgress)
                         scaleX = stageScale
@@ -578,6 +622,10 @@ fun ValryRootScreen(
                         },
                         onAddFirstTransaction = ::openQuickAddFromCta,
                         modifier = pageModifier,
+                        onOpenTransactionsByType = { type ->
+                            transactionsViewModel.openWithTypeFilter(type)
+                            selectedTab = ValryTab.TRANSACTIONS
+                        },
                     )
 
                     ValryTab.TRANSACTIONS -> TransactionsScreen(
@@ -665,6 +713,8 @@ fun ValryRootScreen(
                         },
                         onShowMessage = ::showInfoSnackbar,
                         modifier = pageModifier,
+                        hideWalletBalance = prefs.hideWalletBalance,
+                        onToggleHideBalance = preferencesController.onToggleHideWalletBalance,
                     )
 
                     ValryTab.SETTINGS -> SettingsScreen(
@@ -682,6 +732,7 @@ fun ValryRootScreen(
                             secondaryOriginCorner = 24.dp
                             showCategoryManagerSheet = true
                         },
+                        onRequestClearTransactions = { bounds -> openSettingsSheet(SettingsModalSheet.CLEAR_TRANSACTIONS_CONFIRM, bounds) },
                         onOpenAppUpdate = { bounds ->
                             settingsViewModel.onUpdateSheetOpened()
                             openSettingsSheet(SettingsModalSheet.APP_UPDATE, bounds)
@@ -993,6 +1044,9 @@ fun ValryRootScreen(
             lastWalletEditorRequest?.let { req ->
                 WalletEditorSheet(
                     editingWallet = req.editingWallet,
+                    editingSummary = req.editingWallet?.let { w ->
+                        walletState.walletSummaries.firstOrNull { it.wallet.id == w.id }
+                    },
                     selectedColorKey = walletEditorColorKey,
                     selectedIconKey = walletEditorIconKey,
                     onOpenColorPicker = { bounds ->
@@ -1019,6 +1073,14 @@ fun ValryRootScreen(
                                     } else {
                                         lang.pick("Dompet \"$name\" diperbarui", "Wallet \"$name\" updated")
                                     },
+                                )
+                            },
+                            onRejected = { check ->
+                                showInfoSnackbar(
+                                    formatInsufficientBalanceMessage(
+                                        check = check,
+                                        isEnglish = lang == ValryLanguage.ENGLISH,
+                                    ),
                                 )
                             },
                         )
@@ -1070,6 +1132,7 @@ fun ValryRootScreen(
                 WalletTransferSheet(
                     wallets = activeWallets,
                     initialFromWallet = req.initialFromWallet,
+                    walletSummaries = walletState.walletSummaries,
                     onConfirmTransfer = { fromWallet, toWallet, amount, note, epochDay ->
                         walletViewModel.transferBetweenWallets(
                             fromWallet = fromWallet,
@@ -1083,6 +1146,14 @@ fun ValryRootScreen(
                                     lang.pick(
                                         "Transfer dari ${fromWallet.name} ke ${toWallet.name} dicatat",
                                         "Transfer from ${fromWallet.name} to ${toWallet.name} recorded",
+                                    ),
+                                )
+                            },
+                            onRejected = { check ->
+                                showInfoSnackbar(
+                                    formatInsufficientBalanceMessage(
+                                        check = check,
+                                        isEnglish = lang == ValryLanguage.ENGLISH,
                                     ),
                                 )
                             },
@@ -1102,21 +1173,29 @@ fun ValryRootScreen(
             },
             sheetContainerColor = sheetSurfaceColor,
             originCornerRadius = secondaryOriginCorner,
-            onDismissRequest = { planningSheetRequest = null },
-            onProgressChanged = { secondarySheetProgress = it },
+            onDismissRequest = {
+                activePlanningPicker = null
+                planningSheetRequest = null
+            },
+            onProgressChanged = { secondarySheetProgress = maxOf(it, planningPickerProgress) },
         ) {
             when (val req = lastPlanningSheetRequest) {
                 is PlanningSheetRequest.Budget -> BudgetEditorSheet(
-                    monthLabel = planningState.selectedMonthLabel,
+                    monthLabel = DateRangeHelper.formatMonthYear(planningState.selectedMonth, lang),
                     expenseCategories = planningState.expenseCategories,
-                    initialCategoryId = req.categoryId,
+                    selectedCategoryId = req.categoryId,
                     initialAmount = req.initialAmount,
                     existingBudgetId = req.existingBudgetId,
+                    onOpenScopePicker = { bounds ->
+                        planningPickerOriginBounds = bounds
+                        activePlanningPicker = PlanningSubPickerModal.BUDGET_SCOPE
+                    },
                     onSave = { categoryId, limit ->
                         planningViewModel.saveBudget(
                             categoryId = categoryId,
                             limitAmount = limit,
                             onSaved = {
+                                activePlanningPicker = null
                                 planningSheetRequest = null
                                 showInfoSnackbar(lang.pick("Anggaran disimpan", "Budget saved"))
                             },
@@ -1124,6 +1203,7 @@ fun ValryRootScreen(
                     },
                     onDelete = { budgetId ->
                         planningViewModel.deleteBudget(budgetId)
+                        activePlanningPicker = null
                         planningSheetRequest = null
                         showInfoSnackbar(lang.pick("Anggaran dihapus", "Budget deleted"))
                     },
@@ -1131,6 +1211,11 @@ fun ValryRootScreen(
                 is PlanningSheetRequest.Bill -> BillEditorSheet(
                     editingBill = req.editingBill,
                     expenseCategories = planningState.expenseCategories,
+                    selectedCategoryId = billEditorCategoryId,
+                    onOpenCategoryPicker = { bounds ->
+                        planningPickerOriginBounds = bounds
+                        activePlanningPicker = PlanningSubPickerModal.BILL_CATEGORY
+                    },
                     onSave = { title, amount, categoryId, dueEpochDay ->
                         planningViewModel.saveBill(
                             editingBill = req.editingBill,
@@ -1139,6 +1224,7 @@ fun ValryRootScreen(
                             categoryId = categoryId,
                             dueEpochDay = dueEpochDay,
                             onSaved = {
+                                activePlanningPicker = null
                                 planningSheetRequest = null
                                 showInfoSnackbar(lang.pick("Tagihan disimpan", "Bill saved"))
                             },
@@ -1146,12 +1232,23 @@ fun ValryRootScreen(
                     },
                     onDelete = { billId ->
                         planningViewModel.deleteBill(billId)
+                        activePlanningPicker = null
                         planningSheetRequest = null
                         showInfoSnackbar(lang.pick("Tagihan dihapus", "Bill deleted"))
                     },
                 )
                 is PlanningSheetRequest.Goal -> GoalEditorSheet(
                     editingGoal = req.editingGoal,
+                    selectedColorKey = goalEditorColorKey,
+                    selectedIconKey = goalEditorIconKey,
+                    onOpenColorPicker = { bounds ->
+                        planningPickerOriginBounds = bounds
+                        activePlanningPicker = PlanningSubPickerModal.GOAL_COLOR
+                    },
+                    onOpenIconPicker = { bounds ->
+                        planningPickerOriginBounds = bounds
+                        activePlanningPicker = PlanningSubPickerModal.GOAL_ICON
+                    },
                     onSave = { title, target, current, iconKey, colorKey ->
                         planningViewModel.saveGoal(
                             editingGoal = req.editingGoal,
@@ -1162,6 +1259,7 @@ fun ValryRootScreen(
                             colorKey = colorKey,
                             targetEpochDay = null,
                             onSaved = {
+                                activePlanningPicker = null
                                 planningSheetRequest = null
                                 showInfoSnackbar(lang.pick("Tujuan tabungan disimpan", "Saving goal saved"))
                             },
@@ -1169,6 +1267,7 @@ fun ValryRootScreen(
                     },
                     onDelete = { goalId ->
                         planningViewModel.deleteGoal(goalId)
+                        activePlanningPicker = null
                         planningSheetRequest = null
                         showInfoSnackbar(lang.pick("Tujuan dihapus", "Goal deleted"))
                     },
@@ -1180,6 +1279,7 @@ fun ValryRootScreen(
                             goalId = req.goal.id,
                             amount = added,
                             onSuccess = {
+                                activePlanningPicker = null
                                 planningSheetRequest = null
                                 showInfoSnackbar(
                                     lang.pick(
@@ -1189,6 +1289,73 @@ fun ValryRootScreen(
                                 )
                             },
                         )
+                    },
+                )
+                null -> Unit
+            }
+        }
+
+        FluidMorphSheet(
+            visible = activePlanningPicker != null,
+            originBoundsInRoot = planningPickerOriginBounds,
+            originContainerColor = chipIdleOriginColor,
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = 18.dp,
+            onDismissRequest = { activePlanningPicker = null },
+            onProgressChanged = { planningPickerProgress = it },
+        ) {
+            when (lastPlanningPicker) {
+                PlanningSubPickerModal.BUDGET_SCOPE -> {
+                    val activeBudgetReq = planningSheetRequest as? PlanningSheetRequest.Budget
+                    BudgetScopePickerSheet(
+                        expenseCategories = planningState.expenseCategories,
+                        selectedCategoryId = activeBudgetReq?.categoryId,
+                        onSelectCategoryId = { nextCatId ->
+                            val existingBudget = if (nextCatId == null) {
+                                null
+                            } else {
+                                planningState.budgetOverview.categoryBudgets.firstOrNull { it.category?.id == nextCatId }
+                            }
+                            val nextAmount = if (nextCatId == null) {
+                                planningState.budgetOverview.overallLimitAmount ?: 0L
+                            } else {
+                                existingBudget?.limitAmount ?: 0L
+                            }
+                            val nextExistingId = if (nextCatId == null) {
+                                planningState.budgetOverview.overallLimitId
+                            } else {
+                                existingBudget?.id
+                            }
+                            planningSheetRequest = PlanningSheetRequest.Budget(
+                                categoryId = nextCatId,
+                                initialAmount = nextAmount,
+                                existingBudgetId = nextExistingId,
+                            )
+                            activePlanningPicker = null
+                        },
+                    )
+                }
+                PlanningSubPickerModal.BILL_CATEGORY -> PlanningCategoryPickerSheet(
+                    expenseCategories = planningState.expenseCategories,
+                    selectedCategoryId = billEditorCategoryId,
+                    onSelectCategoryId = { nextCatId ->
+                        billEditorCategoryId = nextCatId
+                        activePlanningPicker = null
+                    },
+                )
+                PlanningSubPickerModal.GOAL_COLOR -> GoalColorPickerSheet(
+                    selectedColorKey = goalEditorColorKey,
+                    onSelectColorKey = { nextColor ->
+                        goalEditorColorKey = nextColor
+                        activePlanningPicker = null
+                    },
+                )
+                PlanningSubPickerModal.GOAL_ICON -> GoalIconPickerSheet(
+                    selectedColorKey = goalEditorColorKey,
+                    selectedIconKey = goalEditorIconKey,
+                    onSelectIconKey = { nextIcon ->
+                        goalEditorIconKey = nextIcon
+                        activePlanningPicker = null
                     },
                 )
                 null -> Unit
@@ -1238,7 +1405,11 @@ fun ValryRootScreen(
             originContainerColor = if (secondaryOriginColor == Color.Unspecified) rowOriginColor else secondaryOriginColor,
             sheetContainerColor = sheetSurfaceColor,
             originCornerRadius = secondaryOriginCorner,
-            onDismissRequest = { activeSettingsModal = null },
+            onDismissRequest = {
+                if (!isClearingTransactions) {
+                    activeSettingsModal = null
+                }
+            },
             onProgressChanged = { secondarySheetProgress = it },
         ) {
             when (lastSettingsModal) {
@@ -1273,15 +1444,16 @@ fun ValryRootScreen(
                 SettingsModalSheet.DAILY_REMINDER -> DailyReminderSheet(
                     enabled = prefs.dailyReminderEnabled,
                     hour = prefs.dailyReminderHour,
-                    onSaveReminder = { enabled, hour ->
-                        preferencesController.onUpdateDailyReminder(enabled, hour)
-                        DailyReminderScheduler.scheduleOrCancel(context, enabled, hour)
+                    minute = prefs.dailyReminderMinute,
+                    onSaveReminder = { enabled, hour, minute ->
+                        preferencesController.onUpdateDailyReminder(enabled, hour, minute)
+                        DailyReminderScheduler.scheduleOrCancel(context, enabled, hour, minute)
                         activeSettingsModal = null
                         showInfoSnackbar(
                             if (enabled) {
                                 lang.pick(
-                                    "Pengingat harian dijadwalkan pukul %02d:00".format(hour),
-                                    "Daily reminder scheduled at %02d:00".format(hour),
+                                    "Pengingat harian dijadwalkan pukul %02d:%02d".format(hour, minute),
+                                    "Daily reminder scheduled at %02d:%02d".format(hour, minute),
                                 )
                             } else {
                                 lang.pick("Pengingat harian dimatikan", "Daily reminder turned off")
@@ -1290,6 +1462,44 @@ fun ValryRootScreen(
                     },
                     onClose = { activeSettingsModal = null },
                 )
+                SettingsModalSheet.CLEAR_TRANSACTIONS_CONFIRM -> {
+                    val authProfile = (authStage as? AuthStage.Authenticated)?.profile
+                    val isLocalGuest = (authStage as? AuthStage.Authenticated)?.isLocalOfflineGuest == true
+                    val effectiveEmail = authProfile?.email?.ifBlank { prefs.accountEmail } ?: prefs.accountEmail
+                    val isSignedInToCloud = !isLocalGuest && effectiveEmail.isNotBlank()
+                    ClearTransactionsConfirmSheet(
+                        transactionCount = meSnapshot.totalTransactionsCount,
+                        accountEmail = effectiveEmail,
+                        isSignedInToCloud = isSignedInToCloud,
+                        isClearing = isClearingTransactions,
+                        onConfirmClear = {
+                            settingsViewModel.clearAllTransactions(
+                                onCleared = { count ->
+                                    activeSettingsModal = null
+                                    showInfoSnackbar(
+                                        lang.pick(
+                                            "$count data transaksi berhasil dihapus",
+                                            "$count transactions cleared",
+                                        ),
+                                    )
+                                },
+                                onError = {
+                                    showInfoSnackbar(
+                                        lang.pick(
+                                            "Gagal menghapus data transaksi. Coba lagi.",
+                                            "Failed to clear transaction data. Please try again.",
+                                        ),
+                                    )
+                                },
+                            )
+                        },
+                        onCancel = {
+                            if (!isClearingTransactions) {
+                                activeSettingsModal = null
+                            }
+                        },
+                    )
+                }
                 SettingsModalSheet.APP_UPDATE -> AppUpdateSheet(
                     state = settingsUpdateState,
                     onCheckUpdates = settingsViewModel::checkForUpdates,

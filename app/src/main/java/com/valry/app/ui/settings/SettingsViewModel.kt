@@ -49,6 +49,7 @@ data class MeFinancialSnapshot(
     val monthlyBudgetLimit: Long = 0L,
     val monthlyBudgetProgress: Float? = null,
     val activeGoalsCount: Int = 0,
+    val totalTransactionsCount: Int = 0,
 )
 
 object MeSnapshotCalculator {
@@ -105,6 +106,7 @@ object MeSnapshotCalculator {
             monthlyBudgetLimit = budgetOverview.totalBudget,
             monthlyBudgetProgress = if (budgetOverview.totalBudget > 0L) budgetOverview.progress else null,
             activeGoalsCount = activeGoalsCount,
+            totalTransactionsCount = transactions.size,
         )
     }
 }
@@ -155,6 +157,9 @@ class SettingsViewModel @Inject constructor(
     private val _updateState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
     val updateState: StateFlow<AppUpdateUiState> = _updateState.asStateFlow()
 
+    private val _isClearingTransactions = MutableStateFlow(false)
+    val isClearingTransactions: StateFlow<Boolean> = _isClearingTransactions.asStateFlow()
+
     val cloudSyncState: StateFlow<CloudSyncUiState> = cloudSyncManager.syncUiState
     val authStage: StateFlow<AuthStage> = authRepository.authStage
 
@@ -191,6 +196,26 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun exportTransactionsCsv(): String {
         return transactionRepository.exportCsvContent()
+    }
+
+    fun clearAllTransactions(
+        onCleared: (Int) -> Unit,
+        onError: () -> Unit,
+    ) {
+        if (_isClearingTransactions.value) return
+        viewModelScope.launch {
+            _isClearingTransactions.value = true
+            try {
+                val count = transactionRepository.clearAllTransactions()
+                onCleared(count)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                onError()
+            } finally {
+                _isClearingTransactions.value = false
+            }
+        }
     }
 
     fun onUpdateSheetOpened() {

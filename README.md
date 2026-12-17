@@ -16,8 +16,8 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
 
 - **Merged Beranda & Analytics (`HomeScreen`)**
   - Time-aware bilingual greeting (`Selamat pagi/siang/sore/malam` or `Good morning/afternoon/evening`) paired with an animated `PrivacyEyeToggleButton` that blinks and rolls every Rupiah metric and chart figure (`CashflowSummaryHeader`, `WalletOverviewBanner`, `SpendingTrendChart`, `CategoryBreakdownCard`), plus the synced Gmail profile photo shortcut to Tab `Me`.
-  - Scroll-reactive monthly cashflow header (`CashflowSummaryHeader`) that collapses smoothly into `PinnedCashflowStickyHeader`, paired with period switchers (`7 Hari / Bulan Ini / 3 Bulan`), Cubic Bezier **Spending Trend Chart** with scrubbing bead, and **Category Breakdown Donut** with quick drill-down to `Transaksi`.
-  - Morphing Speed-Dial `+` Glass FAB that springs staggered `Pemasukan` / `Pengeluaran` child FABs straight into `AddEditTransactionSheet` with native system numeric keyboard input (`NativeAmountInputCard` with `KeyboardType.Number`), quick-increment Rupiah chips, and compact Category/Wallet picker sheets.
+  - Scroll-reactive monthly cashflow header (`CashflowSummaryHeader`) that collapses smoothly into `PinnedCashflowStickyHeader`, paired with period switchers (`7 Hari / Bulan Ini / 3 Bulan`) and a 3-way focus switcher (**`Pengeluaran` | `Pemasukan` | `Total`**) offering both single-focus breakdowns and a **Total (`Income + Expenses`) dual-line chart + 2-slice Income vs Expenses donut** with quick drill-down to `Transaksi`.
+  - Morphing Speed-Dial `+` Glass FAB that springs staggered `Pemasukan` / `Pengeluaran` child FABs straight into `AddEditTransactionSheet` with native system numeric keyboard input (`NativeAmountInputCard` with `KeyboardType.Number`), live non-negative wallet balance guard (`InsufficientBalanceBanner`), quick-increment Rupiah chips, and compact Category/Wallet picker sheets.
 
 - **Searchable Transaction History (`TransactionsScreen`)**
   - Daily grouped transaction list with symmetrical Emerald `positive` income and Coral-Clay `negative` expense nominals.
@@ -25,24 +25,23 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
   - Scroll-aware Liquid Glass floating `"Search"` pill anchored above the Liquid Glass dock (hides during scroll and reappears 0.8s after idle) that morphs into a focused search sheet.
   - Intentional 68%-threshold swipe-to-delete with hinged trash lid animation, card-into-bin swallow choreography, undo snackbar, and container-transform edit sheet (`AddEditTransactionSheet`).
 
-- **Multi-Wallet Management (`WalletScreen`)**
-  - Track cash, bank accounts, and e-wallets (`Tunai`, `Rekening Bank`, `E-Wallet`, or custom wallets) with a `"Total Saldo"` hero card and animated balance privacy toggle (`PrivacyEyeToggleButton`, `AnimatedHeroAmount`, and `PrivacyAnimatedText`) matching `Beranda`.
-  - Streamlined `WalletEditorSheet` featuring native system numeric keyboard input and grouped 2-column `Warna Dompet` & `Ikon Dompet` picker cards opening dedicated `FluidMorphSheet` pickers, plus `WalletTransferSheet` for transfers between wallets.
+- **Multi-Wallet Management & Non-Negative Balance Guard (`WalletScreen`)**
+  - Track cash, bank accounts, and e-wallets (`Tunai`, `Rekening Bank`, `E-Wallet`, or custom wallets) with a `"Total Saldo"` hero card, animated balance privacy toggle (`PrivacyEyeToggleButton`, `AnimatedHeroAmount`, and `PrivacyAnimatedText`) matching `Beranda`, and `WalletBalanceValidator` preventing any transaction, transfer, bill payment, or initial balance edit from dropping a wallet below `Rp 0`.
+  - Streamlined `WalletEditorSheet` and `WalletTransferSheet` featuring native system numeric keyboard input (`NativeAmountInputCard`), live shortfall banners, and grouped 2-column `Warna Dompet` & `Ikon Dompet` picker cards opening dedicated `FluidMorphSheet` pickers.
 
-- **Financial Planning (`PlanningScreen`)**
-  - **Anggaran**: Overall monthly and per-category expense budgets tracked live against transactions (`BudgetEditorSheet`).
-  - **Tagihan**: Scheduled monthly bills with one-tap `"Tandai Lunas"` logging directly into your active wallet (`BillEditorSheet`).
-  - **Tujuan**: Savings goals with live progress tracking and quick contribution deposits (`GoalEditorSheet`, `GoalDepositSheet`).
+- **Financial Planning (`PlanningScreen`, `PlanningSheets`)**
+  - Harmonized M3 + Liquid Glass Planning workspace with directional spring transitions between **Anggaran**, **Tagihan**, and **Tujuan**, tonal month selector, and synchronized global `PrivacyEyeToggleButton` masking across all budgets, bills, and savings goals.
+  - Native system numeric keyboard input (`NativeAmountInputCard`) across all Planning modals (`BudgetEditorSheet`, `BillEditorSheet`, `GoalEditorSheet`, `GoalDepositSheet`), paired with `FluidMorphSheet` pickers for budget scope, bill categories, goal colors, and goal icons plus non-negative wallet guard when marking bills paid.
 
 - **Upgraded Tab `Me` (`SettingsScreen`, `SettingsSheets`)**
   - Account & Cloud Sync status hero card displaying live sync state, offline queue count, manual Sync trigger, and editable nickname backed by Gmail photo.
   - **Ringkasan Finansialku**: Live Net Worth (respecting privacy mask), monthly Savings Rate, consecutive daily Logging Streak, monthly active logging days, and one-tap Planning shortcut.
-  - **Kebiasaan & Privasi**: `Sembunyikan Saldo Saat Buka` auto-hide switch and daily logging reminder scheduler (`DailyReminderSheet` + `DailyReminderScheduler` via `AlarmManager` & system notifications).
-  - Clean connected preference rows opening focused sheets for **Tema & Warna**, **Efek Liquid Glass**, live **Bahasa** switching (`Bahasa Indonesia` & `English`), **Kelola Kategori**, **Ekspor Transaksi ke CSV**, **Periksa Pembaruan** (GitHub Releases APK updater), **Catatan Rilis**, **Terms of Use**, **Privacy Policy**, and **Sign Out**.
+  - **Kebiasaan & Privasi**: `Sembunyikan Saldo Saat Buka` auto-hide switch and daily logging reminder scheduler (`DailyReminderSheet` + `DailyReminderScheduler` supporting any custom 24-hour `HH:mm` time via dial/keyboard `TimePicker` plus 3 quick templates `08:00`, `13:00`, `20:30`).
+  - Clean connected preference rows opening focused sheets for **Tema & Warna**, **Efek Liquid Glass**, live **Bahasa** switching (`Bahasa Indonesia` & `English`), **Kelola Kategori**, **Ekspor Transaksi ke CSV**, **Hapus Data Transaksi** (clear all local & Cloud Firestore transactions while keeping wallets, categories, budgets, and goals), **Periksa Pembaruan** (GitHub Releases APK updater), **Catatan Rilis**, **Terms of Use**, **Privacy Policy**, and **Sign Out**.
 
 - **Offline-First Storage, Outbox Cloud Sync & Adaptive High Refresh Rate**
   - Signed-in sessions launch immediately (0ms wait) from **Room** SQLite (`Schema v3` + `MIGRATION_2_3`) and Firestore offline cache (`PersistentCacheSettings`) using non-deleting upserts that keep local foreign keys intact.
-  - Any creates, updates, or deletes made offline enqueue safely in `PendingSyncEntity` and flush automatically in foreign-key order to Cloud Firestore on project `valry-9ea7c` as soon as connectivity returns.
+  - Any creates, updates, or deletes made offline enqueue safely in `PendingSyncEntity` and flush automatically in foreign-key order (with `WriteBatch` delete batching) to Cloud Firestore on project `valry-9ea7c` as soon as connectivity returns.
   - Zero third-party ads or analytics trackers.
   - `AdaptiveRefreshRateManager` dynamically unlocks 90Hz / 120Hz / 144Hz / LTPO display modes matching device settings and Android 15+ touch frame-rate boost while stepping down cleanly when Battery Saver or a 60Hz cap is active.
 
@@ -76,8 +75,8 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Me > Periksa Pembaruan** (available in `v1.4.2+`).
-2. Download **`valry-v1.6.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
-3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.0`, and `v1.6.1`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
+2. Download **`valry-v1.7.0.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.x`, and `v1.7.0`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 
 ### Option 2: Build from Source

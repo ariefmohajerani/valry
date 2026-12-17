@@ -3,6 +3,7 @@ package com.valry.app.ui.planning
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valry.app.core.designsystem.component.formatInsufficientBalanceMessage
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.data.repository.CategoryRepository
 import com.valry.app.data.repository.PlanningRepository
@@ -14,12 +15,16 @@ import com.valry.app.domain.model.PlanningSection
 import com.valry.app.domain.model.SavingGoal
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
+import com.valry.app.domain.wallet.BalanceRejectionReason
+import com.valry.app.domain.wallet.WalletBalanceCheck
+import com.valry.app.domain.wallet.WalletBalanceValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -170,15 +175,36 @@ class PlanningViewModel @Inject constructor(
     fun toggleBillPaid(
         bill: PlannedBill,
         walletId: Long?,
+        isEnglish: Boolean = false,
         onMessage: (String) -> Unit,
     ) {
         viewModelScope.launch {
             if (bill.isPaid) {
                 planningRepository.markBillUnpaid(bill)
-                onMessage("Status tagihan \"${bill.title}\" diubah ke belum bayar")
+                onMessage(
+                    if (isEnglish) "Bill \"${bill.title}\" marked as unpaid"
+                    else "Status tagihan \"${bill.title}\" diubah ke belum bayar",
+                )
             } else {
-                planningRepository.markBillPaid(bill, walletId)
-                onMessage("Tagihan \"${bill.title}\" ditandai lunas dan dicatat ke transaksi")
+                val summaries = walletRepository.observeWalletSummaries().first()
+                val resolvedWalletId = walletId ?: summaries.firstOrNull()?.wallet?.id
+                val walletSummary = resolvedWalletId?.let { id ->
+                    summaries.firstOrNull { it.wallet.id == id }
+                }
+                val balanceCheck = WalletBalanceValidator.validateExpense(
+                    walletSummary = walletSummary,
+                    amount = bill.amount,
+                    reason = BalanceRejectionReason.BILL_PAYMENT_OUTFLOW,
+                )
+                if (balanceCheck is WalletBalanceCheck.InsufficientBalance) {
+                    onMessage(formatInsufficientBalanceMessage(balanceCheck, isEnglish = isEnglish))
+                    return@launch
+                }
+                planningRepository.markBillPaid(bill, resolvedWalletId)
+                onMessage(
+                    if (isEnglish) "Bill \"${bill.title}\" marked as paid and logged"
+                    else "Tagihan \"${bill.title}\" ditandai lunas dan dicatat ke transaksi",
+                )
             }
         }
     }

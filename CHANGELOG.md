@@ -2,6 +2,20 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.7.0] - 2026-12-17
+
+### Added
+- **Non-Negative Wallet Balance Guard (`WalletBalanceValidator`, `InsufficientBalanceBanner`, `TransactionSheetViewModel`, `WalletViewModel`, `PlanningViewModel`)**: Enforces a zero-floor balance rule across new/edited transactions (`validateTransactionUpsert`), inter-wallet transfers (`validateTransfer`), scheduled bill payments (`toggleBillPaid`), and lowered wallet starting balances (`validateInitialBalanceUpdate`). Forms disable submission live and surface a localized shortfall warning card explaining available funds and deficit.
+- **`Total = Income + Expenses` Mode in `Beranda` Analytics (`AnalyticsFocusMode`, `SpendingAnalyticsCalculator`, `SpendingTrendChart`, `CategoryBreakdownCard`, `HomeScreen`)**: Added a 3-way focus switcher (`Pengeluaran | Pemasukan | Total` / `Expenses | Income | Total`) rendering **2 smooth daily curves (`Income` + `Expense`)** with dual animated scrubbing beads and a combined daily summary pill in `SpendingTrendChart`, plus a **2-slice Income vs Expenses Donut** with center combined Total in `CategoryBreakdownCard` and quick history drill-down (`TransactionsViewModel.openWithTypeFilter`).
+- **Custom `HH:mm` Daily Reminder Picker & Quick Presets (`Theme.kt`, `DailyReminderScheduler`, `SettingsScreen`, `SettingsSheets`)**: Widened reminder scheduling to all 24 hours + 0..59 minutes (`dailyReminderMinute`), adding a Material 3 `TimePicker` / `TimeInput` modal dialog alongside **3 quick presets (`08:00`, `13:00`, `20:30`)**.
+- **Clear Transaction Data Option in Tab `Me` (`SettingsScreen`, `SettingsSheets`, `SettingsViewModel`, `TransactionRepository`)**: Added `Hapus Data Transaksi` / `Clear Transaction Data` under `Manajemen data` (`Data management`) in Tab `Me` with a live transaction count subtitle and container-transform confirmation sheet (`ClearTransactionsConfirmSheet`), clearing all transactions locally and queueing batched Cloud Firestore deletes + paid-bill unlinking while preserving wallets, custom categories, budgets, and saving goals.
+
+### Changed
+- **Harmonized Tab `Perencanaan` (`PlanningScreen`, `PlanningSheets`)**: Upgraded all 4 Planning modal sheets (`BudgetEditorSheet`, `BillEditorSheet`, `GoalEditorSheet`, `GoalDepositSheet`) plus `WalletTransferSheet` from embedded custom keypads to native system `KeyboardType.Number` input cards (`NativeAmountInputCard`), grouped scope/category/color/icon selectors into `FluidMorphSheet` pickers (`BudgetScopePickerSheet`, `PlanningCategoryPickerSheet`, `GoalColorPickerSheet`, `GoalIconPickerSheet`), added directional spring `AnimatedContent` section transitions across `Budgets | Bills | Goals`, and wired global `hideWalletBalance` privacy eye masking across all Planning amounts.
+
+### Improved
+- **Atomic Sync Outbox Deletes & Pull Locking (`CloudSyncManager`, `TransactionRepository`)**: Batched Firestore document deletes via `WriteBatch` chunks (up to 400 per commit) inside `flushPendingLocked` and moved `pendingSyncDao` lookups inside `database.withTransaction` in `pullAllFromCloudLocked` and snapshot listeners to avoid outbox races during bulk clears.
+
 ## [v1.6.1] - 2026-12-17
 
 ### Fixed

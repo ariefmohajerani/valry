@@ -49,6 +49,7 @@ import java.time.LocalDate
 fun WalletTransferSheet(
     wallets: List<Wallet>,
     initialFromWallet: Wallet?,
+    walletSummaries: List<com.valry.app.domain.model.WalletSummary> = emptyList(),
     onConfirmTransfer: (fromWallet: Wallet, toWallet: Wallet, amount: Long, note: String, epochDay: Long) -> Unit,
 ) {
     if (wallets.size < 2) return
@@ -62,7 +63,15 @@ fun WalletTransferSheet(
 
     val fromWallet = wallets.firstOrNull { it.id == fromId } ?: wallets.first()
     val toWallet = wallets.firstOrNull { it.id == toId } ?: wallets.first { it.id != fromWallet.id }
-    val canConfirm = fromWallet.id != toWallet.id && amount > 0L
+    val fromSummary = walletSummaries.firstOrNull { it.wallet.id == fromWallet.id }
+    val balanceCheck = com.valry.app.domain.wallet.WalletBalanceValidator.validateTransfer(
+        fromWalletSummary = fromSummary,
+        toWalletId = toWallet.id,
+        amount = amount,
+    )
+    val canConfirm = fromWallet.id != toWallet.id &&
+        amount > 0L &&
+        balanceCheck is com.valry.app.domain.wallet.WalletBalanceCheck.Valid
 
     Column(
         modifier = Modifier
@@ -79,11 +88,27 @@ fun WalletTransferSheet(
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = tr("Dari Dompet", "From Wallet"),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = tr("Dari Dompet", "From Wallet"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (fromSummary != null) {
+                    Text(
+                        text = tr(
+                            "Saldo: ${CurrencyFormatter.formatRupiah(fromSummary.currentBalance)}",
+                            "Balance: ${CurrencyFormatter.formatRupiah(fromSummary.currentBalance)}",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(horizontal = 2.dp),
@@ -123,26 +148,19 @@ fun WalletTransferSheet(
             }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                FluidCurrencyDisplay(
-                    amount = amount,
-                    formattedText = CurrencyFormatter.formatRupiah(amount),
-                    style = ValryThemeTokens.numeric.displayHero,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlignCenter = true,
-                )
-            }
-        }
+        com.valry.app.core.designsystem.component.NativeAmountInputCard(
+            amount = amount,
+            onAmountChange = { amount = it },
+            label = tr("Nominal Transfer", "Transfer Amount"),
+            amountColor = when {
+                balanceCheck is com.valry.app.domain.wallet.WalletBalanceCheck.InsufficientBalance ->
+                    MaterialTheme.colorScheme.error
+                amount > 0L -> MaterialTheme.colorScheme.onSurface
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            autoFocusOnAppear = false,
+            showQuickIncrements = true,
+        )
 
         OutlinedTextField(
             value = note,
@@ -158,15 +176,9 @@ fun WalletTransferSheet(
             ),
         )
 
-        TactileAmountKeypad(
-            onDigitTap = { digit -> amount = KeypadInputReducer.appendDigit(amount, digit) },
-            onTripleZeroTap = { amount = KeypadInputReducer.appendTripleZero(amount) },
-            onBackspaceTap = { amount = KeypadInputReducer.backspace(amount) },
-            onClearAmount = { amount = 0L },
-            onQuickIncrementTap = { inc -> amount = KeypadInputReducer.addIncrement(amount, inc) },
+        com.valry.app.core.designsystem.component.InsufficientBalanceBanner(
+            check = balanceCheck,
         )
-
-        Spacer(modifier = Modifier.height(2.dp))
 
         Button(
             onClick = {

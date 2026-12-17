@@ -146,4 +146,63 @@ class SpendingAnalyticsCalculatorTest {
         assertEquals(2, foodSlice.transactionCount)
         assertEquals(200_000L, foodSlice.amount)
     }
+
+    @Test
+    fun calculate_totalFocusMode_populatesDualDailySeriesAndCombinedTotal() {
+        val day1 = LocalDate.of(2026, 12, 10).toEpochDay()
+        val day2 = LocalDate.of(2026, 12, 11).toEpochDay()
+
+        val txs = listOf(
+            Transaction(
+                id = 10L,
+                amount = 1_500_000L,
+                type = TransactionType.INCOME,
+                category = catSalary,
+                note = "Gaji",
+                epochDay = day1,
+                createdAtMillis = 1L,
+            ),
+            Transaction(
+                id = 11L,
+                amount = 250_000L,
+                type = TransactionType.EXPENSE,
+                category = catFood,
+                note = "Makan",
+                epochDay = day1,
+                createdAtMillis = 2L,
+            ),
+            Transaction(
+                id = 12L,
+                amount = 100_000L,
+                type = TransactionType.EXPENSE,
+                category = catCoffee,
+                note = "Kopi",
+                epochDay = day2,
+                createdAtMillis = 3L,
+            ),
+        )
+
+        val totalResult = SpendingAnalyticsCalculator.calculate(
+            transactions = txs,
+            period = AnalyticsPeriod.SEVEN_DAYS,
+            focusType = TransactionType.EXPENSE,
+            startEpochDay = day1,
+            endEpochDay = day2,
+            todayEpochDay = day2,
+            focusMode = com.valry.app.domain.model.AnalyticsFocusMode.TOTAL,
+        )
+
+        assertEquals(com.valry.app.domain.model.AnalyticsFocusMode.TOTAL, totalResult.focusMode)
+        assertEquals(1_500_000L, totalResult.totalIncome)
+        assertEquals(350_000L, totalResult.totalExpense)
+        assertEquals(1_850_000L, totalResult.combinedTotal)
+        assertEquals(1_850_000L, totalResult.focusedTotal)
+        assertEquals(1_500_000L, totalResult.dailySeries[0].incomeAmount)
+        assertEquals(250_000L, totalResult.dailySeries[0].expenseAmount)
+        assertEquals(1_750_000L, totalResult.dailySeries[0].combinedTotal)
+        assertEquals(0L, totalResult.dailySeries[1].incomeAmount)
+        assertEquals(100_000L, totalResult.dailySeries[1].expenseAmount)
+        assertEquals(day1, totalResult.peakDay?.epochDay)
+        assertTrue(totalResult.categorySlices.isEmpty())
+    }
 }

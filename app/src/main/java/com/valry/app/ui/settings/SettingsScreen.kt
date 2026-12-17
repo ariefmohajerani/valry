@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
@@ -120,6 +121,7 @@ fun SettingsScreen(
     onOpenGlassSettings: (Rect?) -> Unit,
     onOpenLanguageSettings: (Rect?) -> Unit,
     onOpenCategories: (Rect?) -> Unit,
+    onRequestClearTransactions: (Rect?) -> Unit,
     onOpenAppUpdate: (Rect?) -> Unit,
     onOpenChangelog: (Rect?) -> Unit,
     onOpenTermsOfUse: (Rect?) -> Unit,
@@ -176,6 +178,7 @@ fun SettingsScreen(
     val glassBounds = remember { BoundsHolder() }
     val languageBounds = remember { BoundsHolder() }
     val categoryBounds = remember { BoundsHolder() }
+    val clearTransactionsBounds = remember { BoundsHolder() }
     val updateBounds = remember { BoundsHolder() }
     val changelogBounds = remember { BoundsHolder() }
     val termsBounds = remember { BoundsHolder() }
@@ -598,8 +601,14 @@ fun SettingsScreen(
                         title = tr("Pengingat Catat Harian", "Daily Ledger Reminder"),
                         subtitle = if (prefs.dailyReminderEnabled) {
                             tr(
-                                "Aktif · Setiap hari pukul %02d:00".format(prefs.dailyReminderHour),
-                                "Active · Daily at %02d:00".format(prefs.dailyReminderHour),
+                                "Aktif · Setiap hari pukul %02d:%02d".format(
+                                    prefs.dailyReminderHour,
+                                    prefs.dailyReminderMinute,
+                                ),
+                                "Active · Daily at %02d:%02d".format(
+                                    prefs.dailyReminderHour,
+                                    prefs.dailyReminderMinute,
+                                ),
                             )
                         } else {
                             tr("Nonaktif · Atur pengingat harianmu", "Off · Set a gentle daily nudge")
@@ -693,7 +702,7 @@ fun SettingsScreen(
                             "Tambah, ubah, atau arsipkan kategori transaksi",
                             "Add, edit, or archive transaction categories",
                         ),
-                        containerShape = groupedItemShape(0, 2, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(0, 3, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                         onClick = { onOpenCategories(categoryBounds.rect) },
@@ -706,7 +715,7 @@ fun SettingsScreen(
                             "Simpan seluruh catatan ke berkas spreadsheet",
                             "Save your ledger entries to a spreadsheet file",
                         ),
-                        containerShape = groupedItemShape(1, 2, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(1, 3, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = {
@@ -714,6 +723,26 @@ fun SettingsScreen(
                             val fileName = "$prefix-${LocalDate.now()}.csv"
                             csvLauncher.launch(fileName)
                         },
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Rounded.DeleteSweep,
+                        title = tr("Hapus Data Transaksi", "Clear Transaction Data"),
+                        subtitle = if (meSnapshot.totalTransactionsCount > 0) {
+                            tr(
+                                "Kosongkan seluruh ${meSnapshot.totalTransactionsCount} catatan pemasukan & pengeluaran",
+                                "Remove all ${meSnapshot.totalTransactionsCount} income & expense entries",
+                            )
+                        } else {
+                            tr(
+                                "Belum ada catatan transaksi tersimpan",
+                                "No transaction entries recorded",
+                            )
+                        },
+                        containerShape = groupedItemShape(2, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = valryColors.negativeContainer,
+                        iconTint = valryColors.negative,
+                        onClick = { onRequestClearTransactions(clearTransactionsBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { clearTransactionsBounds.rect = it.boundsInRoot() },
                     )
                 }
             }

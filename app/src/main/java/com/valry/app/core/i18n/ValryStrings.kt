@@ -6,6 +6,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.valry.app.core.designsystem.icon.CategoryIconOption
 import com.valry.app.core.designsystem.theme.ValryThemeMode
 import com.valry.app.core.util.DateRangeHelper
+import com.valry.app.domain.model.AnalyticsFocusMode
 import com.valry.app.domain.model.AnalyticsPeriod
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlanningSection
@@ -56,6 +57,18 @@ fun TransactionType.localizedLabel(lang: ValryLanguage): String = when (this) {
 fun TransactionType.shortFocusLabel(lang: ValryLanguage): String = when (this) {
     TransactionType.EXPENSE -> lang.pick("Keluar", "Expense")
     TransactionType.INCOME -> lang.pick("Masuk", "Income")
+}
+
+fun AnalyticsFocusMode.localizedLabel(lang: ValryLanguage): String = when (this) {
+    AnalyticsFocusMode.EXPENSE -> lang.pick("Pengeluaran", "Expenses")
+    AnalyticsFocusMode.INCOME -> lang.pick("Pemasukan", "Income")
+    AnalyticsFocusMode.TOTAL -> "Total"
+}
+
+fun AnalyticsFocusMode.shortFocusLabel(lang: ValryLanguage): String = when (this) {
+    AnalyticsFocusMode.EXPENSE -> lang.pick("Keluar", "Expense")
+    AnalyticsFocusMode.INCOME -> lang.pick("Masuk", "Income")
+    AnalyticsFocusMode.TOTAL -> "Total"
 }
 
 fun AnalyticsPeriod.localizedLabel(lang: ValryLanguage): String = when (this) {

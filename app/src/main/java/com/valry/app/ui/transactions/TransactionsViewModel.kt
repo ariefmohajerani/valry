@@ -92,6 +92,12 @@ class TransactionsViewModel @Inject constructor(
         initialValue = TransactionsUiState(),
     )
 
+    fun openWithTypeFilter(type: TransactionType) {
+        criteria.value = TransactionFilterCriteria(
+            typeFilter = type,
+        )
+    }
+
     fun applyTypeAndSort(
         typeFilter: TransactionType?,
         sortOrder: TransactionSortOrder,

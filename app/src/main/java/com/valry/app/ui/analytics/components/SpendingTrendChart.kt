@@ -12,6 +12,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +22,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -58,6 +63,7 @@ import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
+import com.valry.app.domain.model.AnalyticsFocusMode
 import com.valry.app.domain.model.DailySpendPoint
 import com.valry.app.domain.model.TransactionType
 import kotlin.math.floor
@@ -73,6 +79,7 @@ fun SpendingTrendChart(
     accentColor: Color,
     modifier: Modifier = Modifier,
     hideAmounts: Boolean = false,
+    focusMode: AnalyticsFocusMode = AnalyticsFocusMode.fromTransactionType(focusType),
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
@@ -80,8 +87,11 @@ fun SpendingTrendChart(
     val textMeasurer = rememberTextMeasurer()
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val isTotalMode = focusMode == AnalyticsFocusMode.TOTAL
+    val incomeLineColor = valryColors.positive
+    val expenseLineColor = valryColors.negative
 
-    var scrubbedIndex by remember(points) { mutableStateOf<Int?>(null) }
+    var scrubbedIndex by remember(points, focusMode) { mutableStateOf<Int?>(null) }
 
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val animProgress = remember { Animatable(0f) }
@@ -126,8 +136,16 @@ fun SpendingTrendChart(
         }
     }
 
-    val maxPointAmount = points.maxOfOrNull { it.amount } ?: 0L
-    val chartMax = maxOf(maxPointAmount, dailyAverage, 10_000L)
+    val maxPointAmount = if (isTotalMode) {
+        points.maxOfOrNull { maxOf(it.incomeAmount, it.expenseAmount) } ?: 0L
+    } else {
+        points.maxOfOrNull { it.amount } ?: 0L
+    }
+    val chartMax = if (isTotalMode) {
+        maxOf(maxPointAmount, 10_000L)
+    } else {
+        maxOf(maxPointAmount, dailyAverage, 10_000L)
+    }
 
     val axisTextStyle = MaterialTheme.typography.labelSmall.copy(
         fontFeatureSettings = "tnum",
@@ -135,6 +153,7 @@ fun SpendingTrendChart(
     )
     val labelMutedColor = MaterialTheme.colorScheme.onSurfaceVariant
     val surfaceBgColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val outlineGuideColor = MaterialTheme.colorScheme.outline
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -153,10 +172,10 @@ fun SpendingTrendChart(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (focusType == TransactionType.EXPENSE) {
-                            tr("Tren Pengeluaran Harian", "Daily Expense Trend")
-                        } else {
-                            tr("Tren Pemasukan Harian", "Daily Income Trend")
+                        text = when (focusMode) {
+                            AnalyticsFocusMode.EXPENSE -> tr("Tren Pengeluaran Harian", "Daily Expense Trend")
+                            AnalyticsFocusMode.INCOME -> tr("Tren Pemasukan Harian", "Daily Income Trend")
+                            AnalyticsFocusMode.TOTAL -> tr("Tren Pemasukan & Pengeluaran", "Income & Expense Trend")
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -179,13 +198,32 @@ fun SpendingTrendChart(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         PrivacyAnimatedText(
-                            visibleText = CurrencyFormatter.formatCompactRupiah(peakDay.amount),
+                            visibleText = CurrencyFormatter.formatCompactRupiah(
+                                if (isTotalMode) peakDay.combinedTotal else peakDay.amount,
+                            ),
                             hiddenText = "••••",
                             isHidden = hideAmounts,
                             style = numericType.titleMetric,
-                            color = accentColor,
+                            color = if (isTotalMode) MaterialTheme.colorScheme.primary else accentColor,
                         )
                     }
+                }
+            }
+
+            if (isTotalMode) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ChartLegendDot(
+                        color = incomeLineColor,
+                        label = tr("Pemasukan", "Income"),
+                    )
+                    ChartLegendDot(
+                        color = expenseLineColor,
+                        label = tr("Pengeluaran", "Expenses"),
+                    )
                 }
             }
 
@@ -194,7 +232,7 @@ fun SpendingTrendChart(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp),
+                    .heightIn(min = 42.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 val activePoint = scrubbedIndex?.let { idx -> points.getOrNull(idx) }
@@ -220,23 +258,67 @@ fun SpendingTrendChart(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Text(
-                                    text = DateRangeHelper.formatFullDate(point.epochDay, lang),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                PrivacyAnimatedText(
-                                    visibleText = CurrencyFormatter.formatRupiah(point.amount),
-                                    hiddenText = "Rp ••••••",
-                                    isHidden = hideAmounts,
-                                    style = numericType.bodyMetric,
-                                    color = accentColor,
-                                )
+                            if (isTotalMode) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = DateRangeHelper.formatFullDate(point.epochDay, lang),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        PrivacyAnimatedText(
+                                            visibleText = "${tr("Total", "Total")}: ${CurrencyFormatter.formatRupiah(point.combinedTotal)}",
+                                            hiddenText = "${tr("Total", "Total")}: Rp ••••••",
+                                            isHidden = hideAmounts,
+                                            style = numericType.bodyMetric,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        PrivacyAnimatedText(
+                                            visibleText = "+${CurrencyFormatter.formatCompactRupiah(point.incomeAmount)}",
+                                            hiddenText = "+••••",
+                                            isHidden = hideAmounts,
+                                            style = numericType.labelMetric,
+                                            color = incomeLineColor,
+                                        )
+                                        PrivacyAnimatedText(
+                                            visibleText = "-${CurrencyFormatter.formatCompactRupiah(point.expenseAmount)}",
+                                            hiddenText = "-••••",
+                                            isHidden = hideAmounts,
+                                            style = numericType.labelMetric,
+                                            color = expenseLineColor,
+                                        )
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text(
+                                        text = DateRangeHelper.formatFullDate(point.epochDay, lang),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    PrivacyAnimatedText(
+                                        visibleText = CurrencyFormatter.formatRupiah(point.amount),
+                                        hiddenText = "Rp ••••••",
+                                        isHidden = hideAmounts,
+                                        style = numericType.bodyMetric,
+                                        color = accentColor,
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -351,126 +433,244 @@ fun SpendingTrendChart(
                     )
                 }
 
-                if (dailyAverage > 0L) {
-                    val avgFraction = (dailyAverage.toFloat() / chartMax.toFloat()).coerceIn(0f, 1f)
-                    val avgY = chartBottom - avgFraction * chartHeight
-                    drawLine(
-                        color = accentColor.copy(alpha = 0.45f),
-                        start = Offset(chartLeft, avgY),
-                        end = Offset(chartRight, avgY),
-                        strokeWidth = 1.25.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f),
-                    )
-                }
-
                 val progress = animProgress.value
                 val count = points.size
                 val slotWidth = chartWidth / count.toFloat()
-                val barWidth = (slotWidth * 0.62f).coerceIn(2.dp.toPx(), 18.dp.toPx())
-                val barCorner = (barWidth / 2f).coerceAtMost(6.dp.toPx())
 
-                val centers = ArrayList<Offset>(count)
-                points.forEachIndexed { index, pt ->
-                    val ratio = (pt.amount.toFloat() / chartMax.toFloat()).coerceIn(0f, 1f) * progress
-                    val xCenter = if (count == 1) {
-                        chartLeft + chartWidth / 2f
-                    } else {
-                        chartLeft + (index + 0.5f) * slotWidth
-                    }
-                    val barHeight = if (pt.amount > 0L) {
-                        (ratio * chartHeight).coerceAtLeast(4.dp.toPx())
-                    } else {
-                        2.dp.toPx()
-                    }
-                    val topY = chartBottom - barHeight
-                    centers.add(Offset(xCenter, topY))
-
-                    val isScrubbed = scrubbedIndex == index
-                    val barColor = when {
-                        pt.amount == 0L -> valryColors.chartBarMuted.copy(alpha = 0.55f)
-                        scrubbedIndex == null -> accentColor.copy(alpha = 0.72f)
-                        isScrubbed -> accentColor
-                        else -> accentColor.copy(alpha = 0.28f)
-                    }
-
-                    drawRoundRect(
-                        color = barColor,
-                        topLeft = Offset(xCenter - barWidth / 2f, topY),
-                        size = Size(barWidth, barHeight),
-                        cornerRadius = CornerRadius(barCorner, barCorner),
-                    )
-                }
-
-                if (count in 2..35 && points.any { it.amount > 0L }) {
-                    val linePath = Path()
-                    val areaPath = Path()
-                    centers.forEachIndexed { idx, pt ->
-                        if (idx == 0) {
-                            linePath.moveTo(pt.x, pt.y)
-                            areaPath.moveTo(pt.x, chartBottom)
-                            areaPath.lineTo(pt.x, pt.y)
+                val axisXs = ArrayList<Float>(count)
+                if (isTotalMode) {
+                    val incomeCenters = ArrayList<Offset>(count)
+                    val expenseCenters = ArrayList<Offset>(count)
+                    points.forEachIndexed { index, pt ->
+                        val xCenter = if (count == 1) {
+                            chartLeft + chartWidth / 2f
                         } else {
-                            val prev = centers[idx - 1]
-                            val midX = (prev.x + pt.x) / 2f
-                            linePath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
-                            areaPath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                            chartLeft + (index + 0.5f) * slotWidth
                         }
+                        axisXs.add(xCenter)
+                        val incRatio = (pt.incomeAmount.toFloat() / chartMax.toFloat()).coerceIn(0f, 1f) * progress
+                        val expRatio = (pt.expenseAmount.toFloat() / chartMax.toFloat()).coerceIn(0f, 1f) * progress
+                        incomeCenters.add(Offset(xCenter, chartBottom - incRatio * chartHeight))
+                        expenseCenters.add(Offset(xCenter, chartBottom - expRatio * chartHeight))
                     }
-                    areaPath.lineTo(centers.last().x, chartBottom)
-                    areaPath.close()
 
-                    drawPath(
-                        path = areaPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                accentColor.copy(alpha = 0.14f),
-                                Color.Transparent,
+                    fun drawSmoothSeries(seriesCenters: List<Offset>, lineColor: Color, hasValues: Boolean) {
+                        if (!hasValues) return
+                        if (seriesCenters.size == 1) {
+                            drawCircle(
+                                color = lineColor,
+                                radius = 4.dp.toPx(),
+                                center = seriesCenters.first(),
+                            )
+                            return
+                        }
+                        val linePath = Path()
+                        val areaPath = Path()
+                        seriesCenters.forEachIndexed { idx, pt ->
+                            if (idx == 0) {
+                                linePath.moveTo(pt.x, pt.y)
+                                areaPath.moveTo(pt.x, chartBottom)
+                                areaPath.lineTo(pt.x, pt.y)
+                            } else {
+                                val prev = seriesCenters[idx - 1]
+                                val midX = (prev.x + pt.x) / 2f
+                                linePath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                                areaPath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                            }
+                        }
+                        areaPath.lineTo(seriesCenters.last().x, chartBottom)
+                        areaPath.close()
+
+                        drawPath(
+                            path = areaPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    lineColor.copy(alpha = 0.14f),
+                                    Color.Transparent,
+                                ),
+                                startY = topPad,
+                                endY = chartBottom,
                             ),
-                            startY = topPad,
-                            endY = chartBottom,
-                        ),
-                    )
-                    drawPath(
-                        path = linePath,
-                        color = accentColor,
-                        style = Stroke(
-                            width = 2.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round,
-                        ),
-                    )
-                }
+                        )
+                        drawPath(
+                            path = linePath,
+                            color = lineColor,
+                            style = Stroke(
+                                width = 2.25.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round,
+                            ),
+                        )
+                    }
 
-                val beadAlpha = beadAlphaAnim.value.coerceIn(0f, 1f)
-                if (beadAlpha > 0.01f && centers.isNotEmpty()) {
-                    val rawIdx = beadIndexAnim.value.coerceIn(0f, centers.lastIndex.toFloat())
-                    val i0 = floor(rawIdx).toInt().coerceIn(0, centers.lastIndex)
-                    val i1 = (i0 + 1).coerceIn(0, centers.lastIndex)
-                    val frac = (rawIdx - i0).coerceIn(0f, 1f)
-                    val smoothX = lerp(centers[i0].x, centers[i1].x, frac)
-                    val smoothY = lerp(centers[i0].y, centers[i1].y, frac)
-                    drawLine(
-                        color = accentColor.copy(alpha = 0.35f * beadAlpha),
-                        start = Offset(smoothX, topPad),
-                        end = Offset(smoothX, chartBottom),
-                        strokeWidth = 1.25.dp.toPx(),
+                    drawSmoothSeries(
+                        seriesCenters = expenseCenters,
+                        lineColor = expenseLineColor,
+                        hasValues = points.any { it.expenseAmount > 0L },
                     )
-                    drawCircle(
-                        color = surfaceBgColor.copy(alpha = beadAlpha),
-                        radius = 6.dp.toPx(),
-                        center = Offset(smoothX, smoothY),
+                    drawSmoothSeries(
+                        seriesCenters = incomeCenters,
+                        lineColor = incomeLineColor,
+                        hasValues = points.any { it.incomeAmount > 0L },
                     )
-                    drawCircle(
-                        color = accentColor.copy(alpha = beadAlpha),
-                        radius = 4.dp.toPx(),
-                        center = Offset(smoothX, smoothY),
-                    )
+
+                    val beadAlpha = beadAlphaAnim.value.coerceIn(0f, 1f)
+                    if (beadAlpha > 0.01f && axisXs.isNotEmpty()) {
+                        val rawIdx = beadIndexAnim.value.coerceIn(0f, axisXs.lastIndex.toFloat())
+                        val i0 = floor(rawIdx).toInt().coerceIn(0, axisXs.lastIndex)
+                        val i1 = (i0 + 1).coerceIn(0, axisXs.lastIndex)
+                        val frac = (rawIdx - i0).coerceIn(0f, 1f)
+                        val smoothX = lerp(axisXs[i0], axisXs[i1], frac)
+                        val smoothIncomeY = lerp(incomeCenters[i0].y, incomeCenters[i1].y, frac)
+                        val smoothExpenseY = lerp(expenseCenters[i0].y, expenseCenters[i1].y, frac)
+
+                        drawLine(
+                            color = outlineGuideColor.copy(alpha = 0.45f * beadAlpha),
+                            start = Offset(smoothX, topPad),
+                            end = Offset(smoothX, chartBottom),
+                            strokeWidth = 1.25.dp.toPx(),
+                        )
+                        drawCircle(
+                            color = surfaceBgColor.copy(alpha = beadAlpha),
+                            radius = 6.dp.toPx(),
+                            center = Offset(smoothX, smoothExpenseY),
+                        )
+                        drawCircle(
+                            color = expenseLineColor.copy(alpha = beadAlpha),
+                            radius = 4.dp.toPx(),
+                            center = Offset(smoothX, smoothExpenseY),
+                        )
+                        drawCircle(
+                            color = surfaceBgColor.copy(alpha = beadAlpha),
+                            radius = 6.dp.toPx(),
+                            center = Offset(smoothX, smoothIncomeY),
+                        )
+                        drawCircle(
+                            color = incomeLineColor.copy(alpha = beadAlpha),
+                            radius = 4.dp.toPx(),
+                            center = Offset(smoothX, smoothIncomeY),
+                        )
+                    }
+                } else {
+                    if (dailyAverage > 0L) {
+                        val avgFraction = (dailyAverage.toFloat() / chartMax.toFloat()).coerceIn(0f, 1f)
+                        val avgY = chartBottom - avgFraction * chartHeight
+                        drawLine(
+                            color = accentColor.copy(alpha = 0.45f),
+                            start = Offset(chartLeft, avgY),
+                            end = Offset(chartRight, avgY),
+                            strokeWidth = 1.25.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f),
+                        )
+                    }
+
+                    val barWidth = (slotWidth * 0.62f).coerceIn(2.dp.toPx(), 18.dp.toPx())
+                    val barCorner = (barWidth / 2f).coerceAtMost(6.dp.toPx())
+
+                    val centers = ArrayList<Offset>(count)
+                    points.forEachIndexed { index, pt ->
+                        val ratio = (pt.amount.toFloat() / chartMax.toFloat()).coerceIn(0f, 1f) * progress
+                        val xCenter = if (count == 1) {
+                            chartLeft + chartWidth / 2f
+                        } else {
+                            chartLeft + (index + 0.5f) * slotWidth
+                        }
+                        axisXs.add(xCenter)
+                        val barHeight = if (pt.amount > 0L) {
+                            (ratio * chartHeight).coerceAtLeast(4.dp.toPx())
+                        } else {
+                            2.dp.toPx()
+                        }
+                        val topY = chartBottom - barHeight
+                        centers.add(Offset(xCenter, topY))
+
+                        val isScrubbed = scrubbedIndex == index
+                        val barColor = when {
+                            pt.amount == 0L -> valryColors.chartBarMuted.copy(alpha = 0.55f)
+                            scrubbedIndex == null -> accentColor.copy(alpha = 0.72f)
+                            isScrubbed -> accentColor
+                            else -> accentColor.copy(alpha = 0.28f)
+                        }
+
+                        drawRoundRect(
+                            color = barColor,
+                            topLeft = Offset(xCenter - barWidth / 2f, topY),
+                            size = Size(barWidth, barHeight),
+                            cornerRadius = CornerRadius(barCorner, barCorner),
+                        )
+                    }
+
+                    if (count in 2..35 && points.any { it.amount > 0L }) {
+                        val linePath = Path()
+                        val areaPath = Path()
+                        centers.forEachIndexed { idx, pt ->
+                            if (idx == 0) {
+                                linePath.moveTo(pt.x, pt.y)
+                                areaPath.moveTo(pt.x, chartBottom)
+                                areaPath.lineTo(pt.x, pt.y)
+                            } else {
+                                val prev = centers[idx - 1]
+                                val midX = (prev.x + pt.x) / 2f
+                                linePath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                                areaPath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                            }
+                        }
+                        areaPath.lineTo(centers.last().x, chartBottom)
+                        areaPath.close()
+
+                        drawPath(
+                            path = areaPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    accentColor.copy(alpha = 0.14f),
+                                    Color.Transparent,
+                                ),
+                                startY = topPad,
+                                endY = chartBottom,
+                            ),
+                        )
+                        drawPath(
+                            path = linePath,
+                            color = accentColor,
+                            style = Stroke(
+                                width = 2.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round,
+                            ),
+                        )
+                    }
+
+                    val beadAlpha = beadAlphaAnim.value.coerceIn(0f, 1f)
+                    if (beadAlpha > 0.01f && centers.isNotEmpty()) {
+                        val rawIdx = beadIndexAnim.value.coerceIn(0f, centers.lastIndex.toFloat())
+                        val i0 = floor(rawIdx).toInt().coerceIn(0, centers.lastIndex)
+                        val i1 = (i0 + 1).coerceIn(0, centers.lastIndex)
+                        val frac = (rawIdx - i0).coerceIn(0f, 1f)
+                        val smoothX = lerp(centers[i0].x, centers[i1].x, frac)
+                        val smoothY = lerp(centers[i0].y, centers[i1].y, frac)
+                        drawLine(
+                            color = accentColor.copy(alpha = 0.35f * beadAlpha),
+                            start = Offset(smoothX, topPad),
+                            end = Offset(smoothX, chartBottom),
+                            strokeWidth = 1.25.dp.toPx(),
+                        )
+                        drawCircle(
+                            color = surfaceBgColor.copy(alpha = beadAlpha),
+                            radius = 6.dp.toPx(),
+                            center = Offset(smoothX, smoothY),
+                        )
+                        drawCircle(
+                            color = accentColor.copy(alpha = beadAlpha),
+                            radius = 4.dp.toPx(),
+                            center = Offset(smoothX, smoothY),
+                        )
+                    }
                 }
 
                 val xIndices = linkedSetOf(0, count / 2, count - 1)
                 xIndices.forEach { idx ->
                     val point = points[idx]
-                    val xCenter = centers[idx].x
+                    val xCenter = axisXs[idx]
                     val layout = textMeasurer.measure(point.shortLabel, axisTextStyle)
                     val desiredX = (xCenter - layout.size.width / 2f)
                         .coerceIn(chartLeft, (chartRight - layout.size.width).coerceAtLeast(chartLeft))
@@ -482,5 +682,28 @@ fun SpendingTrendChart(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ChartLegendDot(
+    color: Color,
+    label: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

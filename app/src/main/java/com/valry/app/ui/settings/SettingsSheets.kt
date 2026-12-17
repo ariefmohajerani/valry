@@ -27,18 +27,23 @@ import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,7 +54,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberSliderState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -653,16 +661,21 @@ fun ProfileEditorSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DailyReminderSheet(
     enabled: Boolean,
     hour: Int,
-    onSaveReminder: (enabled: Boolean, hour: Int) -> Unit,
+    minute: Int = 0,
+    onSaveReminder: (enabled: Boolean, hour: Int, minute: Int) -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     var draftEnabled by remember(enabled) { mutableStateOf(enabled) }
-    var draftHour by remember(hour) { mutableIntStateOf(hour.coerceIn(6, 23)) }
+    var draftHour by remember(hour) { mutableIntStateOf(hour.coerceIn(0, 23)) }
+    var draftMinute by remember(minute) { mutableIntStateOf(minute.coerceIn(0, 59)) }
+    var showCustomTimeDialog by remember { mutableStateOf(false) }
+    var useKeyboardTimeInput by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -731,28 +744,102 @@ fun DailyReminderSheet(
         }
 
         if (draftEnabled) {
+            val formattedTime = "%02d:%02d".format(draftHour, draftMinute)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tactilePress(withHaptic = true) { showCustomTimeDialog = true }
+                    .semantics { role = Role.Button },
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 72.dp)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("Jam pengingat aktif", "Active reminder time"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = formattedTime,
+                            style = ValryThemeTokens.numeric.headlineMetric,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = tr("Ketuk untuk pilih jam & menit bebas", "Tap to pick any custom hour & minute"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = tr("Ubah Jam", "Pick Time"),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                }
+            }
+
             Text(
-                text = tr("Pilih jam pengingat", "Reminder time"),
+                text = tr("Template cepat", "Quick presets"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            val hourOptions = listOf(8, 12, 18, 20, 21)
+
+            val quickPresets = listOf(
+                Triple(8, 0, tr("Pagi", "Morning")),
+                Triple(13, 0, tr("Siang", "Midday")),
+                Triple(20, 30, tr("Malam", "Evening")),
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                hourOptions.forEach { candidateHour ->
-                    val isSelected = draftHour == candidateHour
+                quickPresets.forEach { (presetHour, presetMinute, periodLabel) ->
+                    val isSelected = draftHour == presetHour && draftMinute == presetMinute
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 44.dp)
-                            .tactilePress(withHaptic = true) { draftHour = candidateHour }
+                            .heightIn(min = 50.dp)
+                            .tactilePress(withHaptic = true) {
+                                draftHour = presetHour
+                                draftMinute = presetMinute
+                            }
                             .semantics {
                                 role = Role.RadioButton
                                 selected = isSelected
                             },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = if (isSelected) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
@@ -764,16 +851,31 @@ fun DailyReminderSheet(
                             null
                         },
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
                             Text(
-                                text = "%02d:00".format(candidateHour),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                text = "%02d:%02d".format(presetHour, presetMinute),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                 ),
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                            Text(
+                                text = periodLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                             )
                         }
@@ -795,7 +897,7 @@ fun DailyReminderSheet(
             }
             Button(
                 onClick = {
-                    onSaveReminder(draftEnabled, draftHour)
+                    onSaveReminder(draftEnabled, draftHour, draftMinute)
                     onClose()
                 },
                 modifier = Modifier.weight(1.3f).height(50.dp),
@@ -804,6 +906,71 @@ fun DailyReminderSheet(
                 Text(tr("Simpan Jadwal", "Save Schedule"))
             }
         }
+    }
+
+    if (showCustomTimeDialog) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = draftHour,
+            initialMinute = draftMinute,
+            is24Hour = true,
+        )
+
+        AlertDialog(
+            onDismissRequest = { showCustomTimeDialog = false },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = tr("Atur Jam Pengingat", "Set Reminder Time"),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    IconButton(
+                        onClick = { useKeyboardTimeInput = !useKeyboardTimeInput },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (useKeyboardTimeInput) Icons.Rounded.Schedule else Icons.Rounded.Keyboard,
+                            contentDescription = if (useKeyboardTimeInput) {
+                                tr("Gunakan jam putar", "Use dial picker")
+                            } else {
+                                tr("Ketik jam dengan keyboard", "Type time with keyboard")
+                            },
+                        )
+                    }
+                }
+            },
+            text = {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (useKeyboardTimeInput) {
+                        TimeInput(state = timePickerState)
+                    } else {
+                        TimePicker(state = timePickerState)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        draftHour = timePickerState.hour
+                        draftMinute = timePickerState.minute
+                        showCustomTimeDialog = false
+                    },
+                ) {
+                    Text(tr("Terapkan", "Apply"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomTimeDialog = false }) {
+                    Text(tr("Batal", "Cancel"))
+                }
+            },
+        )
     }
 }
 
@@ -891,6 +1058,150 @@ fun SignOutConfirmSheet(
     }
 }
 
+@Composable
+fun ClearTransactionsConfirmSheet(
+    transactionCount: Int,
+    accountEmail: String,
+    isSignedInToCloud: Boolean,
+    isClearing: Boolean,
+    onConfirmClear: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val valryColors = ValryThemeTokens.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = tr("Hapus Data Transaksi?", "Clear Transaction Data?"),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+
+        if (transactionCount <= 0 && !isClearing) {
+            Text(
+                text = tr(
+                    "Belum ada catatan transaksi yang tersimpan. Dompet, kategori, anggaran, dan tujuan tabunganmu tetap aman.",
+                    "There are no transaction entries saved right now. Your wallets, categories, budgets, and saving goals remain untouched.",
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Text(tr("Tutup", "Close"))
+            }
+        } else {
+            Text(
+                text = if (isSignedInToCloud && accountEmail.isNotBlank()) {
+                    tr(
+                        "Tindakan ini akan menghapus seluruh $transactionCount catatan pemasukan dan pengeluaran dari perangkat ini serta dari Cloud Firestore ($accountEmail).",
+                        "This will delete all $transactionCount income and expense entries from this phone and from Cloud Firestore ($accountEmail).",
+                    )
+                } else {
+                    tr(
+                        "Tindakan ini akan menghapus seluruh $transactionCount catatan pemasukan dan pengeluaran di perangkat ini.",
+                        "This will delete all $transactionCount income and expense entries on this phone.",
+                    )
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Text(
+                    text = tr(
+                        "Dompet beserta saldo awal, kategori kustom, anggaran, tujuan tabungan, serta pengaturan tampilan tidak akan dihapus.",
+                        "Wallets and opening balances, custom categories, budgets, saving goals, and display preferences will stay intact.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(14.dp),
+                )
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = valryColors.negativeContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = valryColors.negative,
+                    )
+                    Text(
+                        text = tr(
+                            "Data transaksi yang dihapus tidak dapat dikembalikan. Gunakan Ekspor Transaksi ke CSV lebih dulu jika ingin menyimpan cadangan.",
+                            "Deleted transactions cannot be restored. Use Export Transactions to CSV first if you want a backup copy.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = valryColors.negative,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onCancel,
+                    enabled = !isClearing,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Text(tr("Batal", "Cancel"))
+                }
+                Button(
+                    onClick = onConfirmClear,
+                    enabled = !isClearing && transactionCount > 0,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) {
+                    if (isClearing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onError,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(tr("Menghapus...", "Clearing..."))
+                    } else {
+                        Text(tr("Hapus Semua", "Clear All"))
+                    }
+                }
+            }
+        }
+    }
+}
+
 private data class ReleaseLogEntry(
     val version: String,
     val title: String,
@@ -898,6 +1209,17 @@ private data class ReleaseLogEntry(
 )
 
 private val releaseHistory = listOf(
+    ReleaseLogEntry(
+        version = "v1.7.0",
+        title = "Anti-Minus Dompet, Grafik Total 2 Garis, Harmonisasi Perencanaan, Pengingat Custom & Hapus Transaksi",
+        notes = listOf(
+            "Menjaga saldo dompet agar tidak pernah minus saat tambah/edit pengeluaran, transfer antar dompet, pembayaran tagihan, atau menurunkan saldo awal dompet dengan pesan error nominal kurang secara langsung.",
+            "Menambahkan mode Total (= Pemasukan + Pengeluaran) di Analitik Beranda berupa grafik 2 garis Pemasukan & Pengeluaran dan diagram donat 2 bagian Masuk vs Keluar.",
+            "Menyelaraskan Tab Perencanaan: seluruh form Anggaran, Tagihan, Tujuan, Setoran Tujuan, dan Transfer Dompet kini memakai keyboard numerik bawaan HP, selector picker ringkas, animasi transisi mulus antar sub-tab, serta dukungan sembunyikan saldo (mata privasi).",
+            "Menghadirkan pengingat harian dengan pilihan jam & menit bebas (HH:mm) plus 3 template cepat (08:00, 13:00, 20:30).",
+            "Menambahkan opsi Hapus Data Transaksi pada Manajemen Data di Tab Me lengkap dengan lembar konfirmasi dan pembersihan lokal + Cloud Firestore tanpa menghapus dompet, kategori, anggaran, atau tujuan tabungan.",
+        ),
+    ),
     ReleaseLogEntry(
         version = "v1.6.1",
         title = "Perbaikan Crash Sinkronisasi Login & Login Minimalis",

@@ -8,13 +8,37 @@ enum class AnalyticsPeriod(val label: String) {
     THREE_MONTHS("3 Bulan"),
 }
 
+enum class AnalyticsFocusMode {
+    EXPENSE,
+    INCOME,
+    TOTAL,
+    ;
+
+    fun toTransactionTypeOrNull(): TransactionType? = when (this) {
+        EXPENSE -> TransactionType.EXPENSE
+        INCOME -> TransactionType.INCOME
+        TOTAL -> null
+    }
+
+    companion object {
+        fun fromTransactionType(type: TransactionType): AnalyticsFocusMode = when (type) {
+            TransactionType.EXPENSE -> EXPENSE
+            TransactionType.INCOME -> INCOME
+        }
+    }
+}
+
 @Immutable
 data class DailySpendPoint(
     val epochDay: Long,
     val shortLabel: String,
     val fullDateLabel: String,
     val amount: Long,
-)
+    val expenseAmount: Long = 0L,
+    val incomeAmount: Long = 0L,
+) {
+    val combinedTotal: Long get() = expenseAmount + incomeAmount
+}
 
 @Immutable
 data class CategorySpendSlice(
@@ -28,6 +52,7 @@ data class CategorySpendSlice(
 data class SpendingAnalytics(
     val period: AnalyticsPeriod,
     val focusType: TransactionType,
+    val focusMode: AnalyticsFocusMode = AnalyticsFocusMode.fromTransactionType(focusType),
     val startEpochDay: Long,
     val endEpochDay: Long,
     val totalExpense: Long,
@@ -38,4 +63,6 @@ data class SpendingAnalytics(
     val peakDay: DailySpendPoint?,
     val dailySeries: List<DailySpendPoint>,
     val categorySlices: List<CategorySpendSlice>,
-)
+) {
+    val combinedTotal: Long get() = totalExpense + totalIncome
+}

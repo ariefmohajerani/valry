@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
@@ -55,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.AnimatedHeroAmount
+import com.valry.app.core.designsystem.component.PrivacyAnimatedText
+import com.valry.app.core.designsystem.component.PrivacyEyeToggleButton
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
@@ -78,6 +80,7 @@ import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.pick
@@ -102,9 +105,12 @@ fun PlanningScreen(
     onDepositGoal: (SavingGoal, Rect?) -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    hideWalletBalance: Boolean = false,
+    onToggleHideBalance: (Boolean) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lang = ValryThemeTokens.language
+    val isEnglish = lang == ValryLanguage.ENGLISH
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 148.dp
 
@@ -122,13 +128,28 @@ fun PlanningScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "planning_header") {
-            Text(
-                text = tr("Perencanaan", "Planning"),
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = tr("Perencanaan", "Planning"),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+
+                PrivacyEyeToggleButton(
+                    isHidden = hideWalletBalance,
+                    onToggle = { onToggleHideBalance(!hideWalletBalance) },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
         }
 
         item(key = "planning_month_pill") {
@@ -171,154 +192,182 @@ fun PlanningScreen(
                 }
             }
         } else {
-            when (state.selectedSection) {
-                PlanningSection.BUDGET -> {
-                    item(key = "budget_summary_card") {
-                        BudgetSummaryHeroCard(
-                            overview = state.budgetOverview,
-                            animationsEnabled = animationsEnabled,
-                            onEditOverall = { bounds ->
-                                onEditBudget(
-                                    null,
-                                    state.budgetOverview.overallLimitAmount ?: 0L,
-                                    state.budgetOverview.overallLimitId,
-                                    bounds,
+            item(key = "planning_section_content") {
+                AnimatedContent(
+                    targetState = state.selectedSection,
+                    transitionSpec = {
+                        if (!animationsEnabled) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                            (slideInHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (it * 0.28f * direction).toInt() } +
+                                fadeIn(MotionSpecs.TabEffectsSpring))
+                                .togetherWith(
+                                    slideOutHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (-it * 0.28f * direction).toInt() } +
+                                        fadeOut(MotionSpecs.TabEffectsSpring),
                                 )
-                            },
-                        )
-                    }
-
-                    if (state.budgetOverview.categoryBudgets.isEmpty()) {
-                        item(key = "budget_empty_hint") {
-                            PlanningEmptyCard(
-                                title = tr("Belum ada anggaran kategori", "No category budgets yet"),
-                                subtitle = tr(
-                                    "Ketuk Atur Anggaran di bawah untuk menentukan batas belanja bulanan atau per kategori.",
-                                    "Tap Set Budget below to set monthly total or per-category spending limits.",
-                                ),
-                            )
+                                .using(SizeTransform(clip = false))
                         }
-                    } else {
-                        itemsIndexed(
-                            items = state.budgetOverview.categoryBudgets,
-                            key = { _, item -> "budget_${item.id}" },
-                        ) { index, budget ->
-                            val shape = groupedItemShape(
-                                index = index,
-                                count = state.budgetOverview.categoryBudgets.size,
-                                outerRadius = 24.dp,
-                                innerRadius = 6.dp,
-                            )
-                            val rowBounds = remember { BoundsHolder() }
-                            CategoryBudgetCard(
-                                item = budget,
-                                shape = shape,
-                                animationsEnabled = animationsEnabled,
-                                onClick = {
-                                    onEditBudget(
-                                        budget.category?.id,
-                                        budget.limitAmount,
-                                        budget.id,
-                                        rowBounds.rect,
-                                    )
-                                },
-                                modifier = Modifier.onGloballyPositioned { rowBounds.rect = it.boundsInRoot() },
-                            )
-                        }
-                    }
-                }
+                    },
+                    label = "planning_section_transition",
+                ) { section ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        when (section) {
+                            PlanningSection.BUDGET -> {
+                                BudgetSummaryHeroCard(
+                                    overview = state.budgetOverview,
+                                    hideAmounts = hideWalletBalance,
+                                    animationsEnabled = animationsEnabled,
+                                    onEditOverall = { bounds ->
+                                        onEditBudget(
+                                            null,
+                                            state.budgetOverview.overallLimitAmount ?: 0L,
+                                            state.budgetOverview.overallLimitId,
+                                            bounds,
+                                        )
+                                    },
+                                )
 
-                PlanningSection.BILLS -> {
-                    item(key = "bills_summary_card") {
-                        BillsSummaryCard(bills = state.bills)
-                    }
-
-                    if (state.bills.isEmpty()) {
-                        item(key = "bills_empty") {
-                            val monthText = DateRangeHelper.formatMonthYear(state.selectedMonth, lang)
-                            PlanningEmptyCard(
-                                title = tr("Belum ada jadwal tagihan", "No scheduled bills yet"),
-                                subtitle = tr(
-                                    "Catat tagihan rutin bulan $monthText seperti listrik, internet, atau cicilan.",
-                                    "Track recurring bills for $monthText such as electricity, internet, or installments.",
-                                ),
-                            )
-                        }
-                    } else {
-                        itemsIndexed(
-                            items = state.bills,
-                            key = { _, bill -> "bill_${bill.id}" },
-                        ) { index, bill ->
-                            val shape = groupedItemShape(
-                                index = index,
-                                count = state.bills.size,
-                                outerRadius = 24.dp,
-                                innerRadius = 6.dp,
-                            )
-                            val rowBounds = remember { BoundsHolder() }
-                            PlannedBillRowCard(
-                                bill = bill,
-                                shape = shape,
-                                onClick = { onEditBill(bill, rowBounds.rect) },
-                                onTogglePaid = {
-                                    viewModel.toggleBillPaid(
-                                        bill = bill,
-                                        walletId = state.wallets.firstOrNull()?.id,
-                                        onMessage = onShowMessage,
-                                    )
-                                },
-                                onDelete = {
-                                    viewModel.deleteBill(bill.id)
-                                    onShowMessage(
-                                        lang.pick(
-                                            "Tagihan \"${bill.title}\" dihapus",
-                                            "Bill \"${bill.title}\" deleted",
+                                if (state.budgetOverview.categoryBudgets.isEmpty()) {
+                                    PlanningEmptyCard(
+                                        title = tr("Belum ada anggaran kategori", "No category budgets yet"),
+                                        subtitle = tr(
+                                            "Ketuk Atur Anggaran di bawah untuk menentukan batas belanja bulanan atau per kategori.",
+                                            "Tap Set Budget below to set monthly total or per-category spending limits.",
                                         ),
                                     )
-                                },
-                                modifier = Modifier.onGloballyPositioned { rowBounds.rect = it.boundsInRoot() },
-                            )
-                        }
-                    }
-                }
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        state.budgetOverview.categoryBudgets.forEachIndexed { index, budget ->
+                                            key("budget_${budget.id}") {
+                                                val shape = groupedItemShape(
+                                                    index = index,
+                                                    count = state.budgetOverview.categoryBudgets.size,
+                                                    outerRadius = 24.dp,
+                                                    innerRadius = 6.dp,
+                                                )
+                                                val rowBounds = remember { BoundsHolder() }
+                                                CategoryBudgetCard(
+                                                    item = budget,
+                                                    shape = shape,
+                                                    hideAmounts = hideWalletBalance,
+                                                    animationsEnabled = animationsEnabled,
+                                                    onClick = {
+                                                        onEditBudget(
+                                                            budget.category?.id,
+                                                            budget.limitAmount,
+                                                            budget.id,
+                                                            rowBounds.rect,
+                                                        )
+                                                    },
+                                                    modifier = Modifier.onGloballyPositioned { rowBounds.rect = it.boundsInRoot() },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
 
-                PlanningSection.GOALS -> {
-                    item(key = "goals_summary_card") {
-                        GoalsSummaryCard(goals = state.savingGoals)
-                    }
+                            PlanningSection.BILLS -> {
+                                BillsSummaryCard(
+                                    bills = state.bills,
+                                    hideAmounts = hideWalletBalance,
+                                )
 
-                    if (state.savingGoals.isEmpty()) {
-                        item(key = "goals_empty") {
-                            PlanningEmptyCard(
-                                title = tr("Belum ada tujuan tabungan", "No saving goals yet"),
-                                subtitle = tr(
-                                    "Buat target dana darurat, perangkat kerja, atau liburan untuk melacak progres tabunganmu.",
-                                    "Create targets for emergency funds, work gear, or travel to track your savings progress.",
-                                ),
-                            )
-                        }
-                    } else {
-                        itemsIndexed(
-                            items = state.savingGoals,
-                            key = { _, goal -> "goal_${goal.id}" },
-                        ) { index, goal ->
-                            val shape = groupedItemShape(
-                                index = index,
-                                count = state.savingGoals.size,
-                                outerRadius = 24.dp,
-                                innerRadius = 6.dp,
-                            )
-                            val rowBounds = remember { BoundsHolder() }
-                            val depositBounds = remember { BoundsHolder() }
-                            SavingGoalCard(
-                                goal = goal,
-                                shape = shape,
-                                animationsEnabled = animationsEnabled,
-                                onClick = { onEditGoal(goal, rowBounds.rect) },
-                                onAddFundClick = { onDepositGoal(goal, depositBounds.rect) },
-                                onDepositBoundsChanged = { depositBounds.rect = it },
-                                modifier = Modifier.onGloballyPositioned { rowBounds.rect = it.boundsInRoot() },
-                            )
+                                if (state.bills.isEmpty()) {
+                                    val monthText = DateRangeHelper.formatMonthYear(state.selectedMonth, lang)
+                                    PlanningEmptyCard(
+                                        title = tr("Belum ada jadwal tagihan", "No scheduled bills yet"),
+                                        subtitle = tr(
+                                            "Catat tagihan rutin bulan $monthText seperti listrik, internet, atau cicilan.",
+                                            "Track recurring bills for $monthText such as electricity, internet, or installments.",
+                                        ),
+                                    )
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        state.bills.forEachIndexed { index, bill ->
+                                            key("bill_${bill.id}") {
+                                                val shape = groupedItemShape(
+                                                    index = index,
+                                                    count = state.bills.size,
+                                                    outerRadius = 24.dp,
+                                                    innerRadius = 6.dp,
+                                                )
+                                                val rowBounds = remember { BoundsHolder() }
+                                                PlannedBillRowCard(
+                                                    bill = bill,
+                                                    shape = shape,
+                                                    hideAmounts = hideWalletBalance,
+                                                    onClick = { onEditBill(bill, rowBounds.rect) },
+                                                    onTogglePaid = {
+                                                        viewModel.toggleBillPaid(
+                                                            bill = bill,
+                                                            walletId = state.wallets.firstOrNull()?.id,
+                                                            isEnglish = isEnglish,
+                                                            onMessage = onShowMessage,
+                                                        )
+                                                    },
+                                                    onDelete = {
+                                                        viewModel.deleteBill(bill.id)
+                                                        onShowMessage(
+                                                            lang.pick(
+                                                                "Tagihan \"${bill.title}\" dihapus",
+                                                                "Bill \"${bill.title}\" deleted",
+                                                            ),
+                                                        )
+                                                    },
+                                                    modifier = Modifier.onGloballyPositioned { rowBounds.rect = it.boundsInRoot() },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            PlanningSection.GOALS -> {
+                                GoalsSummaryCard(
+                                    goals = state.savingGoals,
+                                    hideAmounts = hideWalletBalance,
+                                )
+
+                                if (state.savingGoals.isEmpty()) {
+                                    PlanningEmptyCard(
+                                        title = tr("Belum ada tujuan tabungan", "No saving goals yet"),
+                                        subtitle = tr(
+                                            "Buat target dana darurat, perangkat kerja, atau liburan untuk melacak progres tabunganmu.",
+                                            "Create targets for emergency funds, work gear, or travel to track your savings progress.",
+                                        ),
+                                    )
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        state.savingGoals.forEachIndexed { index, goal ->
+                                            key("goal_${goal.id}") {
+                                                val shape = groupedItemShape(
+                                                    index = index,
+                                                    count = state.savingGoals.size,
+                                                    outerRadius = 24.dp,
+                                                    innerRadius = 6.dp,
+                                                )
+                                                val rowBounds = remember { BoundsHolder() }
+                                                val depositBounds = remember { BoundsHolder() }
+                                                SavingGoalCard(
+                                                    goal = goal,
+                                                    shape = shape,
+                                                    hideAmounts = hideWalletBalance,
+                                                    animationsEnabled = animationsEnabled,
+                                                    onClick = { onEditGoal(goal, rowBounds.rect) },
+                                                    onAddFundClick = { onDepositGoal(goal, depositBounds.rect) },
+                                                    onDepositBoundsChanged = { depositBounds.rect = it },
+                                                    modifier = Modifier.onGloballyPositioned { rowBounds.rect = it.boundsInRoot() },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -339,8 +388,8 @@ private fun PlanningMonthCapsule(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(100.dp),
-        color = MaterialTheme.colorScheme.background,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
     ) {
         Row(
             modifier = Modifier
@@ -509,6 +558,7 @@ private fun PlanningSectionRow(
 @Composable
 private fun BudgetSummaryHeroCard(
     overview: com.valry.app.domain.model.BudgetOverview,
+    hideAmounts: Boolean,
     animationsEnabled: Boolean,
     onEditOverall: (Rect?) -> Unit,
 ) {
@@ -596,6 +646,7 @@ private fun BudgetSummaryHeroCard(
                     formattedText = CurrencyFormatter.formatRupiah(overview.remainingBudget),
                     style = numericType.displayHero,
                     color = if (isOver) valryColors.negative else MaterialTheme.colorScheme.onSurface,
+                    isHidden = hideAmounts,
                 )
             }
 
@@ -623,16 +674,20 @@ private fun BudgetSummaryHeroCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = tr(
+                PrivacyAnimatedText(
+                    visibleText = tr(
                         "Digunakan: ${CurrencyFormatter.formatRupiah(overview.totalSpent)}",
                         "Spent: ${CurrencyFormatter.formatRupiah(overview.totalSpent)}",
                     ),
+                    hiddenText = tr("Digunakan: Rp ••••••", "Spent: Rp ••••••"),
+                    isHidden = hideAmounts,
                     style = numericType.labelMetric,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = "Total: ${CurrencyFormatter.formatRupiah(overview.totalBudget)}",
+                PrivacyAnimatedText(
+                    visibleText = "Total: ${CurrencyFormatter.formatRupiah(overview.totalBudget)}",
+                    hiddenText = "Total: Rp ••••••",
+                    isHidden = hideAmounts,
                     style = numericType.labelMetric,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -645,6 +700,7 @@ private fun BudgetSummaryHeroCard(
 private fun CategoryBudgetCard(
     item: CategoryBudget,
     shape: RoundedCornerShape,
+    hideAmounts: Boolean,
     animationsEnabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -708,8 +764,8 @@ private fun CategoryBudgetCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = if (isOver) {
+                    PrivacyAnimatedText(
+                        visibleText = if (isOver) {
                             tr(
                                 "Melebihi ${CurrencyFormatter.formatRupiah(-item.remainingAmount)}",
                                 "Over by ${CurrencyFormatter.formatRupiah(-item.remainingAmount)}",
@@ -720,12 +776,16 @@ private fun CategoryBudgetCard(
                                 "Left ${CurrencyFormatter.formatRupiah(item.remainingAmount)}",
                             )
                         },
+                        hiddenText = if (isOver) tr("Melebihi batas", "Over budget") else tr("Tersisa Rp ••••", "Left Rp ••••"),
+                        isHidden = hideAmounts,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isOver) valryColors.negative else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = "${(item.progress * 100f).roundToInt()}%",
+                PrivacyAnimatedText(
+                    visibleText = "${(item.progress * 100f).roundToInt()}%",
+                    hiddenText = "••%",
+                    isHidden = hideAmounts,
                     style = numericType.labelMetric,
                     color = progressColor,
                 )
@@ -751,16 +811,20 @@ private fun CategoryBudgetCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = CurrencyFormatter.formatRupiah(item.spentAmount),
+                PrivacyAnimatedText(
+                    visibleText = CurrencyFormatter.formatRupiah(item.spentAmount),
+                    hiddenText = "Rp ••••••",
+                    isHidden = hideAmounts,
                     style = numericType.labelMetric,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Text(
-                    text = tr(
+                PrivacyAnimatedText(
+                    visibleText = tr(
                         "Batas ${CurrencyFormatter.formatRupiah(item.limitAmount)}",
                         "Limit ${CurrencyFormatter.formatRupiah(item.limitAmount)}",
                     ),
+                    hiddenText = tr("Batas Rp ••••••", "Limit Rp ••••••"),
+                    isHidden = hideAmounts,
                     style = numericType.labelMetric,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -770,7 +834,10 @@ private fun CategoryBudgetCard(
 }
 
 @Composable
-private fun BillsSummaryCard(bills: List<PlannedBill>) {
+private fun BillsSummaryCard(
+    bills: List<PlannedBill>,
+    hideAmounts: Boolean,
+) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
     val unpaidTotal = bills.filter { !it.isPaid }.sumOf { it.amount }
@@ -794,8 +861,10 @@ private fun BillsSummaryCard(bills: List<PlannedBill>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = CurrencyFormatter.formatRupiah(unpaidTotal),
+                PrivacyAnimatedText(
+                    visibleText = CurrencyFormatter.formatRupiah(unpaidTotal),
+                    hiddenText = "Rp ••••••",
+                    isHidden = hideAmounts,
                     style = numericType.titleMetric,
                     color = if (unpaidTotal > 0L) valryColors.negative else MaterialTheme.colorScheme.onSurface,
                 )
@@ -807,8 +876,10 @@ private fun BillsSummaryCard(bills: List<PlannedBill>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = CurrencyFormatter.formatRupiah(paidTotal),
+                PrivacyAnimatedText(
+                    visibleText = CurrencyFormatter.formatRupiah(paidTotal),
+                    hiddenText = "Rp ••••••",
+                    isHidden = hideAmounts,
                     style = numericType.titleMetric,
                     color = valryColors.positive,
                 )
@@ -821,6 +892,7 @@ private fun BillsSummaryCard(bills: List<PlannedBill>) {
 private fun PlannedBillRowCard(
     bill: PlannedBill,
     shape: RoundedCornerShape,
+    hideAmounts: Boolean,
     onClick: () -> Unit,
     onTogglePaid: () -> Unit,
     onDelete: () -> Unit,
@@ -888,8 +960,10 @@ private fun PlannedBillRowCard(
                         color = if (isOverdue) valryColors.negative else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = CurrencyFormatter.formatRupiah(bill.amount),
+                PrivacyAnimatedText(
+                    visibleText = CurrencyFormatter.formatRupiah(bill.amount),
+                    hiddenText = "Rp ••••••",
+                    isHidden = hideAmounts,
                     style = numericType.bodyMetric,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -931,7 +1005,10 @@ private fun PlannedBillRowCard(
 }
 
 @Composable
-private fun GoalsSummaryCard(goals: List<SavingGoal>) {
+private fun GoalsSummaryCard(
+    goals: List<SavingGoal>,
+    hideAmounts: Boolean,
+) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
     val savedTotal = goals.sumOf { it.currentAmount }
@@ -955,8 +1032,10 @@ private fun GoalsSummaryCard(goals: List<SavingGoal>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = CurrencyFormatter.formatRupiah(savedTotal),
+                PrivacyAnimatedText(
+                    visibleText = CurrencyFormatter.formatRupiah(savedTotal),
+                    hiddenText = "Rp ••••••",
+                    isHidden = hideAmounts,
                     style = numericType.titleMetric,
                     color = valryColors.positive,
                 )
@@ -968,8 +1047,10 @@ private fun GoalsSummaryCard(goals: List<SavingGoal>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = CurrencyFormatter.formatRupiah(targetTotal),
+                PrivacyAnimatedText(
+                    visibleText = CurrencyFormatter.formatRupiah(targetTotal),
+                    hiddenText = "Rp ••••••",
+                    isHidden = hideAmounts,
                     style = numericType.titleMetric,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -982,6 +1063,7 @@ private fun GoalsSummaryCard(goals: List<SavingGoal>) {
 private fun SavingGoalCard(
     goal: SavingGoal,
     shape: RoundedCornerShape,
+    hideAmounts: Boolean,
     animationsEnabled: Boolean,
     onClick: () -> Unit,
     onAddFundClick: () -> Unit,
@@ -1039,8 +1121,8 @@ private fun SavingGoalCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = if (isReached) {
+                    PrivacyAnimatedText(
+                        visibleText = if (isReached) {
                             tr("Target tercapai", "Goal reached")
                         } else {
                             tr(
@@ -1048,12 +1130,16 @@ private fun SavingGoalCard(
                                 "${CurrencyFormatter.formatRupiah(goal.remainingAmount)} left",
                             )
                         },
+                        hiddenText = if (isReached) tr("Target tercapai", "Goal reached") else tr("Kurang Rp ••••", "Rp •••• left"),
+                        isHidden = hideAmounts,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isReached) valryColors.positive else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = "${(goal.progress * 100f).roundToInt()}%",
+                PrivacyAnimatedText(
+                    visibleText = "${(goal.progress * 100f).roundToInt()}%",
+                    hiddenText = "••%",
+                    isHidden = hideAmounts,
                     style = numericType.labelMetric,
                     color = colorToken.accent(valryColors.isDark),
                 )
@@ -1080,12 +1166,12 @@ private fun SavingGoalCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "${CurrencyFormatter.formatRupiah(goal.currentAmount)} / ${CurrencyFormatter.formatRupiah(goal.targetAmount)}",
+                PrivacyAnimatedText(
+                    visibleText = "${CurrencyFormatter.formatRupiah(goal.currentAmount)} / ${CurrencyFormatter.formatRupiah(goal.targetAmount)}",
+                    hiddenText = "Rp •••••• / Rp ••••••",
+                    isHidden = hideAmounts,
                     style = numericType.labelMetric,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(modifier = Modifier.width(8.dp))

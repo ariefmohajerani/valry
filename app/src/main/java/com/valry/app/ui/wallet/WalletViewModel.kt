@@ -7,11 +7,14 @@ import com.valry.app.data.repository.DeleteWalletResult
 import com.valry.app.data.repository.WalletRepository
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.model.WalletSummary
+import com.valry.app.domain.wallet.WalletBalanceCheck
+import com.valry.app.domain.wallet.WalletBalanceValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -80,6 +83,7 @@ class WalletViewModel @Inject constructor(
         colorKey: String,
         initialBalance: Long,
         onSaved: () -> Unit,
+        onRejected: (WalletBalanceCheck.InsufficientBalance) -> Unit = {},
     ) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
@@ -92,6 +96,17 @@ class WalletViewModel @Inject constructor(
                     initialBalance = initialBalance,
                 )
             } else {
+                val summary = walletRepository.observeWalletSummaries()
+                    .first()
+                    .firstOrNull { it.wallet.id == editingWallet.id }
+                val check = WalletBalanceValidator.validateInitialBalanceUpdate(
+                    summary = summary,
+                    newInitialBalance = initialBalance,
+                )
+                if (check is WalletBalanceCheck.InsufficientBalance) {
+                    onRejected(check)
+                    return@launch
+                }
                 walletRepository.updateWallet(
                     editingWallet.copy(
                         name = trimmed,
@@ -138,8 +153,21 @@ class WalletViewModel @Inject constructor(
         note: String,
         epochDay: Long,
         onSuccess: () -> Unit,
+        onRejected: (WalletBalanceCheck.InsufficientBalance) -> Unit = {},
     ) {
+        if (amount <= 0L || fromWallet.id == toWallet.id) return
         viewModelScope.launch {
+            val summaries = walletRepository.observeWalletSummaries().first()
+            val fromSummary = summaries.firstOrNull { it.wallet.id == fromWallet.id }
+            val check = WalletBalanceValidator.validateTransfer(
+                fromWalletSummary = fromSummary,
+                toWalletId = toWallet.id,
+                amount = amount,
+            )
+            if (check is WalletBalanceCheck.InsufficientBalance) {
+                onRejected(check)
+                return@launch
+            }
             walletRepository.transferBetweenWallets(
                 fromWallet = fromWallet,
                 toWallet = toWallet,

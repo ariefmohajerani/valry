@@ -2,6 +2,10 @@ package com.valry.app
 
 import com.valry.app.core.util.SyncIdGenerator
 import com.valry.app.data.local.dao.itemsToUpdateAfterIgnore
+import com.valry.app.data.local.entity.PlannedBillEntity
+import com.valry.app.data.local.entity.SyncAction
+import com.valry.app.data.local.entity.SyncEntityType
+import com.valry.app.data.repository.buildClearTransactionsSyncPlan
 import com.valry.app.domain.model.BudgetOverview
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
@@ -70,6 +74,16 @@ class SyncAndAuthLogicTest {
         assertEquals(1, snapshot.activeDaysThisMonth)
         assertEquals(1, snapshot.loggingStreakDays)
         assertEquals(2, snapshot.activeGoalsCount)
+        assertEquals(1, snapshot.totalTransactionsCount)
+
+        val emptySnapshot = MeSnapshotCalculator.calculate(
+            walletSummaries = emptyList(),
+            transactions = emptyList(),
+            budgetOverview = BudgetOverview(),
+            activeGoalsCount = 0,
+            today = today,
+        )
+        assertEquals(0, emptySnapshot.totalTransactionsCount)
     }
 
     @Test
@@ -110,6 +124,7 @@ class SyncAndAuthLogicTest {
         assertEquals(4, snapshot.activeDaysThisMonth)
         assertEquals(3, snapshot.loggingStreakDays)
         assertEquals(1_000_000L, snapshot.monthlyBudgetLimit)
+        assertEquals(6, snapshot.totalTransactionsCount)
     }
 
     @Test
@@ -127,5 +142,60 @@ class SyncAndAuthLogicTest {
         // Empty or all-fresh inserts trigger zero updates
         assertTrue(itemsToUpdateAfterIgnore(cats, listOf(10L, 11L, 12L)).isEmpty())
         assertTrue(itemsToUpdateAfterIgnore(emptyList<Category>(), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun buildClearTransactionsSyncPlan_queuesDeletesAndUnlinksPaidBillsOnly() {
+        val paidBill = PlannedBillEntity(
+            id = 501L,
+            title = "Internet",
+            amount = 350_000L,
+            categoryId = 6L,
+            dueEpochDay = 20_440L,
+            isPaid = true,
+            paidTransactionId = 9001L,
+        )
+        val unpaidBill = PlannedBillEntity(
+            id = 502L,
+            title = "Listrik",
+            amount = 200_000L,
+            categoryId = 6L,
+            dueEpochDay = 20_445L,
+            isPaid = false,
+            paidTransactionId = null,
+        )
+
+        val plan = buildClearTransactionsSyncPlan(
+            localTransactionIds = listOf(101L, 102L, 9001L),
+            pendingTransactionIds = listOf(102L, 103L, 0L, -5L),
+            existingBills = listOf(paidBill, unpaidBill),
+            nowMillis = 1_765_950_000_000L,
+        )
+
+        assertEquals(3, plan.deletedCount)
+        assertEquals(1, plan.resetBills.size)
+        assertEquals(501L, plan.resetBills.single().id)
+        assertEquals(false, plan.resetBills.single().isPaid)
+        assertNull(plan.resetBills.single().paidTransactionId)
+
+        val txDeletes = plan.outboxOps.filter { it.entityType == SyncEntityType.TRANSACTION }
+        assertEquals(listOf(101L, 102L, 9001L, 103L), txDeletes.map { it.entityId })
+        assertTrue(txDeletes.all { it.action == SyncAction.DELETE && it.updatedAtMillis == 1_765_950_000_000L })
+
+        val billUpserts = plan.outboxOps.filter { it.entityType == SyncEntityType.BILL }
+        assertEquals(1, billUpserts.size)
+        assertEquals(501L, billUpserts.single().entityId)
+        assertEquals(SyncAction.UPSERT, billUpserts.single().action)
+        assertEquals(1_765_950_000_001L, billUpserts.single().updatedAtMillis)
+
+        val emptyPlan = buildClearTransactionsSyncPlan(
+            localTransactionIds = emptyList(),
+            pendingTransactionIds = emptyList(),
+            existingBills = listOf(unpaidBill),
+            nowMillis = 1_765_950_000_000L,
+        )
+        assertEquals(0, emptyPlan.deletedCount)
+        assertTrue(emptyPlan.resetBills.isEmpty())
+        assertTrue(emptyPlan.outboxOps.isEmpty())
     }
 }

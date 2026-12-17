@@ -24,17 +24,21 @@ object DailyReminderScheduler {
     private const val PREFS_REMINDER = "valry_reminder_prefs"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_HOUR = "hour"
+    private const val KEY_MINUTE = "minute"
 
     fun scheduleOrCancel(
         context: Context,
         enabled: Boolean,
         hour: Int,
+        minute: Int = 0,
     ) {
         val appContext = context.applicationContext
-        val clampedHour = hour.coerceIn(6, 23)
+        val clampedHour = hour.coerceIn(0, 23)
+        val clampedMinute = minute.coerceIn(0, 59)
         appContext.getSharedPreferences(PREFS_REMINDER, Context.MODE_PRIVATE).edit {
             putBoolean(KEY_ENABLED, enabled)
             putInt(KEY_HOUR, clampedHour)
+            putInt(KEY_MINUTE, clampedMinute)
         }
 
         val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -45,7 +49,7 @@ object DailyReminderScheduler {
             val now = Calendar.getInstance()
             val target = Calendar.getInstance().apply {
                 set(Calendar.HOUR_OF_DAY, clampedHour)
-                set(Calendar.MINUTE, 0)
+                set(Calendar.MINUTE, clampedMinute)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
                 if (!after(now)) {
@@ -66,8 +70,9 @@ object DailyReminderScheduler {
         val prefs = appContext.getSharedPreferences(PREFS_REMINDER, Context.MODE_PRIVATE)
         val enabled = prefs.getBoolean(KEY_ENABLED, false)
         val hour = prefs.getInt(KEY_HOUR, 20)
+        val minute = prefs.getInt(KEY_MINUTE, 0)
         if (enabled) {
-            scheduleOrCancel(appContext, enabled = true, hour = hour)
+            scheduleOrCancel(appContext, enabled = true, hour = hour, minute = minute)
         }
     }
 

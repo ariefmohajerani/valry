@@ -257,6 +257,10 @@ fun AddEditTransactionSheet(
             ),
         )
 
+        com.valry.app.core.designsystem.component.InsufficientBalanceBanner(
+            check = state.balanceCheck,
+        )
+
         Button(
             onClick = { viewModel.save(onSuccess = onDismiss) },
             enabled = state.canSave,

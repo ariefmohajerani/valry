@@ -58,12 +58,13 @@ class MainActivity : ComponentActivity() {
                     if (isDark) 0xFF121318.toInt() else 0xFFF8F9FE.toInt(),
                 )
             }
-            LaunchedEffect(prefs.dailyReminderEnabled, prefs.dailyReminderHour) {
+            LaunchedEffect(prefs.dailyReminderEnabled, prefs.dailyReminderHour, prefs.dailyReminderMinute) {
                 if (prefs.dailyReminderEnabled) {
                     DailyReminderScheduler.scheduleOrCancel(
                         context = this@MainActivity,
                         enabled = true,
                         hour = prefs.dailyReminderHour,
+                        minute = prefs.dailyReminderMinute,
                     )
                 }
             }

@@ -89,6 +89,7 @@ import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.core.util.GreetingHelper
+import com.valry.app.domain.model.AnalyticsFocusMode
 import com.valry.app.domain.model.AnalyticsPeriod
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.ui.analytics.components.CategoryBreakdownCard
@@ -111,6 +112,7 @@ fun HomeScreen(
     onOpenTransactionsByCategory: (Long, TransactionType) -> Unit,
     onAddFirstTransaction: (Rect?) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTransactionsByType: (TransactionType) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val valryColors = ValryThemeTokens.colors
@@ -118,10 +120,10 @@ fun HomeScreen(
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val listState = rememberLazyListState()
     val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 148.dp
-    val chartAccentColor = if (state.focusType == TransactionType.EXPENSE) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        valryColors.positive
+    val chartAccentColor = when (state.focusMode) {
+        AnalyticsFocusMode.EXPENSE -> MaterialTheme.colorScheme.primary
+        AnalyticsFocusMode.INCOME -> valryColors.positive
+        AnalyticsFocusMode.TOTAL -> MaterialTheme.colorScheme.primary
     }
     val localizedPeriodLabel = when (state.period) {
         AnalyticsPeriod.SEVEN_DAYS -> tr("7 Hari Terakhir", "Last 7 Days")
@@ -241,14 +243,13 @@ fun HomeScreen(
                 }
             } else {
                 item(key = "analytics_section_header") {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = tr("Analitik Arus Kas", "Cashflow Analytics"),
                                 style = MaterialTheme.typography.titleMedium.copy(
@@ -257,20 +258,22 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = tr("Tren harian dan proporsi kategori", "Daily trend and category share"),
+                                text = if (state.focusMode == AnalyticsFocusMode.TOTAL) {
+                                    tr("Perbandingan pemasukan dan pengeluaran", "Income vs expenses trend and share")
+                                } else {
+                                    tr("Tren harian dan proporsi kategori", "Daily trend and category share")
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(8.dp))
-
                         ExpressiveSegmentedControl(
-                            items = TransactionType.entries,
-                            selectedItem = state.focusType,
-                            onItemSelected = viewModel::selectFocusType,
-                            label = { type -> type.shortFocusLabel(lang) },
-                            modifier = Modifier.width(156.dp),
+                            items = AnalyticsFocusMode.entries,
+                            selectedItem = state.focusMode,
+                            onItemSelected = viewModel::selectFocusMode,
+                            label = { mode -> mode.localizedLabel(lang) },
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalPaddingDp = 8,
                         )
                     }
@@ -284,6 +287,7 @@ fun HomeScreen(
                         focusType = state.focusType,
                         accentColor = chartAccentColor,
                         hideAmounts = hideWalletBalance,
+                        focusMode = state.focusMode,
                     )
                 }
 
@@ -295,12 +299,17 @@ fun HomeScreen(
                         selectedCategoryId = state.selectedCategoryId,
                         onSelectCategory = viewModel::toggleCategorySelection,
                         hideAmounts = hideWalletBalance,
+                        focusMode = state.focusMode,
+                        totalIncomeAmount = state.summary.totalIncome,
+                        totalExpenseAmount = state.summary.totalExpense,
+                        selectedTotalSliceType = state.selectedTotalSliceType,
+                        onSelectTotalSlice = viewModel::toggleTotalSliceSelection,
                     )
                 }
 
                 val selectedSlice = state.analytics.categorySlices
                     .firstOrNull { it.category.id == state.selectedCategoryId }
-                if (selectedSlice != null) {
+                if (state.focusMode != AnalyticsFocusMode.TOTAL && selectedSlice != null) {
                     item(key = "open_category_transactions") {
                         FilledTonalButton(
                             onClick = {
@@ -316,6 +325,28 @@ fun HomeScreen(
                                 text = tr(
                                     "Lihat Riwayat $catName (${selectedSlice.transactionCount})",
                                     "View $catName History (${selectedSlice.transactionCount})",
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                } else if (state.focusMode == AnalyticsFocusMode.TOTAL && state.selectedTotalSliceType != null) {
+                    val selectedType = state.selectedTotalSliceType!!
+                    item(key = "open_total_type_transactions") {
+                        FilledTonalButton(
+                            onClick = {
+                                onOpenTransactionsByType(selectedType)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(20.dp),
+                        ) {
+                            val typeName = selectedType.localizedLabel(lang)
+                            Text(
+                                text = tr(
+                                    "Lihat Riwayat $typeName",
+                                    "View $typeName History",
                                 ),
                                 style = MaterialTheme.typography.labelLarge,
                             )

@@ -11,11 +11,15 @@ import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
+import com.valry.app.domain.model.WalletSummary
+import com.valry.app.domain.wallet.WalletBalanceCheck
+import com.valry.app.domain.wallet.WalletBalanceValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -42,12 +46,15 @@ data class TransactionSheetUiState(
     val allActiveCategories: List<Category> = emptyList(),
     val selectedCategoryId: Long? = null,
     val wallets: List<Wallet> = emptyList(),
+    val walletSummaries: List<WalletSummary> = emptyList(),
     val selectedWalletId: Long? = null,
+    val balanceCheck: WalletBalanceCheck = WalletBalanceCheck.Valid,
     val note: String = "",
     val epochDay: Long = LocalDate.now().toEpochDay(),
     val isSaving: Boolean = false,
 ) {
-    val canSave: Boolean get() = amount > 0L && selectedCategoryId != null && !isSaving
+    val canSave: Boolean
+        get() = amount > 0L && selectedCategoryId != null && !isSaving && balanceCheck is WalletBalanceCheck.Valid
 }
 
 @HiltViewModel
@@ -70,7 +77,8 @@ class TransactionSheetViewModel @Inject constructor(
         draft,
         categoryRepository.observeAllCategories(),
         walletRepository.observeAllWallets(),
-    ) { currentDraft, allCategories, allWallets ->
+        walletRepository.observeWalletSummaries(),
+    ) { currentDraft, allCategories, allWallets, walletSummaries ->
         val activeCategoriesAllTypes = allCategories.filter { category ->
             !category.isArchived || category.id == currentDraft.selectedCategoryId
         }
@@ -90,6 +98,14 @@ class TransactionSheetViewModel @Inject constructor(
             else -> availableWallets.firstOrNull()?.id
         }
 
+        val balanceCheck = WalletBalanceValidator.validateTransactionUpsert(
+            walletSummaries = walletSummaries,
+            targetWalletId = resolvedWalletId,
+            newAmount = currentDraft.amount,
+            newType = currentDraft.type,
+            editingTransaction = currentDraft.editingTransaction,
+        )
+
         TransactionSheetUiState(
             isEditing = currentDraft.editingTransaction != null,
             editingTransaction = currentDraft.editingTransaction,
@@ -99,7 +115,9 @@ class TransactionSheetViewModel @Inject constructor(
             allActiveCategories = activeCategoriesAllTypes,
             selectedCategoryId = resolvedSelectedCategoryId,
             wallets = availableWallets,
+            walletSummaries = walletSummaries,
             selectedWalletId = resolvedWalletId,
+            balanceCheck = balanceCheck,
             note = currentDraft.note,
             epochDay = currentDraft.epochDay,
             isSaving = currentDraft.isSaving,
@@ -217,10 +235,23 @@ class TransactionSheetViewModel @Inject constructor(
         val currentState = uiState.value
         val categoryId = currentState.selectedCategoryId ?: return
         if (currentState.amount <= 0L || currentState.isSaving) return
+        if (currentState.balanceCheck !is WalletBalanceCheck.Valid) return
 
         draft.value = draft.value.copy(isSaving = true)
         viewModelScope.launch {
             val editing = currentState.editingTransaction
+            val latestSummaries = walletRepository.observeWalletSummaries().first()
+            val liveCheck = WalletBalanceValidator.validateTransactionUpsert(
+                walletSummaries = latestSummaries,
+                targetWalletId = currentState.selectedWalletId,
+                newAmount = currentState.amount,
+                newType = currentState.type,
+                editingTransaction = editing,
+            )
+            if (liveCheck !is WalletBalanceCheck.Valid) {
+                draft.value = draft.value.copy(isSaving = false)
+                return@launch
+            }
             transactionRepository.upsertTransaction(
                 id = editing?.id ?: 0L,
                 amount = currentState.amount,

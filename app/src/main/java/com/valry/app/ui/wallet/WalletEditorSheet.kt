@@ -49,6 +49,7 @@ fun WalletEditorSheet(
     onOpenColorPicker: (Rect?) -> Unit,
     onOpenIconPicker: (Rect?) -> Unit,
     onSave: (name: String, iconKey: String, colorKey: String, initialBalance: Long) -> Unit,
+    editingSummary: com.valry.app.domain.model.WalletSummary? = null,
 ) {
     val isDark = ValryThemeTokens.colors.isDark
     val lang = ValryThemeTokens.language
@@ -122,11 +123,21 @@ fun WalletEditorSheet(
             ),
         )
 
+        val balanceCheck = com.valry.app.domain.wallet.WalletBalanceValidator.validateInitialBalanceUpdate(
+            summary = editingSummary,
+            newInitialBalance = initialBalance,
+        )
+        val isBalanceValid = balanceCheck is com.valry.app.domain.wallet.WalletBalanceCheck.Valid
+
         NativeAmountInputCard(
             amount = initialBalance,
             onAmountChange = { initialBalance = it },
             label = tr("Saldo Awal", "Starting Balance"),
-            amountColor = if (initialBalance > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            amountColor = when {
+                !isBalanceValid -> MaterialTheme.colorScheme.error
+                initialBalance > 0L -> MaterialTheme.colorScheme.onSurface
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
             autoFocusOnAppear = false,
             imeAction = ImeAction.Done,
             showQuickIncrements = true,
@@ -165,15 +176,20 @@ fun WalletEditorSheet(
             )
         }
 
+        com.valry.app.core.designsystem.component.InsufficientBalanceBanner(
+            check = balanceCheck,
+        )
+
         Button(
             onClick = {
                 val trimmed = name.trim()
                 if (trimmed.isEmpty()) {
                     showNameError = true
-                } else {
+                } else if (isBalanceValid) {
                     onSave(trimmed, selectedIconKey, selectedColorKey, initialBalance)
                 }
             },
+            enabled = isBalanceValid,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp),

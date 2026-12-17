@@ -1,11 +1,16 @@
 package com.valry.app.data.repository
 
+import androidx.room.withTransaction
 import com.valry.app.core.util.SyncIdGenerator
 import com.valry.app.data.local.SyncOutboxHelper
+import com.valry.app.data.local.ValryDatabase
 import com.valry.app.data.local.dao.CategoryDao
+import com.valry.app.data.local.dao.PendingSyncDao
+import com.valry.app.data.local.dao.PlanningDao
 import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.local.dao.WalletDao
 import com.valry.app.data.local.entity.PendingSyncEntity
+import com.valry.app.data.local.entity.PlannedBillEntity
 import com.valry.app.data.local.entity.SyncAction
 import com.valry.app.data.local.entity.SyncEntityType
 import com.valry.app.data.local.entity.TransactionEntity
@@ -20,9 +25,12 @@ import javax.inject.Singleton
 
 @Singleton
 class TransactionRepository @Inject constructor(
+    private val database: ValryDatabase,
     private val transactionDao: TransactionDao,
     private val categoryDao: CategoryDao,
     private val walletDao: WalletDao,
+    private val planningDao: PlanningDao,
+    private val pendingSyncDao: PendingSyncDao,
     private val categoryRepository: CategoryRepository,
     private val walletRepository: WalletRepository,
     private val syncOutboxHelper: SyncOutboxHelper,
@@ -97,6 +105,33 @@ class TransactionRepository @Inject constructor(
     suspend fun deleteTransaction(transactionId: Long) {
         transactionDao.deleteTransactionById(transactionId)
         syncOutboxHelper.recordDelete(SyncEntityType.TRANSACTION, transactionId)
+    }
+
+    suspend fun clearAllTransactions(): Int {
+        val now = System.currentTimeMillis()
+        val plan = database.withTransaction {
+            val localIds = transactionDao.getAllEntitiesSnapshot().map { it.id }
+            val pendingIds = pendingSyncDao.getPendingIdsForType(SyncEntityType.TRANSACTION)
+            val bills = planningDao.getAllBillsSnapshot()
+            val syncPlan = buildClearTransactionsSyncPlan(
+                localTransactionIds = localIds,
+                pendingTransactionIds = pendingIds,
+                existingBills = bills,
+                nowMillis = now,
+            )
+            if (syncPlan.resetBills.isNotEmpty()) {
+                planningDao.updateBills(syncPlan.resetBills)
+            }
+            transactionDao.deleteAll()
+            if (syncPlan.outboxOps.isNotEmpty()) {
+                pendingSyncDao.upsertOps(syncPlan.outboxOps)
+            }
+            syncPlan
+        }
+        if (plan.outboxOps.isNotEmpty()) {
+            syncOutboxHelper.requestFlush()
+        }
+        return plan.deletedCount
     }
 
     suspend fun exportCsvContent(): String {
@@ -268,4 +303,45 @@ class TransactionRepository @Inject constructor(
         )
         return true
     }
+}
+
+internal data class ClearTransactionsSyncPlan(
+    val deletedCount: Int,
+    val resetBills: List<PlannedBillEntity>,
+    val outboxOps: List<PendingSyncEntity>,
+)
+
+internal fun buildClearTransactionsSyncPlan(
+    localTransactionIds: List<Long>,
+    pendingTransactionIds: List<Long>,
+    existingBills: List<PlannedBillEntity>,
+    nowMillis: Long,
+): ClearTransactionsSyncPlan {
+    val allTxIds = (localTransactionIds + pendingTransactionIds)
+        .filter { it > 0L }
+        .distinct()
+    val resetBills = existingBills
+        .filter { it.paidTransactionId != null }
+        .map { it.copy(isPaid = false, paidTransactionId = null) }
+    val txDeleteOps = allTxIds.map { txId ->
+        PendingSyncEntity(
+            entityType = SyncEntityType.TRANSACTION,
+            entityId = txId,
+            action = SyncAction.DELETE,
+            updatedAtMillis = nowMillis,
+        )
+    }
+    val billUpsertOps = resetBills.map { bill ->
+        PendingSyncEntity(
+            entityType = SyncEntityType.BILL,
+            entityId = bill.id,
+            action = SyncAction.UPSERT,
+            updatedAtMillis = nowMillis + 1L,
+        )
+    }
+    return ClearTransactionsSyncPlan(
+        deletedCount = localTransactionIds.size,
+        resetBills = resetBills,
+        outboxOps = txDeleteOps + billUpsertOps,
+    )
 }

@@ -1,6 +1,7 @@
 package com.valry.app.domain.analytics
 
 import com.valry.app.core.util.DateRangeHelper
+import com.valry.app.domain.model.AnalyticsFocusMode
 import com.valry.app.domain.model.AnalyticsPeriod
 import com.valry.app.domain.model.CategorySpendSlice
 import com.valry.app.domain.model.DailySpendPoint
@@ -19,35 +20,55 @@ object SpendingAnalyticsCalculator {
         startEpochDay: Long,
         endEpochDay: Long,
         todayEpochDay: Long = LocalDate.now().toEpochDay(),
+        focusMode: AnalyticsFocusMode = AnalyticsFocusMode.fromTransactionType(focusType),
     ): SpendingAnalytics {
         val safeStart = minOf(startEpochDay, endEpochDay)
         val safeEnd = maxOf(startEpochDay, endEpochDay)
 
         val scopedTransactions = transactions.filter { it.epochDay in safeStart..safeEnd }
 
-        val totalExpense = scopedTransactions
-            .filter { it.type == TransactionType.EXPENSE }
-            .sumOf { it.amount }
-        val totalIncome = scopedTransactions
-            .filter { it.type == TransactionType.INCOME }
-            .sumOf { it.amount }
+        val expenseTransactions = scopedTransactions.filter { it.type == TransactionType.EXPENSE }
+        val incomeTransactions = scopedTransactions.filter { it.type == TransactionType.INCOME }
+
+        val totalExpense = expenseTransactions.sumOf { it.amount }
+        val totalIncome = incomeTransactions.sumOf { it.amount }
         val netBalance = totalIncome - totalExpense
 
-        val focusedTransactions = scopedTransactions.filter { it.type == focusType }
-        val focusedTotal = focusedTransactions.sumOf { it.amount }
-
-        val byDay = focusedTransactions.groupBy { it.epochDay }
+        val expenseByDay = expenseTransactions.groupBy { it.epochDay }
             .mapValues { (_, list) -> list.sumOf { it.amount } }
+        val incomeByDay = incomeTransactions.groupBy { it.epochDay }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+
+        val effectiveType = focusMode.toTransactionTypeOrNull() ?: focusType
+        val focusedTransactions = when (focusMode) {
+            AnalyticsFocusMode.EXPENSE -> expenseTransactions
+            AnalyticsFocusMode.INCOME -> incomeTransactions
+            AnalyticsFocusMode.TOTAL -> scopedTransactions
+        }
+        val focusedTotal = when (focusMode) {
+            AnalyticsFocusMode.EXPENSE -> totalExpense
+            AnalyticsFocusMode.INCOME -> totalIncome
+            AnalyticsFocusMode.TOTAL -> totalExpense + totalIncome
+        }
 
         val dailySeries = buildList {
             var day = safeStart
             while (day <= safeEnd) {
+                val dayExpense = expenseByDay[day] ?: 0L
+                val dayIncome = incomeByDay[day] ?: 0L
+                val focusedAmount = when (focusMode) {
+                    AnalyticsFocusMode.EXPENSE -> dayExpense
+                    AnalyticsFocusMode.INCOME -> dayIncome
+                    AnalyticsFocusMode.TOTAL -> dayExpense + dayIncome
+                }
                 add(
                     DailySpendPoint(
                         epochDay = day,
                         shortLabel = DateRangeHelper.formatShortDate(day),
                         fullDateLabel = DateRangeHelper.formatFullDate(day),
-                        amount = byDay[day] ?: 0L,
+                        amount = focusedAmount,
+                        expenseAmount = dayExpense,
+                        incomeAmount = dayIncome,
                     ),
                 )
                 day++
@@ -70,7 +91,7 @@ object SpendingAnalyticsCalculator {
             .filter { it.amount > 0L }
             .maxByOrNull { it.amount }
 
-        val categorySlices = if (focusedTotal == 0L) {
+        val categorySlices = if (focusMode == AnalyticsFocusMode.TOTAL || focusedTotal == 0L) {
             emptyList()
         } else {
             focusedTransactions
@@ -91,7 +112,8 @@ object SpendingAnalyticsCalculator {
 
         return SpendingAnalytics(
             period = period,
-            focusType = focusType,
+            focusType = effectiveType,
+            focusMode = focusMode,
             startEpochDay = safeStart,
             endEpochDay = safeEnd,
             totalExpense = totalExpense,

@@ -423,18 +423,36 @@ class CloudSyncManager @Inject constructor(
         }
 
         for (type in deleteOrder) {
-            for (op in deletes.filter { it.entityType == type }) {
-                val (subCol, docId) = when (type) {
-                    SyncEntityType.CATEGORY -> COL_CATEGORIES to "cat_${op.entityId}"
-                    SyncEntityType.WALLET -> COL_WALLETS to "wal_${op.entityId}"
-                    SyncEntityType.TRANSACTION -> COL_TRANSACTIONS to "tx_${op.entityId}"
-                    SyncEntityType.BUDGET -> COL_BUDGETS to "bud_${op.entityId}"
-                    SyncEntityType.BILL -> COL_BILLS to "bill_${op.entityId}"
-                    SyncEntityType.GOAL -> COL_GOALS to "goal_${op.entityId}"
-                    else -> continue
+            val subCol = when (type) {
+                SyncEntityType.CATEGORY -> COL_CATEGORIES
+                SyncEntityType.WALLET -> COL_WALLETS
+                SyncEntityType.TRANSACTION -> COL_TRANSACTIONS
+                SyncEntityType.BUDGET -> COL_BUDGETS
+                SyncEntityType.BILL -> COL_BILLS
+                SyncEntityType.GOAL -> COL_GOALS
+                else -> continue
+            }
+            val prefix = when (type) {
+                SyncEntityType.CATEGORY -> "cat_"
+                SyncEntityType.WALLET -> "wal_"
+                SyncEntityType.TRANSACTION -> "tx_"
+                SyncEntityType.BUDGET -> "bud_"
+                SyncEntityType.BILL -> "bill_"
+                SyncEntityType.GOAL -> "goal_"
+                else -> continue
+            }
+            val typeDeletes = deletes.filter { it.entityType == type }
+            for (chunk in typeDeletes.chunked(400)) {
+                val batch = firestore.batch()
+                for (op in chunk) {
+                    batch.delete(userRef.collection(subCol).document("$prefix${op.entityId}"))
                 }
-                userRef.collection(subCol).document(docId).delete().awaitTask()
-                pendingSyncDao.deleteOpIfNotNewer(op.entityType, op.entityId, op.updatedAtMillis)
+                batch.commit().awaitTask()
+                database.withTransaction {
+                    for (op in chunk) {
+                        pendingSyncDao.deleteOpIfNotNewer(op.entityType, op.entityId, op.updatedAtMillis)
+                    }
+                }
             }
         }
     }
@@ -448,13 +466,6 @@ class CloudSyncManager @Inject constructor(
         val billDocs = userRef.collection(COL_BILLS).get().awaitTask().documents
         val goalDocs = userRef.collection(COL_GOALS).get().awaitTask().documents
 
-        val pendingCats = pendingSyncDao.getPendingIdsForType(SyncEntityType.CATEGORY).toSet()
-        val pendingWals = pendingSyncDao.getPendingIdsForType(SyncEntityType.WALLET).toSet()
-        val pendingTxs = pendingSyncDao.getPendingIdsForType(SyncEntityType.TRANSACTION).toSet()
-        val pendingBuds = pendingSyncDao.getPendingIdsForType(SyncEntityType.BUDGET).toSet()
-        val pendingBills = pendingSyncDao.getPendingIdsForType(SyncEntityType.BILL).toSet()
-        val pendingGoals = pendingSyncDao.getPendingIdsForType(SyncEntityType.GOAL).toSet()
-
         val remoteCats = catDocs.mapNotNull { it.toCategoryEntityOrNull() }
         val remoteWals = walDocs.mapNotNull { it.toWalletEntityOrNull() }
         val remoteTxs = txDocs.mapNotNull { it.toTransactionEntityOrNull() }
@@ -463,6 +474,13 @@ class CloudSyncManager @Inject constructor(
         val remoteGoals = goalDocs.mapNotNull { it.toSavingGoalEntityOrNull() }
 
         database.withTransaction {
+            val pendingCats = pendingSyncDao.getPendingIdsForType(SyncEntityType.CATEGORY).toSet()
+            val pendingWals = pendingSyncDao.getPendingIdsForType(SyncEntityType.WALLET).toSet()
+            val pendingTxs = pendingSyncDao.getPendingIdsForType(SyncEntityType.TRANSACTION).toSet()
+            val pendingBuds = pendingSyncDao.getPendingIdsForType(SyncEntityType.BUDGET).toSet()
+            val pendingBills = pendingSyncDao.getPendingIdsForType(SyncEntityType.BILL).toSet()
+            val pendingGoals = pendingSyncDao.getPendingIdsForType(SyncEntityType.GOAL).toSet()
+
             val catsToInsert = remoteCats.filter { it.id !in pendingCats }
             if (catsToInsert.isNotEmpty()) {
                 categoryDao.upsertAll(catsToInsert)
@@ -551,10 +569,10 @@ class CloudSyncManager @Inject constructor(
             val remoteIds = items.map { it.id }.toSet()
             launchGuarded {
                 syncMutex.withLock {
-                    val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.TRANSACTION).toSet()
-                    val validCats = categoryDao.getAllSnapshot().map { it.id }.toSet()
-                    val validWals = walletDao.getAllSnapshot().map { it.id }.toSet()
                     database.withTransaction {
+                        val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.TRANSACTION).toSet()
+                        val validCats = categoryDao.getAllSnapshot().map { it.id }.toSet()
+                        val validWals = walletDao.getAllSnapshot().map { it.id }.toSet()
                         val toUpsert = items.filter {
                             it.id !in pending && it.categoryId in validCats &&
                                 (it.walletId == null || it.walletId in validWals)
@@ -577,9 +595,9 @@ class CloudSyncManager @Inject constructor(
             val remoteIds = items.map { it.id }.toSet()
             launchGuarded {
                 syncMutex.withLock {
-                    val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.BUDGET).toSet()
-                    val validCats = categoryDao.getAllSnapshot().map { it.id }.toSet()
                     database.withTransaction {
+                        val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.BUDGET).toSet()
+                        val validCats = categoryDao.getAllSnapshot().map { it.id }.toSet()
                         val toUpsert = items.filter {
                             it.id !in pending && (it.categoryId == null || it.categoryId in validCats)
                         }
@@ -601,9 +619,9 @@ class CloudSyncManager @Inject constructor(
             val remoteIds = items.map { it.id }.toSet()
             launchGuarded {
                 syncMutex.withLock {
-                    val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.BILL).toSet()
-                    val validCats = categoryDao.getAllSnapshot().map { it.id }.toSet()
                     database.withTransaction {
+                        val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.BILL).toSet()
+                        val validCats = categoryDao.getAllSnapshot().map { it.id }.toSet()
                         val toUpsert = items.filter { it.id !in pending && it.categoryId in validCats }
                         if (toUpsert.isNotEmpty()) planningDao.upsertAllBills(toUpsert)
                         if (isServerSnapshot) {
@@ -623,8 +641,8 @@ class CloudSyncManager @Inject constructor(
             val remoteIds = items.map { it.id }.toSet()
             launchGuarded {
                 syncMutex.withLock {
-                    val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.GOAL).toSet()
                     database.withTransaction {
+                        val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.GOAL).toSet()
                         val toUpsert = items.filter { it.id !in pending }
                         if (toUpsert.isNotEmpty()) planningDao.upsertAllSavingGoals(toUpsert)
                         if (isServerSnapshot) {

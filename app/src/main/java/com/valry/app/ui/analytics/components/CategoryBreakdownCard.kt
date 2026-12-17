@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -65,9 +68,11 @@ import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
+import com.valry.app.domain.model.AnalyticsFocusMode
 import com.valry.app.domain.model.CategorySpendSlice
 import com.valry.app.domain.model.TransactionType
 import kotlin.math.atan2
@@ -76,6 +81,18 @@ import kotlin.math.roundToInt
 
 private data class DonutArcSegment(
     val slice: CategorySpendSlice,
+    val startAngle: Float,
+    val sweepAngle: Float,
+)
+
+private data class TotalSummarySlice(
+    val type: TransactionType,
+    val amount: Long,
+    val percentage: Float,
+)
+
+private data class TotalArcSegment(
+    val slice: TotalSummarySlice,
     val startAngle: Float,
     val sweepAngle: Float,
 )
@@ -89,18 +106,26 @@ fun CategoryBreakdownCard(
     onSelectCategory: (Long?) -> Unit,
     modifier: Modifier = Modifier,
     hideAmounts: Boolean = false,
+    focusMode: AnalyticsFocusMode = AnalyticsFocusMode.fromTransactionType(focusType),
+    totalIncomeAmount: Long = 0L,
+    totalExpenseAmount: Long = 0L,
+    selectedTotalSliceType: TransactionType? = null,
+    onSelectTotalSlice: (TransactionType?) -> Unit = {},
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
     val lang = ValryThemeTokens.language
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val isTotalMode = focusMode == AnalyticsFocusMode.TOTAL
+    val combinedTotal = (totalIncomeAmount + totalExpenseAmount).coerceAtLeast(0L)
+    val hasContent = if (isTotalMode) combinedTotal > 0L else slices.isNotEmpty()
 
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val animProgress = remember { Animatable(0f) }
     var hasRevealed by remember { mutableStateOf(false) }
-    LaunchedEffect(slices.isNotEmpty(), animationsEnabled) {
-        if (!slices.isNotEmpty()) return@LaunchedEffect
+    LaunchedEffect(hasContent, animationsEnabled) {
+        if (!hasContent) return@LaunchedEffect
         if (!animationsEnabled || hasRevealed) {
             animProgress.snapTo(1f)
             hasRevealed = true
@@ -133,6 +158,42 @@ fun CategoryBreakdownCard(
         }
     }
 
+    val totalSlices = remember(totalIncomeAmount, totalExpenseAmount, combinedTotal) {
+        listOf(
+            TotalSummarySlice(
+                type = TransactionType.INCOME,
+                amount = totalIncomeAmount,
+                percentage = if (combinedTotal == 0L) 0f else (totalIncomeAmount.toFloat() / combinedTotal.toFloat()).coerceIn(0f, 1f),
+            ),
+            TotalSummarySlice(
+                type = TransactionType.EXPENSE,
+                amount = totalExpenseAmount,
+                percentage = if (combinedTotal == 0L) 0f else (totalExpenseAmount.toFloat() / combinedTotal.toFloat()).coerceIn(0f, 1f),
+            ),
+        )
+    }
+    val nonZeroTotalSlices = remember(totalSlices) { totalSlices.filter { it.amount > 0L } }
+    val totalArcSegments = remember(nonZeroTotalSlices) {
+        if (nonZeroTotalSlices.isEmpty()) {
+            emptyList()
+        } else {
+            val gapDeg = if (nonZeroTotalSlices.size > 1) 4.0f else 0f
+            val totalAvailableDeg = 360f - gapDeg * nonZeroTotalSlices.size
+            var cursor = -90f
+            nonZeroTotalSlices.map { slice ->
+                val rawSweep = (slice.percentage * totalAvailableDeg).coerceAtLeast(3f)
+                val seg = TotalArcSegment(
+                    slice = slice,
+                    startAngle = cursor,
+                    sweepAngle = rawSweep,
+                )
+                cursor += rawSweep + gapDeg
+                seg
+            }
+        }
+    }
+    val selectedTotalSlice = totalSlices.firstOrNull { it.type == selectedTotalSliceType }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -150,26 +211,36 @@ fun CategoryBreakdownCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (focusType == TransactionType.EXPENSE) {
-                            tr("Distribusi per Kategori", "Spending by Category")
-                        } else {
-                            tr("Sumber Pemasukan", "Income Sources")
+                        text = when (focusMode) {
+                            AnalyticsFocusMode.EXPENSE -> tr("Distribusi per Kategori", "Spending by Category")
+                            AnalyticsFocusMode.INCOME -> tr("Sumber Pemasukan", "Income Sources")
+                            AnalyticsFocusMode.TOTAL -> tr("Proporsi Masuk & Keluar", "Income vs Expenses")
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = tr("Ketuk ring atau kategori untuk filter", "Tap ring or category to filter"),
+                        text = if (isTotalMode) {
+                            tr("Perbandingan total pemasukan dan pengeluaran", "Share of total income and expenses")
+                        } else {
+                            tr("Ketuk ring atau kategori untuk filter", "Tap ring or category to filter")
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                if (selectedSlice != null) {
+                val canReset = if (isTotalMode) selectedTotalSlice != null else selectedSlice != null
+                if (canReset) {
                     Surface(
                         modifier = Modifier
                             .heightIn(min = 44.dp)
-                            .tactilePress(withHaptic = true, onClick = { onSelectCategory(null) })
+                            .tactilePress(
+                                withHaptic = true,
+                                onClick = {
+                                    if (isTotalMode) onSelectTotalSlice(null) else onSelectCategory(null)
+                                },
+                            )
                             .semantics { role = Role.Button },
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -192,7 +263,7 @@ fun CategoryBreakdownCard(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            if (slices.isEmpty()) {
+            if (!hasContent) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -204,6 +275,214 @@ fun CategoryBreakdownCard(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            } else if (isTotalMode) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val baseStrokePx = with(density) { 22.dp.toPx() }
+                    val selectedStrokePx = with(density) { 27.dp.toPx() }
+                    val totalStrokeMap = totalSlices.associate { slice ->
+                        key(slice.type) {
+                            val isSelected = slice.type == selectedTotalSliceType
+                            val animatedStroke by animateFloatAsState(
+                                targetValue = if (isSelected) selectedStrokePx else baseStrokePx,
+                                animationSpec = if (animationsEnabled) MotionSpecs.SpatialSpring else MotionSpecs.SnappySpring,
+                                label = "total_donut_stroke_${slice.type.name}",
+                            )
+                            slice.type to (if (animationsEnabled) animatedStroke else if (isSelected) selectedStrokePx else baseStrokePx)
+                        }
+                    }
+                    val totalAlphaMap = totalSlices.associate { slice ->
+                        key(slice.type) {
+                            val isSelected = slice.type == selectedTotalSliceType
+                            val targetAlpha = when {
+                                selectedTotalSliceType == null -> 1f
+                                isSelected -> 1f
+                                else -> 0.28f
+                            }
+                            val animatedAlpha by animateFloatAsState(
+                                targetValue = targetAlpha,
+                                animationSpec = MotionSpecs.gentleSpring(),
+                                label = "total_donut_alpha_${slice.type.name}",
+                            )
+                            slice.type to (if (animationsEnabled) animatedAlpha else targetAlpha)
+                        }
+                    }
+
+                    val baseRingTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    Box(
+                        modifier = Modifier.size(204.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(
+                            modifier = Modifier
+                                .size(204.dp)
+                                .pointerInput(totalArcSegments, selectedTotalSliceType) {
+                                    detectTapGestures { offset ->
+                                        val center = Offset(size.width / 2f, size.height / 2f)
+                                        val dx = offset.x - center.x
+                                        val dy = offset.y - center.y
+                                        val distance = hypot(dx, dy)
+                                        val outerR = minOf(size.width, size.height) / 2f
+                                        val innerR = outerR * 0.48f
+
+                                        if (distance in innerR..outerR) {
+                                            var touchAngle = Math.toDegrees(
+                                                atan2(dy.toDouble(), dx.toDouble()),
+                                            ).toFloat()
+                                            if (touchAngle < -90f) touchAngle += 360f
+
+                                            val hit = totalArcSegments.firstOrNull { seg ->
+                                                touchAngle >= seg.startAngle &&
+                                                    touchAngle <= seg.startAngle + seg.sweepAngle
+                                            }
+                                            if (hit != null) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                val nextType = if (selectedTotalSliceType == hit.slice.type) null else hit.slice.type
+                                                onSelectTotalSlice(nextType)
+                                            }
+                                        } else if (distance < innerR && selectedTotalSliceType != null) {
+                                            onSelectTotalSlice(null)
+                                        }
+                                    }
+                                },
+                        ) {
+                            val inset = selectedStrokePx / 2f + 4.dp.toPx()
+                            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                            val arcTopLeft = Offset(inset, inset)
+
+                            drawArc(
+                                color = baseRingTrackColor.copy(alpha = 0.65f),
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = arcTopLeft,
+                                size = arcSize,
+                                style = Stroke(width = baseStrokePx),
+                            )
+
+                            val progress = animProgress.value
+                            totalArcSegments.forEach { seg ->
+                                val sliceColor = if (seg.slice.type == TransactionType.INCOME) {
+                                    valryColors.positive
+                                } else {
+                                    valryColors.negative
+                                }
+                                val alpha = totalAlphaMap[seg.slice.type] ?: 1f
+                                val strokeWidth = totalStrokeMap[seg.slice.type] ?: baseStrokePx
+                                drawArc(
+                                    color = sliceColor.copy(alpha = alpha),
+                                    startAngle = seg.startAngle,
+                                    sweepAngle = (seg.sweepAngle * progress).coerceAtLeast(1f),
+                                    useCenter = false,
+                                    topLeft = arcTopLeft,
+                                    size = arcSize,
+                                    style = Stroke(
+                                        width = strokeWidth,
+                                        cap = StrokeCap.Round,
+                                    ),
+                                )
+                            }
+                        }
+
+                        AnimatedContent(
+                            targetState = selectedTotalSlice,
+                            transitionSpec = {
+                                if (!animationsEnabled) {
+                                    EnterTransition.None togetherWith ExitTransition.None
+                                } else {
+                                    (fadeIn(MotionSpecs.TabEffectsSpring) +
+                                        scaleIn(initialScale = 0.90f, animationSpec = MotionSpecs.TabSpatialFloatSpring))
+                                        .togetherWith(
+                                            fadeOut(MotionSpecs.TabEffectsSpring) +
+                                                scaleOut(targetScale = 0.92f, animationSpec = MotionSpecs.TabSpatialFloatSpring),
+                                        )
+                                        .using(SizeTransform(clip = false))
+                                }
+                            },
+                            label = "total_donut_center_readout",
+                        ) { activeSlice ->
+                            Column(
+                                modifier = Modifier.padding(horizontal = 36.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                if (activeSlice != null) {
+                                    val pct = (activeSlice.percentage * 100f).roundToInt()
+                                    val accent = if (activeSlice.type == TransactionType.INCOME) {
+                                        valryColors.positive
+                                    } else {
+                                        valryColors.negative
+                                    }
+                                    Text(
+                                        text = activeSlice.type.localizedLabel(lang),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    PrivacyAnimatedText(
+                                        visibleText = "$pct%",
+                                        hiddenText = "••%",
+                                        isHidden = hideAmounts,
+                                        style = numericType.headlineMetric,
+                                        color = accent,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    PrivacyAnimatedText(
+                                        visibleText = CurrencyFormatter.formatCompactRupiah(activeSlice.amount),
+                                        hiddenText = "••••",
+                                        isHidden = hideAmounts,
+                                        style = numericType.labelMetric,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Total",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    PrivacyAnimatedText(
+                                        visibleText = CurrencyFormatter.formatCompactRupiah(combinedTotal),
+                                        hiddenText = "••••",
+                                        isHidden = hideAmounts,
+                                        style = numericType.headlineMetric,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text(
+                                        text = tr("Masuk + Keluar", "In + Out"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    totalSlices.forEachIndexed { index, slice ->
+                        val rowShape = groupedItemShape(
+                            index = index,
+                            count = totalSlices.size,
+                            outerRadius = 22.dp,
+                            innerRadius = 6.dp,
+                        )
+                        TotalSliceRow(
+                            slice = slice,
+                            shape = rowShape,
+                            isSelected = slice.type == selectedTotalSliceType,
+                            dimmed = selectedTotalSliceType != null && slice.type != selectedTotalSliceType,
+                            hideAmounts = hideAmounts,
+                            onClick = { onSelectTotalSlice(slice.type) },
+                        )
+                    }
                 }
             } else {
                 Box(
@@ -406,6 +685,126 @@ fun CategoryBreakdownCard(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TotalSliceRow(
+    slice: TotalSummarySlice,
+    shape: RoundedCornerShape,
+    isSelected: Boolean,
+    dimmed: Boolean,
+    hideAmounts: Boolean,
+    onClick: () -> Unit,
+) {
+    val valryColors = ValryThemeTokens.colors
+    val numericType = ValryThemeTokens.numeric
+    val lang = ValryThemeTokens.language
+    val isIncome = slice.type == TransactionType.INCOME
+    val accent = if (isIncome) valryColors.positive else valryColors.negative
+    val container = if (isIncome) valryColors.positiveContainer else valryColors.negativeContainer
+    val icon = if (isIncome) {
+        Icons.AutoMirrored.Rounded.TrendingUp
+    } else {
+        Icons.AutoMirrored.Rounded.TrendingDown
+    }
+
+    val animatedFraction by animateFloatAsState(
+        targetValue = slice.percentage.coerceIn(0f, 1f),
+        animationSpec = MotionSpecs.ChartMorphSpring,
+        label = "total_slice_bar_fraction",
+    )
+    val rowBg by animateColorAsState(
+        targetValue = if (isSelected) container else MaterialTheme.colorScheme.surfaceContainer,
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "total_slice_row_bg",
+    )
+
+    val pct = (slice.percentage * 100f).roundToInt().coerceIn(0, 100)
+    val titleColor = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tactilePress(withHaptic = true, onClick = onClick)
+            .semantics {
+                role = Role.RadioButton
+                selected = isSelected
+            },
+        shape = shape,
+        color = rowBg,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.surfaceContainerLow else container,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = slice.type.localizedLabel(lang),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    PrivacyAnimatedText(
+                        visibleText = tr("$pct% dari total arus kas", "$pct% of total cashflow"),
+                        hiddenText = tr("••% dari total arus kas", "••% of total cashflow"),
+                        isHidden = hideAmounts,
+                        style = numericType.labelMetric,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                PrivacyAnimatedText(
+                    visibleText = CurrencyFormatter.formatRupiah(slice.amount),
+                    hiddenText = "Rp ••••••",
+                    isHidden = hideAmounts,
+                    style = numericType.bodyMetric,
+                    color = accent,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedFraction)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(accent.copy(alpha = if (dimmed) 0.45f else 1f)),
+                )
             }
         }
     }

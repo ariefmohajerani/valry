@@ -42,6 +42,7 @@ private const val KEY_GLASS_INTENSITY = "glass_intensity"
 private const val KEY_APP_LANGUAGE = "app_language"
 private const val KEY_DAILY_REMINDER_ENABLED = "daily_reminder_enabled"
 private const val KEY_DAILY_REMINDER_HOUR = "daily_reminder_hour"
+private const val KEY_DAILY_REMINDER_MINUTE = "daily_reminder_minute"
 
 const val DEFAULT_GLASS_INTENSITY = 0.78f
 
@@ -60,6 +61,7 @@ data class ValryUiPreferences(
     val language: ValryLanguage = ValryLanguage.INDONESIAN,
     val dailyReminderEnabled: Boolean = false,
     val dailyReminderHour: Int = 20,
+    val dailyReminderMinute: Int = 0,
 )
 
 @Immutable
@@ -75,7 +77,7 @@ data class ValryPreferencesController(
     val onToggleAutoHideOnLaunch: (Boolean) -> Unit,
     val onUpdateGlassIntensity: (Float) -> Unit,
     val onSelectLanguage: (ValryLanguage) -> Unit,
-    val onUpdateDailyReminder: (Boolean, Int) -> Unit,
+    val onUpdateDailyReminder: (Boolean, Int, Int) -> Unit,
 )
 
 @Composable
@@ -103,7 +105,8 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
                 glassIntensity = prefs.getFloat(KEY_GLASS_INTENSITY, DEFAULT_GLASS_INTENSITY).coerceIn(0f, 1f),
                 language = ValryLanguage.fromCode(prefs.getString(KEY_APP_LANGUAGE, null)),
                 dailyReminderEnabled = prefs.getBoolean(KEY_DAILY_REMINDER_ENABLED, false),
-                dailyReminderHour = prefs.getInt(KEY_DAILY_REMINDER_HOUR, 20).coerceIn(6, 23),
+                dailyReminderHour = prefs.getInt(KEY_DAILY_REMINDER_HOUR, 20).coerceIn(0, 23),
+                dailyReminderMinute = prefs.getInt(KEY_DAILY_REMINDER_MINUTE, 0).coerceIn(0, 59),
             ),
         )
     }
@@ -176,15 +179,18 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
                 state = state.copy(language = next)
                 prefs.edit { putString(KEY_APP_LANGUAGE, next.code) }
             },
-            onUpdateDailyReminder = { enabled, hour ->
-                val clampedHour = hour.coerceIn(6, 23)
+            onUpdateDailyReminder = { enabled, hour, minute ->
+                val clampedHour = hour.coerceIn(0, 23)
+                val clampedMinute = minute.coerceIn(0, 59)
                 state = state.copy(
                     dailyReminderEnabled = enabled,
                     dailyReminderHour = clampedHour,
+                    dailyReminderMinute = clampedMinute,
                 )
                 prefs.edit {
                     putBoolean(KEY_DAILY_REMINDER_ENABLED, enabled)
                     putInt(KEY_DAILY_REMINDER_HOUR, clampedHour)
+                    putInt(KEY_DAILY_REMINDER_MINUTE, clampedMinute)
                 }
             },
         )
