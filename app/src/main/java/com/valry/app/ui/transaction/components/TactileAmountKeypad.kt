@@ -39,13 +39,9 @@ import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.tr
 
-private val quickIncrements = listOf(
-    10_000L to "+10rb",
-    25_000L to "+25rb",
-    50_000L to "+50rb",
-    100_000L to "+100rb",
-)
+private val quickIncrementAmounts = listOf(10_000L, 25_000L, 50_000L, 100_000L)
 
 @Composable
 fun TactileAmountKeypad(
@@ -58,13 +54,15 @@ fun TactileAmountKeypad(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            quickIncrements.forEach { (amount, label) ->
+            quickIncrementAmounts.forEach { amount ->
+                val thousands = amount / 1_000L
+                val label = tr("+${thousands}rb", "+${thousands}k")
                 QuickIncrementChip(
                     label = label,
                     onClick = { onQuickIncrementTap(amount) },
@@ -73,7 +71,7 @@ fun TactileAmountKeypad(
             }
         }
 
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(1.dp))
 
         val rows = listOf(
             listOf(1, 2, 3),
@@ -189,11 +187,11 @@ private fun KeypadButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val animatedCorner by animateDpAsState(
-        targetValue = if (isPressed) 27.dp else 18.dp,
+        targetValue = if (isPressed) 25.dp else 16.dp,
         animationSpec = MotionSpecs.ShapeMorphSpring,
         label = "keypad_corner",
     )
-    val cornerRadius = if (animationsEnabled) animatedCorner else 18.dp
+    val cornerRadius = if (animationsEnabled) animatedCorner else 16.dp
     val keyBg by animateColorAsState(
         targetValue = if (isPressed) {
             MaterialTheme.colorScheme.primaryContainer
@@ -215,7 +213,7 @@ private fun KeypadButton(
 
     Surface(
         modifier = modifier
-            .height(54.dp)
+            .height(50.dp)
             .tactilePress(
                 pressedScale = 0.94f,
                 withHaptic = true,
@@ -247,11 +245,11 @@ private fun BackspaceKeypadButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val animatedCorner by animateDpAsState(
-        targetValue = if (isPressed) 27.dp else 22.dp,
+        targetValue = if (isPressed) 25.dp else 20.dp,
         animationSpec = MotionSpecs.ShapeMorphSpring,
         label = "backspace_corner",
     )
-    val cornerRadius = if (animationsEnabled) animatedCorner else 22.dp
+    val cornerRadius = if (animationsEnabled) animatedCorner else 20.dp
     val scale by animateFloatAsState(
         targetValue = if (animationsEnabled && isPressed) 0.94f else 1f,
         animationSpec = if (isPressed) MotionSpecs.KeyPressDownSpring else MotionSpecs.KeyReleaseSpring,
@@ -260,7 +258,7 @@ private fun BackspaceKeypadButton(
 
     Surface(
         modifier = modifier
-            .height(54.dp)
+            .height(50.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -284,7 +282,7 @@ private fun BackspaceKeypadButton(
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.Backspace,
-                contentDescription = "Hapus digit",
+                contentDescription = tr("Hapus digit", "Delete digit"),
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(22.dp),
             )

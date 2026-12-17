@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.component.FluidCurrencyDisplay
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.KeypadInputReducer
 import com.valry.app.domain.model.Wallet
@@ -71,14 +73,14 @@ fun WalletTransferSheet(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Transfer Antar Dompet",
+            text = tr("Transfer Antar Dompet", "Transfer Between Wallets"),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "Dari Dompet",
+                text = tr("Dari Dompet", "From Wallet"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -103,7 +105,7 @@ fun WalletTransferSheet(
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "Ke Dompet",
+                text = tr("Ke Dompet", "To Wallet"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -146,8 +148,8 @@ fun WalletTransferSheet(
             value = note,
             onValueChange = { if (it.length <= 60) note = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Catatan transfer (opsional)") },
-            placeholder = { Text("Misal: Top up e-wallet") },
+            label = { Text(tr("Catatan transfer (opsional)", "Transfer note (optional)")) },
+            placeholder = { Text(tr("Misal: Top up e-wallet", "e.g. Top up e-wallet")) },
             singleLine = true,
             shape = RoundedCornerShape(18.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -183,7 +185,7 @@ fun WalletTransferSheet(
             ),
         ) {
             Text(
-                text = "Transfer Dana",
+                text = tr("Transfer Dana", "Transfer Funds"),
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -196,6 +198,7 @@ private fun TransferWalletChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val lang = ValryThemeTokens.language
     Surface(
         modifier = Modifier
             .heightIn(min = 44.dp)
@@ -218,7 +221,7 @@ private fun TransferWalletChip(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = wallet.name,
+                text = wallet.localizedName(lang),
                 style = MaterialTheme.typography.labelMedium,
                 color = if (selected) {
                     MaterialTheme.colorScheme.onSecondaryContainer

@@ -62,6 +62,11 @@ import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.localizedLabel
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.shortTagOrNull
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -90,6 +95,7 @@ fun TransactionsScreen(
     val haptic = LocalHapticFeedback.current
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
+    val lang = ValryThemeTokens.language
 
     val typeChipBounds = remember { BoundsHolder() }
     val categoryChipBounds = remember { BoundsHolder() }
@@ -114,41 +120,50 @@ fun TransactionsScreen(
             }
     }
 
-    val typeSortLabel = remember(criteria.typeFilter, criteria.sortOrder) {
-        val sortTag = when (criteria.sortOrder) {
-            TransactionSortOrder.NEWEST -> null
-            TransactionSortOrder.OLDEST -> "Terlama"
-            TransactionSortOrder.HIGHEST -> "Terbesar"
-            TransactionSortOrder.LOWEST -> "Terkecil"
-        }
+    val typeSortLabel = remember(criteria.typeFilter, criteria.sortOrder, lang) {
+        val sortTag = criteria.sortOrder.shortTagOrNull(lang)
+        val typeText = criteria.typeFilter?.localizedLabel(lang)
+        val allWord = lang.pick("Semua", "All")
         when {
-            criteria.typeFilter != null && sortTag != null -> "${criteria.typeFilter.label} · $sortTag"
-            criteria.typeFilter != null -> criteria.typeFilter.label
-            sortTag != null -> "Semua · $sortTag"
-            else -> "Semua"
+            typeText != null && sortTag != null -> "$typeText · $sortTag"
+            typeText != null -> typeText
+            sortTag != null -> "$allWord · $sortTag"
+            else -> allWord
         }
     }
     val typeSortActive = criteria.typeFilter != null || criteria.sortOrder != TransactionSortOrder.NEWEST
 
-    val categoryLabel = remember(criteria.categoryIds, state.categories) {
+    val categoryLabel = remember(criteria.categoryIds, state.categories, lang) {
         when (criteria.categoryIds.size) {
-            0 -> "Kategori"
-            1 -> state.categories.firstOrNull { it.id in criteria.categoryIds }?.name ?: "1 Kategori"
-            else -> "Kategori (${criteria.categoryIds.size})"
+            0 -> lang.pick("Kategori", "Category")
+            1 -> state.categories.firstOrNull { it.id in criteria.categoryIds }?.localizedName(lang)
+                ?: lang.pick("1 Kategori", "1 Category")
+            else -> lang.pick(
+                "Kategori (${criteria.categoryIds.size})",
+                "Category (${criteria.categoryIds.size})",
+            )
         }
     }
     val categoryActive = criteria.categoryIds.isNotEmpty()
 
-    val periodLabel = remember(criteria.period) {
-        if (criteria.period == TransactionPeriodFilter.All) "Periode" else criteria.period.label
+    val periodLabel = remember(criteria.period, lang) {
+        if (criteria.period == TransactionPeriodFilter.All) {
+            lang.pick("Periode", "Period")
+        } else {
+            criteria.period.localizedLabel(lang)
+        }
     }
     val periodActive = criteria.period != TransactionPeriodFilter.All
 
-    val walletLabel = remember(criteria.walletIds, state.wallets) {
+    val walletLabel = remember(criteria.walletIds, state.wallets, lang) {
         when (criteria.walletIds.size) {
-            0 -> "Dompet"
-            1 -> state.wallets.firstOrNull { it.id in criteria.walletIds }?.name ?: "1 Dompet"
-            else -> "Dompet (${criteria.walletIds.size})"
+            0 -> lang.pick("Dompet", "Wallet")
+            1 -> state.wallets.firstOrNull { it.id in criteria.walletIds }?.localizedName(lang)
+                ?: lang.pick("1 Dompet", "1 Wallet")
+            else -> lang.pick(
+                "Dompet (${criteria.walletIds.size})",
+                "Wallet (${criteria.walletIds.size})",
+            )
         }
     }
     val walletActive = criteria.walletIds.isNotEmpty()
@@ -167,7 +182,7 @@ fun TransactionsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Transaksi",
+                text = tr("Transaksi", "Transactions"),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -246,7 +261,7 @@ fun TransactionsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "${state.filteredCount} transaksi",
+                    text = tr("${state.filteredCount} transaksi", "${state.filteredCount} transactions"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -407,13 +422,16 @@ private fun EmptyLedgerStateCard(
                 modifier = Modifier.size(40.dp),
             )
             Text(
-                text = "Belum ada transaksi",
+                text = tr("Belum ada transaksi", "No transactions yet"),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = "Catat pemasukan atau pengeluaran pertamamu untuk melihat riwayat harian di sini.",
+                text = tr(
+                    "Catat pemasukan atau pengeluaran pertamamu untuk melihat riwayat harian di sini.",
+                    "Log your first income or expense to see your daily ledger here.",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -436,7 +454,7 @@ private fun EmptyLedgerStateCard(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.size(6.dp))
-                Text("Tambah Transaksi", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Tambah Transaksi", "Add Transaction"), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -468,16 +486,22 @@ private fun FilteredEmptyStateCard(
                 modifier = Modifier.size(36.dp),
             )
             Text(
-                text = "Tidak ada transaksi yang cocok",
+                text = tr("Tidak ada transaksi yang cocok", "No matching transactions"),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = if (searchQuery.isNotBlank()) {
-                    "Tidak ada hasil untuk \"$searchQuery\" dengan filter aktif saat ini."
+                    tr(
+                        "Tidak ada hasil untuk \"$searchQuery\" dengan filter aktif saat ini.",
+                        "No results for \"$searchQuery\" with the active filters.",
+                    )
                 } else {
-                    "Coba ubah atau reset filter agar transaksi lainnya kembali tampil."
+                    tr(
+                        "Coba ubah atau reset filter agar transaksi lainnya kembali tampil.",
+                        "Try adjusting or resetting filters to show other transactions.",
+                    )
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -490,7 +514,7 @@ private fun FilteredEmptyStateCard(
                     .padding(top = 4.dp)
                     .height(44.dp),
             ) {
-                Text("Reset Filter", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Reset Filter", "Reset Filters"), style = MaterialTheme.typography.labelLarge)
             }
         }
     }

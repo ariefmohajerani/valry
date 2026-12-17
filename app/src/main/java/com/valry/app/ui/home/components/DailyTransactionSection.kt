@@ -71,7 +71,10 @@ import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
+import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.DailyTransactionGroup
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -145,6 +148,10 @@ fun DailyTransactionSection(
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
+    val lang = ValryThemeTokens.language
+    val headerLabel = remember(group.epochDay, lang) {
+        DateRangeHelper.formatRelativeDayHeader(group.epochDay, language = lang)
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -155,15 +162,28 @@ fun DailyTransactionSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = group.headerLabel,
+                text = headerLabel,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (group.dailyExpenseTotal > 0L) {
+            if (group.dailyExpenseTotal > 0L && group.dailyIncomeTotal > 0L) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "+${CurrencyFormatter.formatRupiah(group.dailyIncomeTotal)}",
+                        style = numericType.labelMetric,
+                        color = valryColors.positive,
+                    )
+                    Text(
+                        text = "-${CurrencyFormatter.formatRupiah(group.dailyExpenseTotal)}",
+                        style = numericType.labelMetric,
+                        color = valryColors.negative,
+                    )
+                }
+            } else if (group.dailyExpenseTotal > 0L) {
                 Text(
                     text = "-${CurrencyFormatter.formatRupiah(group.dailyExpenseTotal)}",
                     style = numericType.labelMetric,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = valryColors.negative,
                 )
             } else if (group.dailyIncomeTotal > 0L) {
                 Text(
@@ -374,7 +394,11 @@ private fun SwipeableTransactionRow(
                     ) {
                         if (swallowPhase == SwallowPhase.IDLE && swipeFraction > 0.18f) {
                             Text(
-                                text = if (isArmed) "Lepas untuk hapus" else "Geser penuh",
+                                text = if (isArmed) {
+                                    tr("Lepas untuk hapus", "Release to delete")
+                                } else {
+                                    tr("Geser penuh", "Swipe further")
+                                },
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (isArmed) FontWeight.SemiBold else FontWeight.Medium,
                                 ),
@@ -518,6 +542,7 @@ private fun TransactionRowContent(
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
+    val lang = ValryThemeTokens.language
     val colorToken = CategoryCatalog.colorFor(transaction.category.colorKey)
     val iconVector = CategoryCatalog.iconFor(transaction.category.iconKey)
     val badgeShape = categoryExpressiveShape(transaction.category.iconKey)
@@ -556,14 +581,14 @@ private fun TransactionRowContent(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = transaction.category.name,
+                    text = transaction.category.localizedName(lang),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 val subtitle = listOfNotNull(
-                    transaction.wallet?.name?.takeIf { it.isNotBlank() },
+                    transaction.wallet?.localizedName(lang)?.takeIf { it.isNotBlank() },
                     transaction.note.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
                 if (subtitle.isNotEmpty()) {
@@ -583,7 +608,7 @@ private fun TransactionRowContent(
             val amountColor = if (transaction.type == TransactionType.INCOME) {
                 valryColors.positive
             } else {
-                MaterialTheme.colorScheme.onSurface
+                valryColors.negative
             }
 
             Text(

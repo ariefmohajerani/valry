@@ -1,23 +1,10 @@
 package com.valry.app.ui.transaction
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,15 +13,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -58,28 +44,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.component.FluidCurrencyDisplay
 import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.BoundsHolder
-import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
+import com.valry.app.core.i18n.localizedLabel
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
-import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
-import com.valry.app.domain.model.Wallet
 import com.valry.app.ui.transaction.components.TactileAmountKeypad
 import java.time.Instant
 import java.time.LocalDate
@@ -90,20 +80,33 @@ import java.time.ZoneOffset
 fun AddEditTransactionSheet(
     viewModel: TransactionSheetViewModel,
     onDismiss: () -> Unit,
-    onOpenCreateCategory: (TransactionType, Rect?) -> Unit,
+    onOpenCategoryPicker: (Rect?) -> Unit,
+    onOpenWalletPicker: (Rect?) -> Unit,
     onTransactionDeleted: (Transaction) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lang = ValryThemeTokens.language
+    val valryColors = ValryThemeTokens.colors
     var showDatePicker by remember { mutableStateOf(false) }
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+
+    val categorySelectorBounds = remember { BoundsHolder() }
+    val walletSelectorBounds = remember { BoundsHolder() }
+
+    val selectedCategory = remember(state.categories, state.allActiveCategories, state.selectedCategoryId) {
+        state.categories.firstOrNull { it.id == state.selectedCategoryId }
+            ?: state.allActiveCategories.firstOrNull { it.id == state.selectedCategoryId }
+    }
+    val selectedWallet = remember(state.wallets, state.selectedWalletId) {
+        state.wallets.firstOrNull { it.id == state.selectedWalletId }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -114,7 +117,7 @@ fun AddEditTransactionSheet(
                 items = TransactionType.entries,
                 selectedItem = state.type,
                 onItemSelected = viewModel::selectType,
-                label = { it.label },
+                label = { it.localizedLabel(lang) },
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                 selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -122,7 +125,7 @@ fun AddEditTransactionSheet(
                 horizontalPaddingDp = 10,
             )
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -145,12 +148,15 @@ fun AddEditTransactionSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CalendarToday,
-                            contentDescription = "Pilih tanggal",
+                            contentDescription = tr("Pilih tanggal", "Choose date"),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = DateRangeHelper.formatDateChipLabel(state.epochDay),
+                            text = DateRangeHelper.formatDateChipLabel(
+                                epochDay = state.epochDay,
+                                language = lang,
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -168,8 +174,8 @@ fun AddEditTransactionSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = "Hapus transaksi",
-                            tint = ValryThemeTokens.colors.negative,
+                            contentDescription = tr("Hapus transaksi", "Delete transaction"),
+                            tint = valryColors.negative,
                         )
                     }
                 }
@@ -178,23 +184,19 @@ fun AddEditTransactionSheet(
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val amountColor = if (state.amount > 0L) {
-                    if (state.type == TransactionType.INCOME) {
-                        ValryThemeTokens.colors.positive
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                val amountColor = when {
+                    state.amount <= 0L -> MaterialTheme.colorScheme.onSurfaceVariant
+                    state.type == TransactionType.INCOME -> valryColors.positive
+                    else -> valryColors.negative
                 }
                 FluidCurrencyDisplay(
                     amount = state.amount,
@@ -206,104 +208,48 @@ fun AddEditTransactionSheet(
             }
         }
 
-        AnimatedContent(
-            targetState = state.type,
-            transitionSpec = {
-                if (!animationsEnabled) {
-                    EnterTransition.None togetherWith ExitTransition.None
-                } else {
-                    val direction = if (targetState == TransactionType.INCOME) 1 else -1
-                    (slideInHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (it * 0.25f * direction).toInt() } +
-                        fadeIn(MotionSpecs.TabEffectsSpring))
-                        .togetherWith(
-                            slideOutHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (-it * 0.25f * direction).toInt() } +
-                                fadeOut(MotionSpecs.TabEffectsSpring),
-                        )
-                        .using(SizeTransform(clip = false))
-                }
-            },
-            label = "sheet_category_row",
-        ) { targetType ->
-            val rowCategories = remember(state.categories, targetType) {
-                state.categories.filter { it.type == targetType }
-            }
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp),
-            ) {
-                items(
-                    items = rowCategories,
-                    key = { it.id },
-                ) { category ->
-                    CategoryChipItem(
-                        category = category,
-                        selected = category.id == state.selectedCategoryId,
-                        onClick = { viewModel.selectCategory(category.id) },
-                        modifier = Modifier.animateItem(
-                            fadeInSpec = tween(220),
-                            placementSpec = MotionSpecs.PlacementSpring,
-                            fadeOutSpec = tween(180),
-                        ),
-                    )
-                }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val catColorToken = selectedCategory?.let { CategoryCatalog.colorFor(it.colorKey) }
+            val catIcon = selectedCategory?.let { CategoryCatalog.iconFor(it.iconKey) } ?: Icons.Rounded.Category
+            val catBadgeShape = selectedCategory?.let { categoryExpressiveShape(it.iconKey) }
+                ?: RoundedCornerShape(10.dp)
 
-                item(key = "add_new_category_chip") {
-                    val chipBounds = remember { BoundsHolder() }
-                    Surface(
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .onGloballyPositioned { chipBounds.rect = it.boundsInRoot() }
-                            .tactilePress(withHaptic = true, onClick = { onOpenCreateCategory(targetType, chipBounds.rect) })
-                            .semantics { role = Role.Button },
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = "Baru",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            )
-                        }
-                    }
-                }
-            }
-        }
+            CompactFieldSelectorCard(
+                caption = tr("Kategori", "Category"),
+                value = selectedCategory?.localizedName(lang) ?: tr("Pilih kategori", "Select category"),
+                icon = catIcon,
+                iconContainerColor = catColorToken?.container(valryColors.isDark)
+                    ?: MaterialTheme.colorScheme.secondaryContainer,
+                iconTint = catColorToken?.accent(valryColors.isDark)
+                    ?: MaterialTheme.colorScheme.onSecondaryContainer,
+                badgeShape = catBadgeShape,
+                onClick = { onOpenCategoryPicker(categorySelectorBounds.rect) },
+                modifier = Modifier
+                    .weight(1f)
+                    .onGloballyPositioned { categorySelectorBounds.rect = it.boundsInRoot() },
+            )
 
-        if (state.wallets.isNotEmpty()) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp),
-            ) {
-                items(
-                    items = state.wallets,
-                    key = { it.id },
-                ) { wallet ->
-                    WalletChipItem(
-                        wallet = wallet,
-                        selected = wallet.id == state.selectedWalletId,
-                        onClick = { viewModel.selectWallet(wallet.id) },
-                        modifier = Modifier.animateItem(
-                            fadeInSpec = tween(220),
-                            placementSpec = MotionSpecs.PlacementSpring,
-                            fadeOutSpec = tween(180),
-                        ),
-                    )
-                }
+            if (state.wallets.isNotEmpty()) {
+                val walletToken = selectedWallet?.let { CategoryCatalog.colorFor(it.colorKey) }
+                val walletIcon = selectedWallet?.let { CategoryCatalog.iconFor(it.iconKey) }
+                    ?: Icons.Rounded.Category
+                CompactFieldSelectorCard(
+                    caption = tr("Dompet", "Wallet"),
+                    value = selectedWallet?.localizedName(lang) ?: tr("Pilih dompet", "Select wallet"),
+                    icon = walletIcon,
+                    iconContainerColor = walletToken?.container(valryColors.isDark)
+                        ?: MaterialTheme.colorScheme.secondaryContainer,
+                    iconTint = walletToken?.accent(valryColors.isDark)
+                        ?: MaterialTheme.colorScheme.onSecondaryContainer,
+                    badgeShape = RoundedCornerShape(11.dp),
+                    onClick = { onOpenWalletPicker(walletSelectorBounds.rect) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .onGloballyPositioned { walletSelectorBounds.rect = it.boundsInRoot() },
+                )
             }
         }
 
@@ -311,10 +257,13 @@ fun AddEditTransactionSheet(
             value = state.note,
             onValueChange = viewModel::updateNote,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Catatan (opsional)") },
+            label = { Text(tr("Catatan (opsional)", "Note (optional)")) },
             placeholder = {
                 Text(
-                    text = "Misal: Makan siang, ojek, tagihan listrik",
+                    text = tr(
+                        "Misal: Makan siang, ojek, tagihan listrik",
+                        "e.g. Lunch, ride, electricity bill",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -341,7 +290,7 @@ fun AddEditTransactionSheet(
             enabled = state.canSave,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(52.dp),
             shape = RoundedCornerShape(22.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -349,7 +298,11 @@ fun AddEditTransactionSheet(
             ),
         ) {
             Text(
-                text = if (state.isEditing) "Simpan Perubahan" else "Simpan Transaksi",
+                text = if (state.isEditing) {
+                    tr("Simpan Perubahan", "Save Changes")
+                } else {
+                    tr("Simpan Transaksi", "Save Transaction")
+                },
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -377,12 +330,12 @@ fun AddEditTransactionSheet(
                         showDatePicker = false
                     },
                 ) {
-                    Text("Pilih")
+                    Text(tr("Pilih", "Select"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Batal")
+                    Text(tr("Batal", "Cancel"))
                 }
             },
         ) {
@@ -392,145 +345,70 @@ fun AddEditTransactionSheet(
 }
 
 @Composable
-private fun CategoryChipItem(
-    category: Category,
-    selected: Boolean,
+private fun CompactFieldSelectorCard(
+    caption: String,
+    value: String,
+    icon: ImageVector,
+    iconContainerColor: androidx.compose.ui.graphics.Color,
+    iconTint: androidx.compose.ui.graphics.Color,
+    badgeShape: Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isDark = ValryThemeTokens.colors.isDark
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    val colorToken = CategoryCatalog.colorFor(category.colorKey)
-    val accentColor = colorToken.accent(isDark)
-    val containerColor = colorToken.container(isDark)
-    val badgeShape = categoryExpressiveShape(category.iconKey)
-
-    val animatedCorner by animateDpAsState(
-        targetValue = if (selected) 24.dp else 12.dp,
-        animationSpec = MotionSpecs.ShapeMorphSpring,
-        label = "tx_chip_corner",
-    )
-    val cornerRadius = if (animationsEnabled) animatedCorner else if (selected) 24.dp else 12.dp
-    val chipBg by animateColorAsState(
-        targetValue = if (selected) containerColor else MaterialTheme.colorScheme.surfaceContainer,
-        animationSpec = MotionSpecs.gentleSpring(),
-        label = "tx_chip_bg",
-    )
-    val chipFg by animateColorAsState(
-        targetValue = if (selected) accentColor else MaterialTheme.colorScheme.onSurface,
-        animationSpec = MotionSpecs.gentleSpring(),
-        label = "tx_chip_fg",
-    )
-
     Surface(
         modifier = modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 54.dp)
             .tactilePress(withHaptic = true, onClick = onClick)
-            .semantics {
-                role = Role.RadioButton
-                this.selected = selected
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = "$caption: $value"
             },
-        shape = RoundedCornerShape(cornerRadius),
-        color = chipBg,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
             modifier = Modifier
-                .heightIn(min = 44.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(34.dp)
                     .clip(badgeShape)
-                    .background(
-                        if (selected) MaterialTheme.colorScheme.surfaceContainerLow else containerColor,
-                    ),
+                    .background(iconContainerColor),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = CategoryCatalog.iconFor(category.iconKey),
+                    imageVector = icon,
                     contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(14.dp),
+                    tint = iconTint,
+                    modifier = Modifier.size(17.dp),
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = category.name,
-                style = MaterialTheme.typography.labelMedium,
-                color = chipFg,
-            )
-        }
-    }
-}
-
-@Composable
-private fun WalletChipItem(
-    wallet: Wallet,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isDark = ValryThemeTokens.colors.isDark
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    val colorToken = CategoryCatalog.colorFor(wallet.colorKey)
-    val accentColor = colorToken.accent(isDark)
-    val containerColor = colorToken.container(isDark)
-
-    val animatedCorner by animateDpAsState(
-        targetValue = if (selected) 22.dp else 12.dp,
-        animationSpec = MotionSpecs.ShapeMorphSpring,
-        label = "tx_wallet_chip_corner",
-    )
-    val cornerRadius = if (animationsEnabled) animatedCorner else if (selected) 22.dp else 12.dp
-    val chipBg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-        animationSpec = MotionSpecs.gentleSpring(),
-        label = "tx_wallet_chip_bg",
-    )
-    val chipFg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = MotionSpecs.gentleSpring(),
-        label = "tx_wallet_chip_fg",
-    )
-
-    Surface(
-        modifier = modifier
-            .heightIn(min = 44.dp)
-            .tactilePress(withHaptic = true, onClick = onClick)
-            .semantics {
-                role = Role.RadioButton
-                this.selected = selected
-            },
-        shape = RoundedCornerShape(cornerRadius),
-        color = chipBg,
-    ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = 44.dp)
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(containerColor),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = CategoryCatalog.iconFor(wallet.iconKey),
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(13.dp),
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = wallet.name,
-                style = MaterialTheme.typography.labelMedium,
-                color = chipFg,
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
             )
         }
     }

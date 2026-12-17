@@ -1,5 +1,6 @@
 package com.valry.app
 
+import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.util.DateRangeHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,6 +44,30 @@ class DateRangeHelperTest {
             DateRangeHelper.formatRelativeDayHeader(today.minusDays(1).toEpochDay(), today),
         )
         val older = DateRangeHelper.formatRelativeDayHeader(today.minusDays(3).toEpochDay(), today)
+        assertTrue(older.contains("2026"))
+        assertTrue(older.contains("13"))
+    }
+
+    @Test
+    fun formatRelativeDayHeader_returnsEnglishLabels() {
+        val today = LocalDate.of(2026, 12, 16)
+        assertEquals(
+            "Today",
+            DateRangeHelper.formatRelativeDayHeader(today.toEpochDay(), today, ValryLanguage.ENGLISH),
+        )
+        assertEquals(
+            "Yesterday",
+            DateRangeHelper.formatRelativeDayHeader(
+                today.minusDays(1).toEpochDay(),
+                today,
+                ValryLanguage.ENGLISH,
+            ),
+        )
+        val older = DateRangeHelper.formatRelativeDayHeader(
+            today.minusDays(3).toEpochDay(),
+            today,
+            ValryLanguage.ENGLISH,
+        )
         assertTrue(older.contains("2026"))
         assertTrue(older.contains("13"))
     }

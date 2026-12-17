@@ -54,7 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
+import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.DailySpendPoint
 import com.valry.app.domain.model.TransactionType
 import kotlin.math.floor
@@ -72,6 +74,7 @@ fun SpendingTrendChart(
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
+    val lang = ValryThemeTokens.language
     val textMeasurer = rememberTextMeasurer()
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -149,15 +152,15 @@ fun SpendingTrendChart(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (focusType == TransactionType.EXPENSE) {
-                            "Tren Pengeluaran Harian"
+                            tr("Tren Pengeluaran Harian", "Daily Expense Trend")
                         } else {
-                            "Tren Pemasukan Harian"
+                            tr("Tren Pemasukan Harian", "Daily Income Trend")
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Geser atau ketuk grafik untuk detail",
+                        text = tr("Geser atau ketuk grafik untuk detail", "Drag or tap chart for details"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -165,8 +168,11 @@ fun SpendingTrendChart(
 
                 if (peakDay != null) {
                     Column(horizontalAlignment = Alignment.End) {
+                        val peakShort = remember(peakDay.epochDay, lang) {
+                            DateRangeHelper.formatShortDate(peakDay.epochDay, lang)
+                        }
                         Text(
-                            text = "Puncak · ${peakDay.shortLabel}",
+                            text = "${tr("Puncak", "Peak")} · $peakShort",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -216,7 +222,7 @@ fun SpendingTrendChart(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = point.fullDateLabel,
+                                    text = DateRangeHelper.formatFullDate(point.epochDay, lang),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -230,9 +236,9 @@ fun SpendingTrendChart(
                     } else {
                         Text(
                             text = if (dailyAverage > 0L) {
-                                "Rata-rata harian: ${CurrencyFormatter.formatRupiah(dailyAverage)}"
+                                "${tr("Rata-rata harian", "Daily average")}: ${CurrencyFormatter.formatRupiah(dailyAverage)}"
                             } else {
-                                "Belum ada aktivitas pada rentang ini"
+                                tr("Belum ada aktivitas pada rentang ini", "No activity in this range yet")
                             },
                             style = numericType.labelMetric,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

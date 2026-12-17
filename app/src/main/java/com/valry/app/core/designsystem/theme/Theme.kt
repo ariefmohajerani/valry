@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import com.valry.app.core.designsystem.motion.MotionSpecs
+import com.valry.app.core.i18n.LocalValryLanguage
+import com.valry.app.core.i18n.ValryLanguage
 
 private const val PREFS_NAME = "valry_ui_prefs"
 private const val KEY_DYNAMIC_COLOR = "dynamic_color"
@@ -33,6 +35,7 @@ private const val KEY_ACCENT_SEED = "accent_seed"
 private const val KEY_DISPLAY_NAME = "display_name"
 private const val KEY_HIDE_WALLET_BALANCE = "hide_wallet_balance"
 private const val KEY_GLASS_INTENSITY = "glass_intensity"
+private const val KEY_APP_LANGUAGE = "app_language"
 
 const val DEFAULT_GLASS_INTENSITY = 0.78f
 
@@ -44,6 +47,7 @@ data class ValryUiPreferences(
     val displayName: String = "",
     val hideWalletBalance: Boolean = false,
     val glassIntensity: Float = DEFAULT_GLASS_INTENSITY,
+    val language: ValryLanguage = ValryLanguage.INDONESIAN,
 )
 
 @Immutable
@@ -55,6 +59,7 @@ data class ValryPreferencesController(
     val onUpdateDisplayName: (String) -> Unit,
     val onToggleHideWalletBalance: (Boolean) -> Unit,
     val onUpdateGlassIntensity: (Float) -> Unit,
+    val onSelectLanguage: (ValryLanguage) -> Unit,
 )
 
 @Composable
@@ -74,6 +79,7 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
                 displayName = prefs.getString(KEY_DISPLAY_NAME, "").orEmpty(),
                 hideWalletBalance = prefs.getBoolean(KEY_HIDE_WALLET_BALANCE, false),
                 glassIntensity = prefs.getFloat(KEY_GLASS_INTENSITY, DEFAULT_GLASS_INTENSITY).coerceIn(0f, 1f),
+                language = ValryLanguage.fromCode(prefs.getString(KEY_APP_LANGUAGE, null)),
             ),
         )
     }
@@ -106,6 +112,10 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
                 state = state.copy(glassIntensity = clamped)
                 prefs.edit { putFloat(KEY_GLASS_INTENSITY, clamped) }
             },
+            onSelectLanguage = { next ->
+                state = state.copy(language = next)
+                prefs.edit { putString(KEY_APP_LANGUAGE, next.code) }
+            },
         )
     }
 }
@@ -116,6 +126,7 @@ fun ValryTheme(
     themeMode: ValryThemeMode = ValryThemeMode.SYSTEM,
     accentSeed: ValryAccentSeed = ValryAccentSeed.INDIGO,
     dynamicColor: Boolean = false,
+    language: ValryLanguage = ValryLanguage.INDONESIAN,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -158,6 +169,7 @@ fun ValryTheme(
         LocalConfiguration provides themedConfiguration,
         LocalValryColors provides extendedColors,
         LocalValryNumericTypography provides numericTypography,
+        LocalValryLanguage provides language,
     ) {
         MaterialExpressiveTheme(
             colorScheme = animatedColorScheme,
@@ -227,4 +239,9 @@ object ValryThemeTokens {
         @Composable
         @ReadOnlyComposable
         get() = LocalValryNumericTypography.current
+
+    val language: ValryLanguage
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalValryLanguage.current
 }

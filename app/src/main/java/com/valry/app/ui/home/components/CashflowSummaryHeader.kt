@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.component.AnimatedHeroAmount
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.ui.home.CashflowSummary
 
@@ -111,7 +112,7 @@ fun CashflowSummaryHeader(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Pengeluaran · $monthLabel",
+                            text = "${tr("Pengeluaran", "Expenses")} · $monthLabel",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -130,7 +131,7 @@ fun CashflowSummaryHeader(
                         },
                     ) {
                         Text(
-                            text = "Sisa ${CurrencyFormatter.formatSignedNetRupiah(summary.netBalance)}",
+                            text = "${tr("Sisa", "Net")} ${CurrencyFormatter.formatSignedNetRupiah(summary.netBalance)}",
                             style = numericType.labelMetric,
                             color = if (isNetPositive) valryColors.positive else valryColors.negative,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -178,7 +179,7 @@ fun CashflowSummaryHeader(
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             MetricSubTile(
-                label = "Pemasukan",
+                label = tr("Pemasukan", "Income"),
                 amount = summary.totalIncome,
                 formattedValue = CurrencyFormatter.formatRupiah(summary.totalIncome),
                 accentColor = valryColors.positive,
@@ -186,7 +187,7 @@ fun CashflowSummaryHeader(
                 modifier = Modifier.weight(1f),
             )
             MetricSubTile(
-                label = "Rata-rata / Hari",
+                label = tr("Rata-rata / Hari", "Daily Avg"),
                 amount = summary.dailyAverageExpense,
                 formattedValue = CurrencyFormatter.formatRupiah(summary.dailyAverageExpense),
                 accentColor = MaterialTheme.colorScheme.onSurface,

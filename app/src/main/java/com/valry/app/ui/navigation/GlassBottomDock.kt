@@ -9,13 +9,17 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -41,9 +45,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddCard
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -75,12 +80,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
-import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.DEFAULT_GLASS_INTENSITY
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.localizedLabel
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.tr
+import com.valry.app.domain.model.TransactionType
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
@@ -122,6 +132,31 @@ internal data class DockGlassSpec(
     val rimSides: Float,
     val outlineAlpha: Float,
     val outlineTopBottom: Float,
+)
+
+@Immutable
+internal data class ActionGlassSpec(
+    val blurRadiusDp: Float,
+    val refractionStrength: Float,
+    val refractionDisplacementDp: Float,
+    val edgeWidthDp: Float,
+    val refractionHeightFraction: Float,
+    val refractionFoldStrength: Float,
+    val refractionDetailIntensity: Float,
+    val depth: Float,
+    val chromaticAberrationStrength: Float,
+    val backdropAlpha: Float,
+    val tintAlpha: Float,
+    val whitePoint: Float,
+    val contrast: Float,
+    val chromaMultiplier: Float,
+    val specularIntensity: Float,
+    val ambientResponse: Float,
+    val edgeShadowAlpha: Float,
+    val rimIntensity: Float,
+    val rimWidthDp: Float,
+    val rimSides: Float,
+    val outlineAlpha: Float,
 )
 
 internal fun resolveDockGlassSpec(
@@ -182,6 +217,95 @@ internal fun resolveDockGlassSpec(
     }
 }
 
+internal fun resolveActionGlassSpec(
+    intensity: Float,
+    isDark: Boolean,
+): ActionGlassSpec {
+    val t = intensity.coerceIn(0f, 1f)
+    return ActionGlassSpec(
+        blurRadiusDp = lerp(22f, 5f, t),
+        refractionStrength = lerp(0.42f, 0.94f, t).coerceIn(0f, 1f),
+        refractionDisplacementDp = lerp(18f, 44f, t),
+        edgeWidthDp = lerp(14f, 24f, t),
+        refractionHeightFraction = lerp(0.16f, 0.36f, t).coerceIn(0f, 1f),
+        refractionFoldStrength = lerp(0.08f, 0.40f, t).coerceIn(0f, 1f),
+        refractionDetailIntensity = lerp(0f, 0.68f, t).coerceIn(0f, 1f),
+        depth = lerp(0.26f, 0.66f, t).coerceIn(0f, 1f),
+        chromaticAberrationStrength = lerp(0f, 0.12f, t).coerceIn(0f, 1f),
+        backdropAlpha = lerp(0.84f, 0.56f, t).coerceIn(0f, 1f),
+        tintAlpha = lerp(0.88f, 0.60f, t).coerceIn(0f, 1f),
+        whitePoint = (if (isDark) lerp(-0.18f, -0.09f, t) else lerp(0.05f, 0.02f, t)).coerceIn(-1f, 1f),
+        contrast = lerp(-0.04f, 0.10f, t).coerceIn(-1f, 1f),
+        chromaMultiplier = lerp(1.10f, 1.26f, t).coerceIn(0f, 2f),
+        specularIntensity = lerp(0.36f, 0.68f, t).coerceIn(0f, 1f),
+        ambientResponse = (if (isDark) lerp(0.10f, 0.22f, t) else lerp(0.14f, 0.28f, t)).coerceIn(0f, 1f),
+        edgeShadowAlpha = if (isDark) 0.38f else 0.16f,
+        rimIntensity = lerp(0.34f, 0.72f, t).coerceIn(0f, 1f),
+        rimWidthDp = lerp(0.9f, 1.25f, t),
+        rimSides = lerp(0.10f, 0.34f, t).coerceIn(0f, 1f),
+        outlineAlpha = if (isDark) 0.20f else 0.18f,
+    )
+}
+
+@Composable
+internal fun rememberTintedLiquidGlassStyle(
+    shape: ContinuousRoundedCornerShape,
+    containerBaseColor: Color,
+    tintBaseColor: Color,
+    spec: ActionGlassSpec,
+    isDark: Boolean,
+): GlassStyle {
+    val baseStyle = GlassStyle.regular.material3(
+        containerColor = containerBaseColor.copy(alpha = spec.backdropAlpha),
+        tint = tintBaseColor.copy(alpha = spec.tintAlpha),
+    )
+    return remember(baseStyle, shape, spec, isDark) {
+        val opticsSpec = GlassOptics.regular.copy(
+            refractionStrength = spec.refractionStrength,
+            refractionHeightFraction = spec.refractionHeightFraction,
+            refractionDisplacement = spec.refractionDisplacementDp.dp,
+            depth = OpticalSizeValue.Fixed(spec.depth),
+            blurRadius = OpticalSizeValue.Fixed(spec.blurRadiusDp.dp),
+            refractionFoldStrength = spec.refractionFoldStrength,
+            refractionDetailIntensity = spec.refractionDetailIntensity,
+            refractionProfile = RefractionProfile.Edge(spec.edgeWidthDp.dp),
+        )
+        val outlineColor = if (isDark) {
+            Color.White.copy(alpha = spec.outlineAlpha)
+        } else {
+            Color.Black.copy(alpha = spec.outlineAlpha)
+        }
+        baseStyle.then {
+            shape(shape)
+            surfaceProfile(SurfaceProfile.Squircle)
+            optics(opticsSpec)
+            specularIntensity(spec.specularIntensity)
+            ambientResponse(spec.ambientResponse)
+            edgeShadow(Color.Black.copy(alpha = spec.edgeShadowAlpha))
+            contrast(spec.contrast)
+            whitePoint(spec.whitePoint)
+            chromaMultiplier(spec.chromaMultiplier)
+            chromaticAberrationStrength(spec.chromaticAberrationStrength)
+            rimHighlight(
+                intensity = spec.rimIntensity,
+                width = spec.rimWidthDp.dp,
+                sides = spec.rimSides,
+            )
+            edgeOutline(
+                color = outlineColor,
+                width = 0.8.dp,
+                topAndBottomStrength = 0.42f,
+            )
+            pressed {
+                lightingIntensity(if (isDark) 0.62f else 0.86f)
+                refractionMultiplier(1.08f)
+                whitePointDelta(if (isDark) 0.03f else 0.05f)
+                scale(0.95f)
+            }
+        }
+    }
+}
+
 @Immutable
 data class DockFabConfig(
     val visible: Boolean,
@@ -189,6 +313,7 @@ data class DockFabConfig(
     val label: String?,
     val accessibilityLabel: String,
     val isExpanded: Boolean,
+    val isSpeedDial: Boolean,
 )
 
 @Composable
@@ -196,22 +321,30 @@ fun rememberDockFabConfig(
     selectedTab: ValryTab,
     planningActionLabel: String,
     isSheetExpanded: Boolean,
+    isSpeedDialExpanded: Boolean,
 ): DockFabConfig {
-    return remember(selectedTab, planningActionLabel, isSheetExpanded) {
+    val lang = ValryThemeTokens.language
+    return remember(selectedTab, planningActionLabel, isSheetExpanded, isSpeedDialExpanded, lang) {
         when (selectedTab) {
             ValryTab.HOME, ValryTab.TRANSACTIONS -> DockFabConfig(
                 visible = true,
                 icon = Icons.Rounded.Add,
                 label = null,
-                accessibilityLabel = "Catat Transaksi Baru",
-                isExpanded = isSheetExpanded,
+                accessibilityLabel = if (isSpeedDialExpanded) {
+                    lang.pick("Tutup pilihan transaksi", "Close transaction actions")
+                } else {
+                    lang.pick("Catat Transaksi Baru", "Add New Transaction")
+                },
+                isExpanded = isSheetExpanded || isSpeedDialExpanded,
+                isSpeedDial = true,
             )
             ValryTab.WALLETS -> DockFabConfig(
                 visible = true,
                 icon = Icons.Rounded.AddCard,
                 label = null,
-                accessibilityLabel = "Tambah Dompet Baru",
+                accessibilityLabel = lang.pick("Tambah Dompet Baru", "Add New Wallet"),
                 isExpanded = isSheetExpanded,
+                isSpeedDial = false,
             )
             ValryTab.PLANNING -> DockFabConfig(
                 visible = true,
@@ -219,6 +352,7 @@ fun rememberDockFabConfig(
                 label = planningActionLabel,
                 accessibilityLabel = planningActionLabel,
                 isExpanded = isSheetExpanded,
+                isSpeedDial = false,
             )
             ValryTab.SETTINGS -> DockFabConfig(
                 visible = false,
@@ -226,6 +360,7 @@ fun rememberDockFabConfig(
                 label = null,
                 accessibilityLabel = "",
                 isExpanded = false,
+                isSpeedDial = false,
             )
         }
     }
@@ -236,8 +371,10 @@ fun GlassBottomDock(
     hazeState: HazeState,
     selectedTab: ValryTab,
     fabConfig: DockFabConfig,
+    isSpeedDialExpanded: Boolean,
     onSelectTab: (ValryTab) -> Unit,
     onFabClick: () -> Unit,
+    onSelectQuickTransactionType: (TransactionType, Rect?, Color) -> Unit,
     modifier: Modifier = Modifier,
     glassIntensity: Float = DEFAULT_GLASS_INTENSITY,
     fabMorphProgress: () -> Float = { 0f },
@@ -245,6 +382,7 @@ fun GlassBottomDock(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val valryColors = ValryThemeTokens.colors
+    val lang = ValryThemeTokens.language
     val haptic = LocalHapticFeedback.current
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val backdropInput = remember(hazeState) { HazeInput.Backdrop(hazeState) }
@@ -264,6 +402,9 @@ fun GlassBottomDock(
     }
     val glassSpec = remember(quantizedIntensity, valryColors.isDark) {
         resolveDockGlassSpec(intensity = quantizedIntensity, isDark = valryColors.isDark)
+    }
+    val actionGlassSpec = remember(quantizedIntensity, valryColors.isDark) {
+        resolveActionGlassSpec(intensity = quantizedIntensity, isDark = valryColors.isDark)
     }
     val dockTintColor = if (valryColors.isDark) {
         Color(0xFF0B0D13).copy(alpha = glassSpec.tintAlpha)
@@ -340,6 +481,62 @@ fun GlassBottomDock(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         AnimatedVisibility(
+            visible = fabConfig.visible && fabConfig.isSpeedDial && isSpeedDialExpanded,
+            enter = if (animationsEnabled) {
+                fadeIn(MotionSpecs.gentleSpring()) +
+                    slideInVertically(MotionSpecs.spatialSpring()) { it / 2 }
+            } else {
+                EnterTransition.None
+            },
+            exit = if (animationsEnabled) {
+                fadeOut(MotionSpecs.TabEffectsSpring) +
+                    slideOutVertically(MotionSpecs.PlacementSpring) { it / 2 }
+            } else {
+                ExitTransition.None
+            },
+        ) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SpeedDialChildGlassFab(
+                    label = tr("Pemasukan", "Income"),
+                    icon = Icons.Rounded.SouthWest,
+                    containerBaseColor = valryColors.positiveContainer,
+                    contentColor = valryColors.positive,
+                    backdropInput = backdropInput,
+                    spec = actionGlassSpec,
+                    isDark = valryColors.isDark,
+                    onClick = { bounds ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectQuickTransactionType(
+                            TransactionType.INCOME,
+                            bounds,
+                            valryColors.positiveContainer,
+                        )
+                    },
+                )
+                SpeedDialChildGlassFab(
+                    label = tr("Pengeluaran", "Expense"),
+                    icon = Icons.Rounded.NorthEast,
+                    containerBaseColor = valryColors.negativeContainer,
+                    contentColor = valryColors.negative,
+                    backdropInput = backdropInput,
+                    spec = actionGlassSpec,
+                    isDark = valryColors.isDark,
+                    onClick = { bounds ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectQuickTransactionType(
+                            TransactionType.EXPENSE,
+                            bounds,
+                            valryColors.negativeContainer,
+                        )
+                    },
+                )
+            }
+        }
+
+        AnimatedVisibility(
             visible = fabConfig.visible,
             enter = if (animationsEnabled) {
                 scaleIn(MotionSpecs.SpatialSpring, initialScale = 0.8f) + fadeIn(MotionSpecs.TabEffectsSpring)
@@ -354,7 +551,11 @@ fun GlassBottomDock(
         ) {
             ContextualDockFab(
                 config = fabConfig,
+                isSpeedDialExpanded = fabConfig.isSpeedDial && isSpeedDialExpanded,
                 animationsEnabled = animationsEnabled,
+                backdropInput = backdropInput,
+                actionGlassSpec = actionGlassSpec,
+                isDark = valryColors.isDark,
                 fabMorphProgress = fabMorphProgress,
                 onBoundsChanged = onFabBoundsChanged,
                 onClick = {
@@ -440,7 +641,10 @@ fun GlassBottomDock(
                         drawRoundRect(
                             color = pillRimColor,
                             topLeft = Offset(leftPx + 0.5.dp.toPx(), 0.5.dp.toPx()),
-                            size = Size((widthPx - 1.dp.toPx()).coerceAtLeast(1f), (size.height - 1.dp.toPx()).coerceAtLeast(1f)),
+                            size = Size(
+                                (widthPx - 1.dp.toPx()).coerceAtLeast(1f),
+                                (size.height - 1.dp.toPx()).coerceAtLeast(1f),
+                            ),
                             cornerRadius = CornerRadius(pillRadiusPx, pillRadiusPx),
                             style = Stroke(width = 1.dp.toPx()),
                         )
@@ -510,6 +714,7 @@ fun GlassBottomDock(
             ) {
                 tabs.forEach { tab ->
                     val isSelected = tab == selectedTab
+                    val tabLabel = tab.localizedLabel(lang)
                     val contentColor by animateColorAsState(
                         targetValue = if (isSelected) {
                             colorScheme.onSecondaryContainer
@@ -544,7 +749,7 @@ fun GlassBottomDock(
                                 indication = LocalIndication.current,
                             )
                             .semantics {
-                                contentDescription = tab.label
+                                contentDescription = tabLabel
                             },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -567,21 +772,150 @@ fun GlassBottomDock(
 }
 
 @Composable
+private fun SpeedDialChildGlassFab(
+    label: String,
+    icon: ImageVector,
+    containerBaseColor: Color,
+    contentColor: Color,
+    backdropInput: HazeInput,
+    spec: ActionGlassSpec,
+    isDark: Boolean,
+    onClick: (Rect?) -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val boundsHolder = remember { BoundsHolder() }
+    val pillShape = remember {
+        ContinuousRoundedCornerShape(
+            topStart = 20.dp,
+            topEnd = 20.dp,
+            bottomEnd = 20.dp,
+            bottomStart = 20.dp,
+        )
+    }
+    val glassStyle = rememberTintedLiquidGlassStyle(
+        shape = pillShape,
+        containerBaseColor = containerBaseColor,
+        tintBaseColor = containerBaseColor,
+        spec = spec,
+        isDark = isDark,
+    )
+
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .onGloballyPositioned { boundsHolder.rect = it.boundsInRoot() }
+            .hazeGlass(
+                input = backdropInput,
+                style = glassStyle,
+                interactionSource = interactionSource,
+                interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
+                interactionTransformPivot = GlassTransformPivot.Pointer,
+                interactionReducedMotionPolicy = GlassReducedMotionPolicy.System,
+            )
+            .clip(pillShape)
+            .focusable(interactionSource = interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = { onClick(boundsHolder.rect) },
+            )
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = label
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(19.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = contentColor,
+            )
+        }
+    }
+}
+
+@Composable
 private fun ContextualDockFab(
     config: DockFabConfig,
+    isSpeedDialExpanded: Boolean,
     animationsEnabled: Boolean,
+    backdropInput: HazeInput,
+    actionGlassSpec: ActionGlassSpec,
+    isDark: Boolean,
     fabMorphProgress: () -> Float,
     onBoundsChanged: (Rect) -> Unit,
     onClick: () -> Unit,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
+    val targetCorner = if (isSpeedDialExpanded) 28.dp else 22.dp
+    val corner by animateDpAsState(
+        targetValue = targetCorner,
+        animationSpec = MotionSpecs.ShapeMorphSpring,
+        label = "contextual_fab_corner",
+    )
+    val effectiveCorner = if (animationsEnabled) corner else targetCorner
+    val fabShape = remember(effectiveCorner) {
+        ContinuousRoundedCornerShape(
+            topStart = effectiveCorner,
+            topEnd = effectiveCorner,
+            bottomEnd = effectiveCorner,
+            bottomStart = effectiveCorner,
+        )
+    }
+
+    val containerTarget by animateColorAsState(
+        targetValue = if (isSpeedDialExpanded) {
+            colorScheme.secondaryContainer
+        } else {
+            colorScheme.primaryContainer
+        },
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "contextual_fab_bg",
+    )
+    val contentTarget by animateColorAsState(
+        targetValue = if (isSpeedDialExpanded) {
+            colorScheme.onSecondaryContainer
+        } else {
+            colorScheme.onPrimaryContainer
+        },
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "contextual_fab_fg",
+    )
+    val glassStyle = rememberTintedLiquidGlassStyle(
+        shape = fabShape,
+        containerBaseColor = containerTarget,
+        tintBaseColor = containerTarget,
+        spec = actionGlassSpec,
+        isDark = isDark,
+    )
+
+    val targetRotation = when {
+        !animationsEnabled -> 0f
+        isSpeedDialExpanded -> 135f
+        config.isExpanded && config.label == null -> 45f
+        else -> 0f
+    }
     val rotation by animateFloatAsState(
-        targetValue = if (animationsEnabled && config.isExpanded && config.label == null) 45f else 0f,
+        targetValue = targetRotation,
         animationSpec = MotionSpecs.SpatialSpring,
         label = "contextual_fab_rotation",
     )
 
-    Surface(
+    Box(
         modifier = Modifier
             .heightIn(min = 56.dp)
             .widthIn(min = 56.dp)
@@ -592,21 +926,26 @@ private fun ContextualDockFab(
             .graphicsLayer {
                 alpha = (1f - fabMorphProgress() * 18f).coerceIn(0f, 1f)
             }
-            .focusable(interactionSource = interactionSource)
-            .tactilePress(
-                pressedScale = 0.94f,
-                withHaptic = true,
+            .hazeGlass(
+                input = backdropInput,
+                style = glassStyle,
                 interactionSource = interactionSource,
+                interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
+                interactionTransformPivot = GlassTransformPivot.Pointer,
+                interactionReducedMotionPolicy = GlassReducedMotionPolicy.System,
+            )
+            .clip(fabShape)
+            .focusable(interactionSource = interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
                 onClick = onClick,
             )
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 contentDescription = config.accessibilityLabel
             },
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        shadowElevation = 4.dp,
+        contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
             targetState = config.label,
@@ -631,7 +970,7 @@ private fun ContextualDockFab(
                 Icon(
                     imageVector = config.icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
+                    tint = contentTarget,
                     modifier = Modifier
                         .size(22.dp)
                         .graphicsLayer {
@@ -642,8 +981,8 @@ private fun ContextualDockFab(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = labelText,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = contentTarget,
                     )
                 }
             }

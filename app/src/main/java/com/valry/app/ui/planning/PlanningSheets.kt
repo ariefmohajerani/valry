@@ -60,6 +60,8 @@ import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.core.util.KeypadInputReducer
@@ -81,6 +83,7 @@ fun BudgetEditorSheet(
     onSave: (categoryId: Long?, amount: Long) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
+    val lang = ValryThemeTokens.language
     var selectedCategoryId by remember(initialCategoryId) { mutableStateOf(initialCategoryId) }
     var amount by remember(initialAmount) { mutableLongStateOf(initialAmount) }
 
@@ -99,7 +102,7 @@ fun BudgetEditorSheet(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Atur Anggaran",
+                    text = tr("Atur Anggaran", "Set Budget"),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -114,7 +117,7 @@ fun BudgetEditorSheet(
                 IconButton(onClick = { onDelete(existingBudgetId) }) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Hapus anggaran",
+                        contentDescription = tr("Hapus anggaran", "Delete budget"),
                         tint = ValryThemeTokens.colors.negative,
                     )
                 }
@@ -123,7 +126,7 @@ fun BudgetEditorSheet(
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "Cakupan Anggaran",
+                text = tr("Cakupan Anggaran", "Budget Scope"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -133,14 +136,14 @@ fun BudgetEditorSheet(
             ) {
                 item(key = "overall_budget_chip") {
                     PlanningFilterChip(
-                        label = "Total Bulanan",
+                        label = tr("Total Bulanan", "Monthly Total"),
                         selected = selectedCategoryId == null,
                         onClick = { selectedCategoryId = null },
                     )
                 }
                 items(expenseCategories, key = { it.id }) { cat ->
                     PlanningFilterChip(
-                        label = cat.name,
+                        label = cat.localizedName(lang),
                         selected = selectedCategoryId == cat.id,
                         onClick = { selectedCategoryId = cat.id },
                     )
@@ -189,7 +192,7 @@ fun BudgetEditorSheet(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
         ) {
-            Text("Simpan Anggaran", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Simpan Anggaran", "Save Budget"), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -202,6 +205,7 @@ fun BillEditorSheet(
     onSave: (title: String, amount: Long, categoryId: Long, dueEpochDay: Long) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
+    val lang = ValryThemeTokens.language
     var title by remember(editingBill) { mutableStateOf(editingBill?.title.orEmpty()) }
     var amount by remember(editingBill) { mutableLongStateOf(editingBill?.amount ?: 0L) }
     var selectedCategoryId by remember(editingBill, expenseCategories) {
@@ -229,7 +233,7 @@ fun BillEditorSheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (editingBill == null) "Tagihan Baru" else "Ubah Tagihan",
+                text = if (editingBill == null) tr("Tagihan Baru", "New Bill") else tr("Ubah Tagihan", "Edit Bill"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -252,12 +256,12 @@ fun BillEditorSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CalendarToday,
-                            contentDescription = "Pilih jatuh tempo",
+                            contentDescription = tr("Pilih jatuh tempo", "Select due date"),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = DateRangeHelper.formatDateChipLabel(dueEpochDay),
+                            text = DateRangeHelper.formatDateChipLabel(dueEpochDay, language = lang),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -268,7 +272,7 @@ fun BillEditorSheet(
                     IconButton(onClick = { onDelete(editingBill.id) }) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = "Hapus tagihan",
+                            contentDescription = tr("Hapus tagihan", "Delete bill"),
                             tint = ValryThemeTokens.colors.negative,
                         )
                     }
@@ -285,11 +289,11 @@ fun BillEditorSheet(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Nama tagihan") },
-            placeholder = { Text("Misal: Listrik PLN, WiFi, Kontrakan") },
+            label = { Text(tr("Nama tagihan", "Bill name")) },
+            placeholder = { Text(tr("Misal: Listrik PLN, WiFi, Kontrakan", "e.g., Electricity, WiFi, Rent")) },
             isError = showTitleError,
             supportingText = if (showTitleError) {
-                { Text("Nama tagihan tidak boleh kosong") }
+                { Text(tr("Nama tagihan tidak boleh kosong", "Bill name cannot be empty")) }
             } else {
                 null
             },
@@ -307,7 +311,7 @@ fun BillEditorSheet(
         ) {
             items(expenseCategories, key = { it.id }) { cat ->
                 PlanningFilterChip(
-                    label = cat.name,
+                    label = cat.localizedName(lang),
                     selected = cat.id == selectedCategoryId,
                     onClick = { selectedCategoryId = cat.id },
                 )
@@ -363,7 +367,11 @@ fun BillEditorSheet(
             ),
         ) {
             Text(
-                text = if (editingBill == null) "Simpan Tagihan" else "Perbarui Tagihan",
+                text = if (editingBill == null) {
+                    tr("Simpan Tagihan", "Save Bill")
+                } else {
+                    tr("Perbarui Tagihan", "Update Bill")
+                },
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -390,11 +398,11 @@ fun BillEditorSheet(
                         showDatePicker = false
                     },
                 ) {
-                    Text("Pilih")
+                    Text(tr("Pilih", "Select"))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Batal") }
+                TextButton(onClick = { showDatePicker = false }) { Text(tr("Batal", "Cancel")) }
             },
         ) {
             DatePicker(state = datePickerState)
@@ -432,7 +440,7 @@ fun GoalEditorSheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (editingGoal == null) "Tujuan Baru" else "Ubah Tujuan",
+                text = if (editingGoal == null) tr("Tujuan Baru", "New Goal") else tr("Ubah Tujuan", "Edit Goal"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -441,7 +449,7 @@ fun GoalEditorSheet(
                 IconButton(onClick = { onDelete(editingGoal.id) }) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Hapus tujuan",
+                        contentDescription = tr("Hapus tujuan", "Delete goal"),
                         tint = ValryThemeTokens.colors.negative,
                     )
                 }
@@ -457,11 +465,11 @@ fun GoalEditorSheet(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Nama tujuan") },
-            placeholder = { Text("Misal: Dana Darurat, Laptop, Liburan") },
+            label = { Text(tr("Nama tujuan", "Goal name")) },
+            placeholder = { Text(tr("Misal: Dana Darurat, Laptop, Liburan", "e.g., Emergency Fund, Laptop, Vacation")) },
             isError = showTitleError,
             supportingText = if (showTitleError) {
-                { Text("Nama tujuan tidak boleh kosong") }
+                { Text(tr("Nama tujuan tidak boleh kosong", "Goal name cannot be empty")) }
             } else {
                 null
             },
@@ -485,7 +493,7 @@ fun GoalEditorSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Target Dana",
+                    text = tr("Target Dana", "Target Amount"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -509,11 +517,16 @@ fun GoalEditorSheet(
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Warna", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                tr("Warna", "Color"),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             CategoryCatalog.colors.chunked(4).forEach { rowColors ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     rowColors.forEach { token ->
                         val isSelected = token.key == colorKey
+                        val swatchDesc = tr("Warna ${token.label}", "Color ${token.label}")
                         val animatedRadius by animateDpAsState(
                             targetValue = if (isSelected) 24.dp else 12.dp,
                             animationSpec = MotionSpecs.ShapeMorphSpring,
@@ -527,7 +540,7 @@ fun GoalEditorSheet(
                                 .semantics {
                                     role = Role.RadioButton
                                     selected = isSelected
-                                    contentDescription = "Warna ${token.label}"
+                                    contentDescription = swatchDesc
                                 },
                             shape = RoundedCornerShape(if (animationsEnabled) animatedRadius else 14.dp),
                             color = token.container(isDark),
@@ -551,11 +564,16 @@ fun GoalEditorSheet(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Ikon", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                tr("Ikon", "Icon"),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             CategoryCatalog.goalIcons.chunked(4).forEach { rowIcons ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     rowIcons.forEach { option ->
                         val isSelected = option.key == iconKey
+                        val iconDesc = tr("Ikon ${option.label}", "Icon ${option.label}")
                         val tileBg by animateColorAsState(
                             targetValue = if (isSelected) previewToken.container(isDark) else MaterialTheme.colorScheme.surfaceContainer,
                             animationSpec = MotionSpecs.gentleSpring(),
@@ -569,7 +587,7 @@ fun GoalEditorSheet(
                                 .semantics {
                                     role = Role.RadioButton
                                     selected = isSelected
-                                    contentDescription = "Ikon ${option.label}"
+                                    contentDescription = iconDesc
                                 },
                             shape = RoundedCornerShape(if (isSelected) 22.dp else 12.dp),
                             color = tileBg,
@@ -607,7 +625,11 @@ fun GoalEditorSheet(
             ),
         ) {
             Text(
-                text = if (editingGoal == null) "Simpan Tujuan" else "Perbarui Tujuan",
+                text = if (editingGoal == null) {
+                    tr("Simpan Tujuan", "Save Goal")
+                } else {
+                    tr("Perbarui Tujuan", "Update Goal")
+                },
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -631,12 +653,15 @@ fun GoalDepositSheet(
     ) {
         Column {
             Text(
-                text = "Tambah Dana Tujuan",
+                text = tr("Tambah Dana Tujuan", "Add Goal Funds"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "${goal.title} · Sisa target ${CurrencyFormatter.formatRupiah(goal.remainingAmount)}",
+                text = tr(
+                    "${goal.title} · Sisa target ${CurrencyFormatter.formatRupiah(goal.remainingAmount)}",
+                    "${goal.title} · ${CurrencyFormatter.formatRupiah(goal.remainingAmount)} remaining",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -683,7 +708,7 @@ fun GoalDepositSheet(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
         ) {
-            Text("Tambahkan ke Tabungan", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Tambahkan ke Tabungan", "Add to Savings"), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

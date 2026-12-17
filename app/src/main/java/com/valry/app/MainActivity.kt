@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
                 themeMode = prefs.themeMode,
                 accentSeed = prefs.accentSeed,
                 dynamicColor = prefs.dynamicColorEnabled,
+                language = prefs.language,
             ) {
                 ValryRootScreen(
                     preferencesController = prefsController,

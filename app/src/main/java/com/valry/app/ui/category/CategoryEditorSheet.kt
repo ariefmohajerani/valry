@@ -48,6 +48,9 @@ import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
+import com.valry.app.core.i18n.localizedLabel
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.tr
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.TransactionType
 
@@ -59,6 +62,7 @@ fun CategoryEditorSheet(
     onSave: (name: String, type: TransactionType, iconKey: String, colorKey: String) -> Unit,
 ) {
     val isDark = ValryThemeTokens.colors.isDark
+    val lang = ValryThemeTokens.language
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     var name by remember(editingCategory) {
@@ -97,7 +101,11 @@ fun CategoryEditorSheet(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
             Text(
-                text = if (editingCategory == null) "Kategori Baru" else "Ubah Kategori",
+                text = if (editingCategory == null) {
+                    tr("Kategori Baru", "New Category")
+                } else {
+                    tr("Ubah Kategori", "Edit Category")
+                },
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -130,7 +138,7 @@ fun CategoryEditorSheet(
                         }
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = name.trim().ifEmpty { "Nama Kategori" },
+                            text = name.trim().ifEmpty { tr("Nama Kategori", "Category Name") },
                             style = MaterialTheme.typography.titleSmall,
                             color = previewAccent,
                         )
@@ -144,7 +152,7 @@ fun CategoryEditorSheet(
                     items = TransactionType.entries,
                     selectedItem = selectedType,
                     onItemSelected = { selectedType = it },
-                    label = { it.label },
+                    label = { it.localizedLabel(lang) },
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -161,11 +169,11 @@ fun CategoryEditorSheet(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Nama kategori") },
-                placeholder = { Text("Misal: Kopi, Langganan, Freelance") },
+                label = { Text(tr("Nama kategori", "Category name")) },
+                placeholder = { Text(tr("Misal: Kopi, Langganan, Freelance", "e.g. Coffee, Subscriptions, Freelance")) },
                 isError = showNameError,
                 supportingText = if (showNameError) {
-                    { Text("Nama kategori tidak boleh kosong") }
+                    { Text(tr("Nama kategori tidak boleh kosong", "Category name cannot be empty")) }
                 } else {
                     null
                 },
@@ -179,7 +187,7 @@ fun CategoryEditorSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Warna Identitas",
+                    text = tr("Warna Identitas", "Identity Color"),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -216,7 +224,7 @@ fun CategoryEditorSheet(
                                     .semantics {
                                         role = Role.RadioButton
                                         selected = isSelected
-                                        contentDescription = "Warna ${token.label}"
+                                        contentDescription = lang.pick("Warna ${token.label}", "Color ${token.label}")
                                     },
                                 shape = RoundedCornerShape(cornerRadius),
                                 color = swatchContainer,
@@ -246,7 +254,7 @@ fun CategoryEditorSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Ikon",
+                    text = tr("Ikon", "Icon"),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -290,7 +298,7 @@ fun CategoryEditorSheet(
                                     .semantics {
                                         role = Role.RadioButton
                                         selected = isSelected
-                                        contentDescription = "Ikon ${option.label}"
+                                        contentDescription = lang.pick("Ikon ${option.label}", "Icon ${option.label}")
                                     },
                                 shape = RoundedCornerShape(cornerRadius),
                                 color = tileBg,
@@ -334,7 +342,11 @@ fun CategoryEditorSheet(
                 ),
             ) {
                 Text(
-                    text = if (editingCategory == null) "Simpan Kategori" else "Perbarui Kategori",
+                    text = if (editingCategory == null) {
+                        tr("Simpan Kategori", "Save Category")
+                    } else {
+                        tr("Perbarui Kategori", "Update Category")
+                    },
                     style = MaterialTheme.typography.labelLarge,
                 )
             }

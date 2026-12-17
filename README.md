@@ -9,12 +9,14 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
 ## Features
 
 - **Merged Beranda & Analytics (`HomeScreen`)**
-  - Time-aware Indonesian greeting (`Selamat pagi`, `siang`, `sore`, `malam`) paired with a default local profile avatar shortcut to Settings.
+  - Time-aware bilingual greeting (`Selamat pagi/siang/sore/malam` or `Good morning/afternoon/evening`) paired with a default local profile avatar shortcut to Settings.
   - Hero monthly cashflow summary (`CashflowSummaryHeader`), live total wallet balance card, period switchers (`7 Hari / Bulan Ini / 3 Bulan`), Cubic Bezier **Spending Trend Chart** with scrubbing bead, and **Category Breakdown Donut** with quick drill-down to `Transaksi`.
+  - Morphing Speed-Dial `+` Glass FAB that springs staggered `Pemasukan` / `Pengeluaran` child FABs straight into `AddEditTransactionSheet`, paired with compact Category and Wallet picker sheets (`TransactionCategoryPickerSheet` & `TransactionWalletPickerSheet`).
 
 - **Searchable Transaction History (`TransactionsScreen`)**
+  - Daily grouped transaction list with symmetrical Emerald `positive` income and Coral-Clay `negative` expense nominals.
   - Clean single-row grouped filter bar (`Semua`, `Kategori`, `Periode`, `Dompet`) backed by Fluid Morph bottom sheets supporting transaction type + sorting, multi-category grid selection, 6-mode period picking (`Semua`, `Bulan Ini`, `Bulan-Tahun`, `Tahun`, `Tanggal`, `Rentang`), and multi-wallet selection.
-  - Scroll-aware floating `"Search"` pill anchored above the Liquid Glass dock (hides during scroll and reappears 0.8s after idle) that morphs into a focused search sheet.
+  - Scroll-aware Liquid Glass floating `"Search"` pill anchored above the Liquid Glass dock (hides during scroll and reappears 0.8s after idle) that morphs into a focused search sheet.
   - Intentional 68%-threshold swipe-to-delete with hinged trash lid animation, card-into-bin swallow choreography, undo snackbar, and container-transform edit sheet (`AddEditTransactionSheet`).
 
 - **Multi-Wallet Management (`WalletScreen`)**
@@ -26,8 +28,8 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
   - **Tagihan**: Scheduled monthly bills with one-tap `"Tandai Lunas"` logging directly into your active wallet (`BillEditorSheet`).
   - **Tujuan**: Savings goals with live progress tracking and quick contribution deposits (`GoalEditorSheet`, `GoalDepositSheet`).
 
-- **Customization, Categories, CSV Export & In-App Updates (`SettingsScreen`)**
-  - Local profile display name editor, Theme Mode (`Sistem`, `Terang`, `Gelap`), Android 12+ **Material You Dynamic Color**, 5 WCAG-AA accent palettes (`Slate Indigo`, `Eucalyptus`, `Cobalt`, `Terracotta`, `Rose Plum`), and **Efek Liquid Glass** slider (`Frosted`, `Seimbang`, `Crystal`) tuning live Haze 2.2.0 optics.
+- **Grouped Settings, Bilingual UI, Categories, CSV Export & In-App Updates (`SettingsScreen`)**
+  - Clean connected preference rows opening focused sheets for **Tema & Warna** (Theme Mode `Sistem`/`Terang`/`Gelap`, Material You Dynamic Color, 5 WCAG-AA accent palettes), **Efek Liquid Glass** slider (`Frosted`, `Seimbang`, `Crystal`), and live **Bahasa** switching (`Bahasa Indonesia` & `English`).
   - Full customizable category manager (`Kelola Kategori`) with 29 icons, 12 color tokens, and soft archiving.
   - Export all recorded transactions to a UTF-8 `.csv` spreadsheet via Android's document picker.
   - **Periksa Pembaruan**: On-demand updater connected directly to GitHub Releases with SHA-256 verification, download progress bar, and direct `FileProvider` installer handoff.
@@ -44,7 +46,7 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 - `MaterialExpressiveTheme` powered by `MotionScheme.expressive()` paired with pre-composed 5-tab `HorizontalPager` navigation (`ValryRootScreen`) and eager state flows (`SharingStarted.Eagerly`).
 - Borderless tonal surface layering (`surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`), Connected Group Geometry (`groupedItemShape`), and press/selection corner morphing (`Shape.kt`, `MotionSpecs.kt`).
-- Full-width 5-tab floating `GlassBottomDock` using `hazeGlassContainer` + `hazeGlass` over `hazeSource(hazeState)` synced with `LocalConfiguration` night mode, tunable optical refraction intensity, two-spring velocity-stretching tab pills, and horizontal thumb-scrubbing, topped by a contextual M3 Expressive morphing FAB (`ContextualDockFab`).
+- Full-width 5-tab floating `GlassBottomDock` using `hazeGlassContainer` + `hazeGlass` over `hazeSource(hazeState)` synced with `LocalConfiguration` night mode, tunable optical refraction intensity, two-spring velocity-stretching tab pills, and horizontal thumb-scrubbing, topped by Accent-Tinted Liquid Glass floating controls (`ContextualDockFab`, Speed-Dial child FABs, and the floating `Search` pill).
 
 ---
 
@@ -66,8 +68,8 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Pengaturan > Periksa Pembaruan** (available in `v1.4.2+`).
-2. Download **`valry-v1.4.3.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
-3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` (you can export your transactions via **Pengaturan > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards are signed with the same permanent release certificate and update in-place cleanly via **Pengaturan > Periksa Pembaruan**.
+2. Download **`valry-v1.5.0.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Pengaturan > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards are signed with the same permanent release certificate and update in-place cleanly via **Pengaturan > Periksa Pembaruan**.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 
 ### Option 2: Build from Source

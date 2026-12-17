@@ -39,6 +39,7 @@ data class TransactionSheetUiState(
     val amount: Long = 0L,
     val type: TransactionType = TransactionType.EXPENSE,
     val categories: List<Category> = emptyList(),
+    val allActiveCategories: List<Category> = emptyList(),
     val selectedCategoryId: Long? = null,
     val wallets: List<Wallet> = emptyList(),
     val selectedWalletId: Long? = null,
@@ -70,9 +71,11 @@ class TransactionSheetViewModel @Inject constructor(
         categoryRepository.observeAllCategories(),
         walletRepository.observeAllWallets(),
     ) { currentDraft, allCategories, allWallets ->
-        val filteredCategories = allCategories.filter { category ->
-            category.type == currentDraft.type &&
-                (!category.isArchived || category.id == currentDraft.selectedCategoryId)
+        val activeCategoriesAllTypes = allCategories.filter { category ->
+            !category.isArchived || category.id == currentDraft.selectedCategoryId
+        }
+        val filteredCategories = activeCategoriesAllTypes.filter { category ->
+            category.type == currentDraft.type
         }
         val resolvedSelectedCategoryId = when {
             filteredCategories.any { it.id == currentDraft.selectedCategoryId } -> currentDraft.selectedCategoryId
@@ -93,6 +96,7 @@ class TransactionSheetViewModel @Inject constructor(
             amount = currentDraft.amount,
             type = currentDraft.type,
             categories = filteredCategories,
+            allActiveCategories = activeCategoriesAllTypes,
             selectedCategoryId = resolvedSelectedCategoryId,
             wallets = availableWallets,
             selectedWalletId = resolvedWalletId,
@@ -145,6 +149,13 @@ class TransactionSheetViewModel @Inject constructor(
 
     fun selectCategory(categoryId: Long) {
         draft.value = draft.value.copy(selectedCategoryId = categoryId)
+    }
+
+    fun selectCategoryWithType(category: Category) {
+        draft.value = draft.value.copy(
+            type = category.type,
+            selectedCategoryId = category.id,
+        )
     }
 
     fun selectWallet(walletId: Long) {

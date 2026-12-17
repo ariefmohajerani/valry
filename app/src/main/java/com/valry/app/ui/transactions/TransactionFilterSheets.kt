@@ -83,6 +83,11 @@ import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.i18n.ValryLanguage
+import com.valry.app.core.i18n.localizedLabel
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.TransactionType
@@ -128,8 +133,9 @@ private fun FilterSheetHeader(
 private fun ApplyFilterButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Terapkan",
+    label: String? = null,
 ) {
+    val resolvedLabel = label ?: tr("Terapkan", "Apply")
     Button(
         onClick = onClick,
         modifier = modifier
@@ -141,7 +147,7 @@ private fun ApplyFilterButton(
             contentColor = MaterialTheme.colorScheme.onPrimary,
         ),
     ) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
+        Text(text = resolvedLabel, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -154,6 +160,7 @@ fun TransactionTypeSortSheet(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val lang = ValryThemeTokens.language
     var draftType by remember(sessionKey) { mutableStateOf(initialType) }
     var draftSort by remember(sessionKey) { mutableStateOf(initialSortOrder) }
 
@@ -166,7 +173,7 @@ fun TransactionTypeSortSheet(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         FilterSheetHeader(
-            title = "Tipe & Urutan",
+            title = tr("Tipe & Urutan", "Type & Sort"),
             canReset = draftType != null || draftSort != TransactionSortOrder.NEWEST,
             onReset = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -177,7 +184,7 @@ fun TransactionTypeSortSheet(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Tipe Transaksi",
+                text = tr("Tipe Transaksi", "Transaction Type"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -186,11 +193,7 @@ fun TransactionTypeSortSheet(
                 selectedItem = draftType,
                 onItemSelected = { draftType = it },
                 label = { type ->
-                    when (type) {
-                        null -> "Semua"
-                        TransactionType.EXPENSE -> "Pengeluaran"
-                        TransactionType.INCOME -> "Pemasukan"
-                    }
+                    type?.localizedLabel(lang) ?: lang.pick("Semua", "All")
                 },
                 modifier = Modifier.fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -202,7 +205,7 @@ fun TransactionTypeSortSheet(
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "Urutkan Berdasarkan",
+                text = tr("Urutkan Berdasarkan", "Sort By"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp),
@@ -242,7 +245,7 @@ fun TransactionTypeSortSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = order.label,
+                            text = order.localizedLabel(lang),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
@@ -280,6 +283,7 @@ fun TransactionCategoryFilterSheet(
 ) {
     val haptic = LocalHapticFeedback.current
     val isDark = ValryThemeTokens.colors.isDark
+    val lang = ValryThemeTokens.language
     var draftIds by remember(sessionKey) { mutableStateOf(initialCategoryIds) }
 
     Column(
@@ -290,7 +294,7 @@ fun TransactionCategoryFilterSheet(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FilterSheetHeader(
-            title = "Pilih Kategori",
+            title = tr("Pilih Kategori", "Select Categories"),
             canReset = draftIds.isNotEmpty(),
             onReset = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -300,9 +304,12 @@ fun TransactionCategoryFilterSheet(
 
         Text(
             text = if (draftIds.isEmpty()) {
-                "Menampilkan semua kategori. Ketuk untuk memilih satu atau lebih."
+                tr(
+                    "Menampilkan semua kategori. Ketuk untuk memilih satu atau lebih.",
+                    "Showing all categories. Tap to select one or more.",
+                )
             } else {
-                "${draftIds.size} kategori dipilih"
+                tr("${draftIds.size} kategori dipilih", "${draftIds.size} categories selected")
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -315,7 +322,7 @@ fun TransactionCategoryFilterSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "Belum ada kategori aktif yang tersedia.",
+                    text = tr("Belum ada kategori aktif yang tersedia.", "No active categories available yet."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
@@ -345,6 +352,7 @@ fun TransactionCategoryFilterSheet(
                                 MaterialTheme.colorScheme.surfaceContainerHigh
                             }
                             val iconTint = token.accent(isDark)
+                            val displayName = category.localizedName(lang)
 
                             Column(
                                 modifier = Modifier
@@ -391,7 +399,7 @@ fun TransactionCategoryFilterSheet(
                                     ) {
                                         Icon(
                                             imageVector = icon,
-                                            contentDescription = category.name,
+                                            contentDescription = displayName,
                                             tint = iconTint,
                                             modifier = Modifier.size(24.dp),
                                         )
@@ -416,7 +424,7 @@ fun TransactionCategoryFilterSheet(
                                 }
 
                                 Text(
-                                    text = category.name,
+                                    text = displayName,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     ),
@@ -448,13 +456,13 @@ fun TransactionCategoryFilterSheet(
     }
 }
 
-private enum class PeriodMode(val title: String) {
-    ALL("Semua"),
-    CURRENT_MONTH("Bulan Ini"),
-    MONTH_YEAR("Bulan-Tahun"),
-    YEAR("Tahun"),
-    SINGLE_DATE("Tanggal"),
-    DATE_RANGE("Rentang"),
+private enum class PeriodMode(val titleId: String, val titleEn: String) {
+    ALL("Semua", "All"),
+    CURRENT_MONTH("Bulan Ini", "This Month"),
+    MONTH_YEAR("Bulan-Tahun", "Month & Year"),
+    YEAR("Tahun", "Year"),
+    SINGLE_DATE("Tanggal", "Single Date"),
+    DATE_RANGE("Rentang", "Date Range"),
 }
 
 private enum class ActiveDateDialogTarget {
@@ -468,6 +476,11 @@ private val indonesianShortMonths = listOf(
     "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
 )
 
+private val englishShortMonths = listOf(
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionPeriodFilterSheet(
@@ -477,6 +490,7 @@ fun TransactionPeriodFilterSheet(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val lang = ValryThemeTokens.language
     val today = remember { LocalDate.now() }
     val currentMonth = remember(today) { YearMonth.from(today) }
 
@@ -531,7 +545,7 @@ fun TransactionPeriodFilterSheet(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FilterSheetHeader(
-            title = "Pilih Periode Transaksi",
+            title = tr("Pilih Periode Transaksi", "Select Period"),
             canReset = selectedMode != PeriodMode.ALL,
             onReset = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -551,12 +565,12 @@ fun TransactionPeriodFilterSheet(
                 val isSelected = selectedMode == mode
                 val inlineSummary = when (mode) {
                     PeriodMode.ALL -> null
-                    PeriodMode.CURRENT_MONTH -> DateRangeHelper.formatShortMonthYear(currentMonth)
-                    PeriodMode.MONTH_YEAR -> DateRangeHelper.formatShortMonthYear(draftMonthYear)
+                    PeriodMode.CURRENT_MONTH -> DateRangeHelper.formatShortMonthYear(currentMonth, lang)
+                    PeriodMode.MONTH_YEAR -> DateRangeHelper.formatShortMonthYear(draftMonthYear, lang)
                     PeriodMode.YEAR -> draftYear.toString()
-                    PeriodMode.SINGLE_DATE -> DateRangeHelper.formatShortDate(draftSingleDay)
+                    PeriodMode.SINGLE_DATE -> DateRangeHelper.formatShortDate(draftSingleDay, lang)
                     PeriodMode.DATE_RANGE -> {
-                        "${DateRangeHelper.formatShortDate(draftRangeStart)} - ${DateRangeHelper.formatShortDate(draftRangeEnd)}"
+                        "${DateRangeHelper.formatShortDate(draftRangeStart, lang)} - ${DateRangeHelper.formatShortDate(draftRangeEnd, lang)}"
                     }
                 }
 
@@ -593,7 +607,7 @@ fun TransactionPeriodFilterSheet(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = mode.title,
+                                    text = lang.pick(mode.titleId, mode.titleEn),
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     ),
@@ -655,7 +669,7 @@ fun TransactionPeriodFilterSheet(
                                     .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                             ) {
                                 DateSelectorButton(
-                                    label = DateRangeHelper.formatFullDate(draftSingleDay),
+                                    label = DateRangeHelper.formatFullDate(draftSingleDay, lang),
                                     onClick = { dateDialogTarget = ActiveDateDialogTarget.SINGLE },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -674,12 +688,18 @@ fun TransactionPeriodFilterSheet(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 DateSelectorButton(
-                                    label = "Dari: ${DateRangeHelper.formatShortDate(draftRangeStart)}",
+                                    label = tr(
+                                        "Dari: ${DateRangeHelper.formatShortDate(draftRangeStart, lang)}",
+                                        "From: ${DateRangeHelper.formatShortDate(draftRangeStart, lang)}",
+                                    ),
                                     onClick = { dateDialogTarget = ActiveDateDialogTarget.RANGE_START },
                                     modifier = Modifier.weight(1f),
                                 )
                                 DateSelectorButton(
-                                    label = "Sampai: ${DateRangeHelper.formatShortDate(draftRangeEnd)}",
+                                    label = tr(
+                                        "Sampai: ${DateRangeHelper.formatShortDate(draftRangeEnd, lang)}",
+                                        "To: ${DateRangeHelper.formatShortDate(draftRangeEnd, lang)}",
+                                    ),
                                     onClick = { dateDialogTarget = ActiveDateDialogTarget.RANGE_END },
                                     modifier = Modifier.weight(1f),
                                 )
@@ -750,12 +770,12 @@ fun TransactionPeriodFilterSheet(
                         dateDialogTarget = null
                     },
                 ) {
-                    Text("Pilih")
+                    Text(tr("Pilih", "Select"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { dateDialogTarget = null }) {
-                    Text("Batal")
+                    Text(tr("Batal", "Cancel"))
                 }
             },
         ) {
@@ -769,6 +789,11 @@ private fun MonthYearInlinePicker(
     selectedMonthYear: YearMonth,
     onSelectMonthYear: (YearMonth) -> Unit,
 ) {
+    val months = if (ValryThemeTokens.language == ValryLanguage.ENGLISH) {
+        englishShortMonths
+    } else {
+        indonesianShortMonths
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -792,7 +817,7 @@ private fun MonthYearInlinePicker(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronLeft,
-                        contentDescription = "Tahun sebelumnya",
+                        contentDescription = tr("Tahun sebelumnya", "Previous year"),
                     )
                 }
                 Text(
@@ -805,7 +830,7 @@ private fun MonthYearInlinePicker(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Tahun berikutnya",
+                        contentDescription = tr("Tahun berikutnya", "Next year"),
                     )
                 }
             }
@@ -841,7 +866,7 @@ private fun MonthYearInlinePicker(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = indonesianShortMonths[monthNum - 1],
+                                text = months[monthNum - 1],
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                 ),
@@ -886,7 +911,7 @@ private fun YearInlinePicker(
                 IconButton(onClick = { onSelectYear(selectedYear - 1) }) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronLeft,
-                        contentDescription = "Tahun sebelumnya",
+                        contentDescription = tr("Tahun sebelumnya", "Previous year"),
                     )
                 }
                 Text(
@@ -897,7 +922,7 @@ private fun YearInlinePicker(
                 IconButton(onClick = { onSelectYear(selectedYear + 1) }) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Tahun berikutnya",
+                        contentDescription = tr("Tahun berikutnya", "Next year"),
                     )
                 }
             }
@@ -993,6 +1018,7 @@ fun TransactionWalletFilterSheet(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val lang = ValryThemeTokens.language
     val isDark = ValryThemeTokens.colors.isDark
     var draftIds by remember(sessionKey) { mutableStateOf(initialWalletIds) }
 
@@ -1004,7 +1030,7 @@ fun TransactionWalletFilterSheet(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FilterSheetHeader(
-            title = "Pilih Dompet",
+            title = tr("Pilih Dompet", "Select Wallets"),
             canReset = draftIds.isNotEmpty(),
             onReset = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1014,9 +1040,12 @@ fun TransactionWalletFilterSheet(
 
         Text(
             text = if (draftIds.isEmpty()) {
-                "Menampilkan semua dompet. Ketuk untuk memfilter satu atau lebih."
+                tr(
+                    "Menampilkan semua dompet. Ketuk untuk memfilter satu atau lebih.",
+                    "Showing all wallets. Tap to filter one or more.",
+                )
             } else {
-                "${draftIds.size} dompet dipilih"
+                tr("${draftIds.size} dompet dipilih", "${draftIds.size} wallets selected")
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1029,7 +1058,7 @@ fun TransactionWalletFilterSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "Belum ada dompet aktif.",
+                    text = tr("Belum ada dompet aktif.", "No active wallets yet."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
@@ -1094,7 +1123,7 @@ fun TransactionWalletFilterSheet(
                                 )
                             }
                             Text(
-                                text = wallet.name,
+                                text = wallet.localizedName(lang),
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                 ),
@@ -1138,10 +1167,11 @@ fun TransactionSearchSheet(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val lang = ValryThemeTokens.language
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    val quickSuggestions = remember(categories, wallets) {
-        (categories.take(5).map { it.name } + wallets.take(3).map { it.name }).distinct()
+    val quickSuggestions = remember(categories, wallets, lang) {
+        (categories.take(5).map { it.localizedName(lang) } + wallets.take(3).map { it.localizedName(lang) }).distinct()
     }
 
     LaunchedEffect(sessionKey) {
@@ -1158,7 +1188,7 @@ fun TransactionSearchSheet(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         FilterSheetHeader(
-            title = "Cari Transaksi",
+            title = tr("Cari Transaksi", "Search Transactions"),
             canReset = query.isNotBlank(),
             onReset = { onQueryChange("") },
         )
@@ -1170,7 +1200,7 @@ fun TransactionSearchSheet(
                 .fillMaxWidth()
                 .focusRequester(focusRequester),
             placeholder = {
-                Text("Cari catatan, kategori, atau dompet...")
+                Text(tr("Cari catatan, kategori, atau dompet...", "Search notes, categories, or wallets..."))
             },
             leadingIcon = {
                 Icon(
@@ -1183,7 +1213,7 @@ fun TransactionSearchSheet(
                     IconButton(onClick = { onQueryChange("") }) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Hapus kata kunci",
+                            contentDescription = tr("Hapus kata kunci", "Clear query"),
                         )
                     }
                 }
@@ -1206,7 +1236,7 @@ fun TransactionSearchSheet(
         if (quickSuggestions.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Pintasan Cepat",
+                    text = tr("Pintasan Cepat", "Quick Filters"),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1239,9 +1269,9 @@ fun TransactionSearchSheet(
 
         ApplyFilterButton(
             label = if (query.isBlank()) {
-                "Tutup"
+                tr("Tutup", "Close")
             } else {
-                "Lihat $matchCount Hasil"
+                tr("Lihat $matchCount Hasil", "View $matchCount Results")
             },
             onClick = {
                 focusManager.clearFocus()

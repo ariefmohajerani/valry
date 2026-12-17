@@ -1,5 +1,7 @@
 package com.valry.app.domain.transaction
 
+import com.valry.app.core.i18n.englishCategoryAliasOrNull
+import com.valry.app.core.i18n.englishWalletAliasOrNull
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.DailyTransactionGroup
 import com.valry.app.domain.model.Transaction
@@ -92,10 +94,14 @@ object TransactionFilterEngine {
                 (tx.wallet != null && tx.wallet.id in criteria.walletIds)
             val matchesCategory = criteria.categoryIds.isEmpty() ||
                 tx.category.id in criteria.categoryIds
+            val categoryEnAlias = englishCategoryAliasOrNull(tx.category.name)
+            val walletEnAlias = tx.wallet?.name?.let(::englishWalletAliasOrNull)
             val matchesQuery = normalizedQuery.isEmpty() ||
                 tx.category.name.contains(normalizedQuery, ignoreCase = true) ||
+                (categoryEnAlias?.contains(normalizedQuery, ignoreCase = true) == true) ||
                 tx.note.contains(normalizedQuery, ignoreCase = true) ||
-                (tx.wallet?.name?.contains(normalizedQuery, ignoreCase = true) == true)
+                (tx.wallet?.name?.contains(normalizedQuery, ignoreCase = true) == true) ||
+                (walletEnAlias?.contains(normalizedQuery, ignoreCase = true) == true)
             inDateRange && matchesType && matchesWallet && matchesCategory && matchesQuery
         }
 

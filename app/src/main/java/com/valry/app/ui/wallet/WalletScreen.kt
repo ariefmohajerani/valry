@@ -71,6 +71,9 @@ import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.model.WalletSummary
@@ -90,6 +93,7 @@ fun WalletScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
+    val lang = ValryThemeTokens.language
     val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 148.dp
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val transferBounds = remember { BoundsHolder() }
@@ -115,14 +119,17 @@ fun WalletScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Dompet",
+                        text = tr("Dompet", "Wallets"),
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.Bold,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Kelola akun kas, rekening, dan e-wallet",
+                        text = tr(
+                            "Kelola akun kas, rekening, dan e-wallet",
+                            "Manage cash, bank accounts, and e-wallets",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -166,7 +173,7 @@ fun WalletScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "TOTAL SALDO",
+                            text = tr("TOTAL SALDO", "TOTAL BALANCE"),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                         )
@@ -177,7 +184,11 @@ fun WalletScreen(
                         ) {
                             Icon(
                                 imageVector = if (hideBalance) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = if (hideBalance) "Tampilkan saldo" else "Sembunyikan saldo",
+                                contentDescription = if (hideBalance) {
+                                    tr("Tampilkan saldo", "Show balance")
+                                } else {
+                                    tr("Sembunyikan saldo", "Hide balance")
+                                },
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
@@ -220,7 +231,7 @@ fun WalletScreen(
                         ContainedLoadingIndicator(modifier = Modifier.size(36.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Memuat daftar dompet...",
+                            text = tr("Memuat daftar dompet...", "Loading wallets..."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -277,7 +288,7 @@ fun WalletScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = wallet.name,
+                                    text = wallet.localizedName(lang),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -299,13 +310,26 @@ fun WalletScreen(
 
                             Icon(
                                 imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                contentDescription = if (isExpanded) "Tutup detail dompet" else "Lihat detail dompet",
+                                contentDescription = if (isExpanded) {
+                                    tr("Tutup detail dompet", "Close wallet details")
+                                } else {
+                                    tr("Lihat detail dompet", "Show wallet details")
+                                },
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp),
                             )
 
                             if (state.walletSummaries.size > 1) {
                                 Spacer(modifier = Modifier.width(2.dp))
+                                val localizedWalletName = wallet.localizedName(lang)
+                                val moveUpDesc = tr(
+                                    "Naikkan urutan $localizedWalletName",
+                                    "Move $localizedWalletName up",
+                                )
+                                val moveDownDesc = tr(
+                                    "Turunkan urutan $localizedWalletName",
+                                    "Move $localizedWalletName down",
+                                )
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Box(
                                         modifier = Modifier
@@ -318,7 +342,7 @@ fun WalletScreen(
                                             )
                                             .semantics {
                                                 role = Role.Button
-                                                contentDescription = "Naikkan urutan ${wallet.name}"
+                                                contentDescription = moveUpDesc
                                             },
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -344,7 +368,7 @@ fun WalletScreen(
                                             )
                                             .semantics {
                                                 role = Role.Button
-                                                contentDescription = "Turunkan urutan ${wallet.name}"
+                                                contentDescription = moveDownDesc
                                             },
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -391,7 +415,10 @@ fun WalletScreen(
             if (state.archivedWallets.isNotEmpty()) {
                 item(key = "archived_wallets_header") {
                     Text(
-                        text = "Dompet Diarsipkan (${state.archivedWallets.size})",
+                        text = tr(
+                            "Dompet Diarsipkan (${state.archivedWallets.size})",
+                            "Archived Wallets (${state.archivedWallets.size})",
+                        ),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp, start = 4.dp),
@@ -420,7 +447,7 @@ fun WalletScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = archived.name,
+                                text = archived.localizedName(lang),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
@@ -432,7 +459,7 @@ fun WalletScreen(
                             ) {
                                 Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Pulihkan")
+                                Text(tr("Pulihkan", "Restore"))
                             }
                         }
                     }
@@ -455,6 +482,7 @@ private fun WalletExpandedDetails(
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
+    val lang = ValryThemeTokens.language
 
     Column(
         modifier = Modifier
@@ -475,7 +503,7 @@ private fun WalletExpandedDetails(
             ) {
                 Column {
                     Text(
-                        text = "Saldo Awal",
+                        text = tr("Saldo Awal", "Initial"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -487,7 +515,7 @@ private fun WalletExpandedDetails(
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Masuk",
+                        text = tr("Masuk", "Income"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -499,7 +527,7 @@ private fun WalletExpandedDetails(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "Keluar",
+                        text = tr("Keluar", "Expense"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -525,7 +553,7 @@ private fun WalletExpandedDetails(
             ) {
                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Ubah", style = MaterialTheme.typography.labelMedium)
+                Text(tr("Ubah", "Edit"), style = MaterialTheme.typography.labelMedium)
             }
 
             if (canTransfer) {
@@ -546,7 +574,7 @@ private fun WalletExpandedDetails(
                 onClick = onViewTransactions,
                 modifier = Modifier.heightIn(min = 44.dp),
             ) {
-                Text("Riwayat", style = MaterialTheme.typography.labelMedium)
+                Text(tr("Riwayat", "History"), style = MaterialTheme.typography.labelMedium)
             }
 
             if (canDelete) {
@@ -556,7 +584,10 @@ private fun WalletExpandedDetails(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Hapus dompet ${summary.wallet.name}",
+                        contentDescription = lang.pick(
+                            "Hapus dompet ${summary.wallet.name}",
+                            "Delete wallet ${summary.wallet.localizedName(lang)}",
+                        ),
                         tint = valryColors.negative,
                     )
                 }

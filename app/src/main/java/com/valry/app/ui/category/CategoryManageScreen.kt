@@ -63,6 +63,10 @@ import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.i18n.localizedLabel
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.tr
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.TransactionType
 
@@ -77,6 +81,7 @@ fun CategoryManageScreen(
     onClose: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lang = ValryThemeTokens.language
     val bottomPadding = if (onClose != null) {
         24.dp
     } else {
@@ -116,14 +121,17 @@ fun CategoryManageScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Kategori",
+                            text = tr("Kategori", "Categories"),
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Sesuaikan pos keuangan sesuai kebutuhanmu",
+                            text = tr(
+                                "Sesuaikan pos keuangan sesuai kebutuhanmu",
+                                "Customize money categories to match your routine",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -157,7 +165,7 @@ fun CategoryManageScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Tambah",
+                                text = tr("Tambah", "Add"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onPrimary,
                             )
@@ -169,7 +177,7 @@ fun CategoryManageScreen(
                         IconButton(onClick = onClose, modifier = Modifier.size(44.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Tutup daftar kategori",
+                                contentDescription = tr("Tutup daftar kategori", "Close categories"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -180,7 +188,7 @@ fun CategoryManageScreen(
                     items = TransactionType.entries,
                     selectedItem = state.selectedType,
                     onItemSelected = viewModel::selectType,
-                    label = { it.label },
+                    label = { it.localizedLabel(lang) },
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.fillMaxWidth(),
@@ -205,7 +213,7 @@ fun CategoryManageScreen(
                         ContainedLoadingIndicator(modifier = Modifier.size(38.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Memuat daftar kategori...",
+                            text = tr("Memuat daftar kategori...", "Loading categories..."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -226,13 +234,16 @@ fun CategoryManageScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = "Belum ada kategori aktif",
+                            text = tr("Belum ada kategori aktif", "No active categories yet"),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Ketuk Tambah untuk membuat kategori baru atau pulihkan dari arsip.",
+                            text = tr(
+                                "Ketuk Tambah untuk membuat kategori baru atau pulihkan dari arsip.",
+                                "Tap Add to create a category or restore an archived one.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -293,7 +304,10 @@ fun CategoryManageScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Kategori Diarsipkan (${state.archivedCategories.size})",
+                                text = tr(
+                                    "Kategori Diarsipkan (${state.archivedCategories.size})",
+                                    "Archived Categories (${state.archivedCategories.size})",
+                                ),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -303,7 +317,11 @@ fun CategoryManageScreen(
                                 } else {
                                     Icons.Rounded.ExpandMore
                                 },
-                                contentDescription = if (state.isArchivedExpanded) "Tutup arsip" else "Buka arsip",
+                                contentDescription = if (state.isArchivedExpanded) {
+                                    tr("Tutup arsip", "Collapse archive")
+                                } else {
+                                    tr("Buka arsip", "Expand archive")
+                                },
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -353,10 +371,12 @@ private fun CategoryRowCard(
     modifier: Modifier = Modifier,
 ) {
     val isDark = ValryThemeTokens.colors.isDark
+    val lang = ValryThemeTokens.language
     val colorToken = CategoryCatalog.colorFor(category.colorKey)
     val accent = colorToken.accent(isDark)
     val container = colorToken.container(isDark)
     val badgeShape = categoryExpressiveShape(category.iconKey)
+    val displayName = category.localizedName(lang)
 
     Surface(
         modifier = modifier
@@ -390,14 +410,14 @@ private fun CategoryRowCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = category.name,
+                    text = displayName,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (category.isDefault) "Bawaan" else "Kustom",
+                    text = if (category.isDefault) tr("Bawaan", "Default") else tr("Kustom", "Custom"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -406,7 +426,7 @@ private fun CategoryRowCard(
             IconButton(onClick = onEditClick) {
                 Icon(
                     imageVector = Icons.Rounded.Edit,
-                    contentDescription = "Ubah ${category.name}",
+                    contentDescription = lang.pick("Ubah $displayName", "Edit $displayName"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp),
                 )
@@ -416,7 +436,7 @@ private fun CategoryRowCard(
                 IconButton(onClick = onDeleteClick) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Hapus ${category.name}",
+                        contentDescription = lang.pick("Hapus $displayName", "Delete $displayName"),
                         tint = ValryThemeTokens.colors.negative,
                         modifier = Modifier.size(20.dp),
                     )
@@ -433,6 +453,7 @@ private fun ArchivedCategoryRow(
     onRestoreClick: () -> Unit,
 ) {
     val isDark = ValryThemeTokens.colors.isDark
+    val lang = ValryThemeTokens.language
     val colorToken = CategoryCatalog.colorFor(category.colorKey)
     val badgeShape = categoryExpressiveShape(category.iconKey)
 
@@ -462,7 +483,7 @@ private fun ArchivedCategoryRow(
             }
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = category.name,
+                text = category.localizedName(lang),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
@@ -476,7 +497,7 @@ private fun ArchivedCategoryRow(
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Pulihkan")
+                Text(tr("Pulihkan", "Restore"))
             }
         }
     }

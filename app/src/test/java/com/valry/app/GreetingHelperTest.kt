@@ -1,5 +1,6 @@
 package com.valry.app
 
+import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.util.GreetingHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,10 +23,28 @@ class GreetingHelperTest {
     }
 
     @Test
+    fun greetingForHourMapsEnglishTimeBands() {
+        assertEquals("Good morning", GreetingHelper.greetingForHour(5, ValryLanguage.ENGLISH))
+        assertEquals("Good morning", GreetingHelper.greetingForHour(11, ValryLanguage.ENGLISH))
+        assertEquals("Good afternoon", GreetingHelper.greetingForHour(12, ValryLanguage.ENGLISH))
+        assertEquals("Good afternoon", GreetingHelper.greetingForHour(17, ValryLanguage.ENGLISH))
+        assertEquals("Good evening", GreetingHelper.greetingForHour(18, ValryLanguage.ENGLISH))
+        assertEquals("Good evening", GreetingHelper.greetingForHour(2, ValryLanguage.ENGLISH))
+    }
+
+    @Test
     fun greetingWithNameAndAvatarInitialHandleEmptyAndPopulatedNames() {
         val morning = LocalTime.of(8, 30)
         assertEquals("Selamat pagi", GreetingHelper.greetingWithName("   ", morning))
         assertEquals("Selamat pagi, Arief", GreetingHelper.greetingWithName(" Arief ", morning))
+        assertEquals(
+            "Good morning",
+            GreetingHelper.greetingWithName("   ", morning, ValryLanguage.ENGLISH),
+        )
+        assertEquals(
+            "Good morning, Arief",
+            GreetingHelper.greetingWithName(" Arief ", morning, ValryLanguage.ENGLISH),
+        )
         assertNull(GreetingHelper.avatarInitial("   "))
         assertEquals("A", GreetingHelper.avatarInitial("arief"))
     }

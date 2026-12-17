@@ -74,6 +74,10 @@ import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.localizedLabel
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.shortFocusLabel
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.core.util.GreetingHelper
@@ -98,12 +102,17 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val valryColors = ValryThemeTokens.colors
+    val lang = ValryThemeTokens.language
     val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 148.dp
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val chartAccentColor = if (state.focusType == TransactionType.EXPENSE) {
         MaterialTheme.colorScheme.primary
     } else {
         valryColors.positive
+    }
+    val localizedPeriodLabel = when (state.period) {
+        AnalyticsPeriod.SEVEN_DAYS -> tr("7 Hari Terakhir", "Last 7 Days")
+        AnalyticsPeriod.MONTH -> DateRangeHelper.formatMonthYear(state.anchorMonth, lang)
+        AnalyticsPeriod.THREE_MONTHS -> tr("3 Bulan Terakhir", "Last 3 Months")
     }
 
     LazyColumn(
@@ -132,7 +141,7 @@ fun HomeScreen(
                     items = AnalyticsPeriod.entries,
                     selectedItem = state.period,
                     onItemSelected = viewModel::selectPeriod,
-                    label = { it.label },
+                    label = { it.localizedLabel(lang) },
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.fillMaxWidth(),
@@ -156,7 +165,7 @@ fun HomeScreen(
         item(key = "cashflow_summary") {
             CashflowSummaryHeader(
                 summary = state.summary,
-                monthLabel = state.periodLabel,
+                monthLabel = localizedPeriodLabel,
             )
         }
 
@@ -190,14 +199,14 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Analitik Arus Kas",
+                            text = tr("Analitik Arus Kas", "Cashflow Analytics"),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Tren harian dan proporsi kategori",
+                            text = tr("Tren harian dan proporsi kategori", "Daily trend and category share"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -209,7 +218,7 @@ fun HomeScreen(
                         items = TransactionType.entries,
                         selectedItem = state.focusType,
                         onItemSelected = viewModel::selectFocusType,
-                        label = { type -> if (type == TransactionType.EXPENSE) "Keluar" else "Masuk" },
+                        label = { type -> type.shortFocusLabel(lang) },
                         modifier = Modifier.width(156.dp),
                         horizontalPaddingDp = 8,
                     )
@@ -249,8 +258,12 @@ fun HomeScreen(
                             .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(20.dp),
                     ) {
+                        val catName = selectedSlice.category.localizedName(lang)
                         Text(
-                            text = "Lihat Riwayat ${selectedSlice.category.name} (${selectedSlice.transactionCount})",
+                            text = tr(
+                                "Lihat Riwayat $catName (${selectedSlice.transactionCount})",
+                                "View $catName History (${selectedSlice.transactionCount})",
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
@@ -265,7 +278,10 @@ private fun HomeTopBar(
     displayName: String,
     onProfileClick: () -> Unit,
 ) {
-    val greeting = remember(displayName) { GreetingHelper.greetingWithName(displayName) }
+    val lang = ValryThemeTokens.language
+    val greeting = remember(displayName, lang) {
+        GreetingHelper.greetingWithName(displayName = displayName, language = lang)
+    }
     val initial = remember(displayName) { GreetingHelper.avatarInitial(displayName) }
 
     Row(
@@ -286,7 +302,10 @@ private fun HomeTopBar(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "Valry · Ringkasan keuangan & analitik",
+                text = tr(
+                    "Valry · Ringkasan keuangan & analitik",
+                    "Valry · Financial summary & analytics",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -296,6 +315,7 @@ private fun HomeTopBar(
 
         Spacer(modifier = Modifier.width(12.dp))
 
+        val profileDesc = tr("Profil dan Pengaturan", "Profile and Settings")
         // Default local avatar placeholder until account sync is introduced.
         Surface(
             modifier = Modifier
@@ -303,7 +323,7 @@ private fun HomeTopBar(
                 .tactilePress(withHaptic = true, onClick = onProfileClick)
                 .semantics {
                     role = Role.Button
-                    contentDescription = "Profil dan Pengaturan"
+                    contentDescription = profileDesc
                 },
             shape = CircleShape,
             color = MaterialTheme.colorScheme.secondaryContainer,
@@ -369,7 +389,7 @@ private fun WalletOverviewBanner(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "Total Saldo Dompet",
+                        text = tr("Total Saldo Dompet", "Total Wallet Balance"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -387,7 +407,7 @@ private fun WalletOverviewBanner(
 
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = "Buka Dompet",
+                contentDescription = tr("Buka Dompet", "Open Wallets"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
@@ -402,6 +422,7 @@ private fun HomeMonthSwitcher(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
 ) {
+    val lang = ValryThemeTokens.language
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     Surface(
@@ -426,7 +447,7 @@ private fun HomeMonthSwitcher(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronLeft,
-                    contentDescription = "Bulan sebelumnya",
+                    contentDescription = tr("Bulan sebelumnya", "Previous month"),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(22.dp),
                 )
@@ -451,7 +472,7 @@ private fun HomeMonthSwitcher(
                 label = "home_month_label",
             ) { month ->
                 Text(
-                    text = DateRangeHelper.formatMonthYear(month),
+                    text = DateRangeHelper.formatMonthYear(month, lang),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -467,7 +488,7 @@ private fun HomeMonthSwitcher(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = "Bulan berikutnya",
+                    contentDescription = tr("Bulan berikutnya", "Next month"),
                     tint = if (canAdvanceMonth) {
                         MaterialTheme.colorScheme.onSurface
                     } else {
@@ -498,7 +519,7 @@ private fun HomeLoadingCard() {
             ContainedLoadingIndicator(modifier = Modifier.size(38.dp))
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = "Memuat ringkasan dan analitik...",
+                text = tr("Memuat ringkasan dan analitik...", "Loading summary and analytics..."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -551,14 +572,17 @@ private fun HomeEmptyOnboardingCard(
             Spacer(modifier = Modifier.height(18.dp))
 
             Text(
-                text = "Mulai catat arus kasmu",
+                text = tr("Mulai catat arus kasmu", "Start logging your cashflow"),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Grafik tren dan proporsi kategori akan muncul otomatis begitu transaksi dicatat.",
+                text = tr(
+                    "Grafik tren dan proporsi kategori akan muncul otomatis begitu transaksi dicatat.",
+                    "Trend charts and category shares appear automatically as you log entries.",
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -578,7 +602,7 @@ private fun HomeEmptyOnboardingCard(
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
             ) {
                 Text(
-                    text = "Catat Transaksi Pertama",
+                    text = tr("Catat Transaksi Pertama", "Log First Transaction"),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -589,7 +613,7 @@ private fun HomeEmptyOnboardingCard(
                 shape = RoundedCornerShape(20.dp),
             ) {
                 Text(
-                    text = "Muat Contoh Data",
+                    text = tr("Muat Contoh Data", "Load Sample Data"),
                     style = MaterialTheme.typography.labelMedium,
                 )
             }

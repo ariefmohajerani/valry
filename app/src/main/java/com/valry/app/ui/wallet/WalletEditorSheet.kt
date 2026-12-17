@@ -48,6 +48,8 @@ import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.KeypadInputReducer
 import com.valry.app.domain.model.Wallet
@@ -59,6 +61,7 @@ fun WalletEditorSheet(
     onSave: (name: String, iconKey: String, colorKey: String, initialBalance: Long) -> Unit,
 ) {
     val isDark = ValryThemeTokens.colors.isDark
+    val lang = ValryThemeTokens.language
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     var name by remember(editingWallet) { mutableStateOf(editingWallet?.name.orEmpty()) }
@@ -88,7 +91,11 @@ fun WalletEditorSheet(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = if (editingWallet == null) "Dompet Baru" else "Ubah Dompet",
+            text = if (editingWallet == null) {
+                tr("Dompet Baru", "New Wallet")
+            } else {
+                tr("Ubah Dompet", "Edit Wallet")
+            },
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -102,11 +109,11 @@ fun WalletEditorSheet(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Nama dompet") },
-            placeholder = { Text("Misal: BCA, Gopay, Dana, Tunai") },
+            label = { Text(tr("Nama dompet", "Wallet name")) },
+            placeholder = { Text(tr("Misal: BCA, Gopay, Dana, Tunai", "e.g. Cash, Bank Account, E-Wallet")) },
             isError = showNameError,
             supportingText = if (showNameError) {
-                { Text("Nama dompet tidak boleh kosong") }
+                { Text(tr("Nama dompet tidak boleh kosong", "Wallet name cannot be empty")) }
             } else {
                 null
             },
@@ -130,7 +137,7 @@ fun WalletEditorSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Saldo Awal",
+                    text = tr("Saldo Awal", "Starting Balance"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -155,7 +162,7 @@ fun WalletEditorSheet(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Warna Dompet",
+                text = tr("Warna Dompet", "Wallet Color"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -183,7 +190,7 @@ fun WalletEditorSheet(
                                 .semantics {
                                     role = Role.RadioButton
                                     selected = isSelected
-                                    contentDescription = "Warna ${token.label}"
+                                    contentDescription = lang.pick("Warna ${token.label}", "Color ${token.label}")
                                 },
                             shape = RoundedCornerShape(cornerRadius),
                             color = swatchContainer,
@@ -208,7 +215,7 @@ fun WalletEditorSheet(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Ikon",
+                text = tr("Ikon", "Icon"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -238,7 +245,7 @@ fun WalletEditorSheet(
                                 .semantics {
                                     role = Role.RadioButton
                                     selected = isSelected
-                                    contentDescription = "Ikon ${option.label}"
+                                    contentDescription = lang.pick("Ikon ${option.label}", "Icon ${option.label}")
                                 },
                             shape = RoundedCornerShape(if (animationsEnabled) animatedRadius else 14.dp),
                             color = tileBg,
@@ -276,7 +283,11 @@ fun WalletEditorSheet(
             ),
         ) {
             Text(
-                text = if (editingWallet == null) "Simpan Dompet" else "Perbarui Dompet",
+                text = if (editingWallet == null) {
+                    tr("Simpan Dompet", "Save Wallet")
+                } else {
+                    tr("Perbarui Dompet", "Update Wallet")
+                },
                 style = MaterialTheme.typography.labelLarge,
             )
         }

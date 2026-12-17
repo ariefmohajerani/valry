@@ -3,15 +3,16 @@ package com.valry.app.ui
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -36,7 +37,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,8 +54,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -66,8 +71,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.FluidMorphSheet
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
-import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryPreferencesController
+import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.localizedActionLabel
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.tr
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlannedBill
 import com.valry.app.domain.model.PlanningSection
@@ -85,6 +93,8 @@ import com.valry.app.ui.home.HomeViewModel
 import com.valry.app.ui.navigation.GlassBottomDock
 import com.valry.app.ui.navigation.ValryTab
 import com.valry.app.ui.navigation.rememberDockFabConfig
+import com.valry.app.ui.navigation.rememberTintedLiquidGlassStyle
+import com.valry.app.ui.navigation.resolveActionGlassSpec
 import com.valry.app.ui.planning.BillEditorSheet
 import com.valry.app.ui.planning.BudgetEditorSheet
 import com.valry.app.ui.planning.GoalDepositSheet
@@ -93,11 +103,16 @@ import com.valry.app.ui.planning.PlanningScreen
 import com.valry.app.ui.planning.PlanningViewModel
 import com.valry.app.ui.settings.AppUpdateSheet
 import com.valry.app.ui.settings.ChangelogSheet
+import com.valry.app.ui.settings.LanguageSettingsSheet
+import com.valry.app.ui.settings.LiquidGlassSettingsSheet
 import com.valry.app.ui.settings.ProfileEditorSheet
 import com.valry.app.ui.settings.SettingsScreen
 import com.valry.app.ui.settings.SettingsViewModel
+import com.valry.app.ui.settings.ThemeSettingsSheet
 import com.valry.app.ui.transaction.AddEditTransactionSheet
+import com.valry.app.ui.transaction.TransactionCategoryPickerSheet
 import com.valry.app.ui.transaction.TransactionSheetViewModel
+import com.valry.app.ui.transaction.TransactionWalletPickerSheet
 import com.valry.app.ui.transactions.TransactionCategoryFilterSheet
 import com.valry.app.ui.transactions.TransactionPeriodFilterSheet
 import com.valry.app.ui.transactions.TransactionSearchSheet
@@ -109,9 +124,16 @@ import com.valry.app.ui.wallet.WalletEditorSheet
 import com.valry.app.ui.wallet.WalletScreen
 import com.valry.app.ui.wallet.WalletTransferSheet
 import com.valry.app.ui.wallet.WalletViewModel
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
+import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
+import dev.chrisbanes.haze.glass.GlassTransformPivot
+import dev.chrisbanes.haze.glass.GlassTransformTarget
+import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private data class CategoryEditorRequest(
@@ -148,15 +170,32 @@ private enum class TransactionModalSheet {
     SEARCH,
 }
 
+private enum class TransactionPickerModal {
+    CATEGORY,
+    WALLET,
+}
+
+private enum class SettingsModalSheet {
+    PROFILE,
+    THEME,
+    LIQUID_GLASS,
+    LANGUAGE,
+    APP_UPDATE,
+    CHANGELOG,
+}
+
 @Composable
 fun ValryRootScreen(
     preferencesController: ValryPreferencesController,
     modifier: Modifier = Modifier,
 ) {
     val prefs = preferencesController.preferences
+    val lang = ValryThemeTokens.language
+    val valryColors = ValryThemeTokens.colors
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val hazeState = rememberHazeState()
+    val backdropInput = remember(hazeState) { HazeInput.Backdrop(hazeState) }
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     val homeViewModel: HomeViewModel = hiltViewModel()
@@ -170,6 +209,7 @@ fun ValryRootScreen(
     val transactionsState by transactionsViewModel.uiState.collectAsStateWithLifecycle()
     val walletState by walletViewModel.uiState.collectAsStateWithLifecycle()
     val planningState by planningViewModel.uiState.collectAsStateWithLifecycle()
+    val transactionSheetState by transactionSheetViewModel.uiState.collectAsStateWithLifecycle()
     val settingsUpdateState by settingsViewModel.updateState.collectAsStateWithLifecycle()
 
     val tabs = ValryTab.entries
@@ -190,7 +230,18 @@ fun ValryRootScreen(
         }
     }
 
+    var isTxSpeedDialExpanded by remember { mutableStateOf(false) }
+
     var showTransactionSheet by remember { mutableStateOf(false) }
+    var activeTxPicker by remember { mutableStateOf<TransactionPickerModal?>(null) }
+    var lastTxPicker by remember { mutableStateOf<TransactionPickerModal?>(null) }
+    if (activeTxPicker != null) {
+        lastTxPicker = activeTxPicker
+    }
+    var txPickerOriginBounds by remember { mutableStateOf<Rect?>(null) }
+    var txPickerOriginColor by remember { mutableStateOf(Color.Unspecified) }
+    var txPickerProgress by remember { mutableFloatStateOf(0f) }
+
     var categoryEditorRequest by remember { mutableStateOf<CategoryEditorRequest?>(null) }
     var lastCategoryEditorRequest by remember { mutableStateOf<CategoryEditorRequest?>(null) }
     if (categoryEditorRequest != null) {
@@ -216,9 +267,11 @@ fun ValryRootScreen(
     }
 
     var showCategoryManagerSheet by remember { mutableStateOf(false) }
-    var showProfileSheet by remember { mutableStateOf(false) }
-    var showAppUpdateSheet by remember { mutableStateOf(false) }
-    var showChangelogSheet by remember { mutableStateOf(false) }
+    var activeSettingsModal by remember { mutableStateOf<SettingsModalSheet?>(null) }
+    var lastSettingsModal by remember { mutableStateOf<SettingsModalSheet?>(null) }
+    if (activeSettingsModal != null) {
+        lastSettingsModal = activeSettingsModal
+    }
 
     var activeTransactionModal by remember { mutableStateOf<TransactionModalSheet?>(null) }
     var lastTransactionModal by remember { mutableStateOf<TransactionModalSheet?>(null) }
@@ -261,6 +314,7 @@ fun ValryRootScreen(
     var tertiarySheetProgress by remember { mutableFloatStateOf(0f) }
 
     val sheetSurfaceColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val primaryFabOriginColor = MaterialTheme.colorScheme.primaryContainer
     val primaryCtaColor = MaterialTheme.colorScheme.primary
     val tonalCtaColor = MaterialTheme.colorScheme.secondaryContainer
     val rowOriginColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -268,17 +322,26 @@ fun ValryRootScreen(
     val chipOriginColor = MaterialTheme.colorScheme.secondaryContainer
 
     val anySheetOpen = showTransactionSheet ||
+        activeTxPicker != null ||
         categoryEditorRequest != null ||
         walletEditorRequest != null ||
         walletTransferRequest != null ||
         planningSheetRequest != null ||
         activeTransactionModal != null ||
         showCategoryManagerSheet ||
-        showProfileSheet ||
-        showAppUpdateSheet ||
-        showChangelogSheet
+        activeSettingsModal != null
 
-    BackHandler(enabled = !anySheetOpen && selectedTab != ValryTab.HOME) {
+    LaunchedEffect(selectedTab, anySheetOpen) {
+        if (selectedTab !in setOf(ValryTab.HOME, ValryTab.TRANSACTIONS) || anySheetOpen) {
+            isTxSpeedDialExpanded = false
+        }
+    }
+
+    BackHandler(enabled = !anySheetOpen && isTxSpeedDialExpanded) {
+        isTxSpeedDialExpanded = false
+    }
+
+    BackHandler(enabled = !anySheetOpen && !isTxSpeedDialExpanded && selectedTab != ValryTab.HOME) {
         selectedTab = ValryTab.HOME
     }
 
@@ -286,8 +349,8 @@ fun ValryRootScreen(
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             val result = snackbarHostState.showSnackbar(
-                message = "Transaksi dihapus",
-                actionLabel = "Urungkan",
+                message = lang.pick("Transaksi dihapus", "Transaction deleted"),
+                actionLabel = lang.pick("Urungkan", "Undo"),
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -306,28 +369,35 @@ fun ValryRootScreen(
         }
     }
 
-    fun openQuickAddFromFab() {
-        transactionSheetViewModel.startNew()
-        transactionOriginBounds = contextualFabBounds.rect
-        transactionOriginColor = primaryCtaColor
-        transactionOriginCorner = 22.dp
-        transactionOriginIsFab = true
+    fun openQuickAddFromSpeedDial(
+        type: TransactionType,
+        originBounds: Rect?,
+        originColor: Color,
+    ) {
+        isTxSpeedDialExpanded = false
+        transactionSheetViewModel.startNew(defaultType = type)
+        transactionOriginBounds = originBounds ?: contextualFabBounds.rect
+        transactionOriginColor = originColor
+        transactionOriginCorner = 20.dp
+        transactionOriginIsFab = false
         showTransactionSheet = true
     }
 
     fun openQuickAddFromCta(originBounds: Rect?) {
+        isTxSpeedDialExpanded = false
         transactionSheetViewModel.startNew()
         transactionOriginBounds = originBounds ?: contextualFabBounds.rect
-        transactionOriginColor = primaryCtaColor
+        transactionOriginColor = if (originBounds != null) primaryCtaColor else primaryFabOriginColor
         transactionOriginCorner = 22.dp
         transactionOriginIsFab = (originBounds == null)
         showTransactionSheet = true
     }
 
     fun openEditTransaction(transaction: Transaction, originBounds: Rect?) {
+        isTxSpeedDialExpanded = false
         transactionSheetViewModel.startEdit(transaction)
         transactionOriginBounds = originBounds ?: contextualFabBounds.rect
-        transactionOriginColor = if (originBounds != null) rowOriginColor else primaryCtaColor
+        transactionOriginColor = if (originBounds != null) rowOriginColor else primaryFabOriginColor
         transactionOriginCorner = 22.dp
         transactionOriginIsFab = false
         showTransactionSheet = true
@@ -335,7 +405,7 @@ fun ValryRootScreen(
 
     fun openWalletEditor(wallet: Wallet?, originBounds: Rect?, fromFab: Boolean = false) {
         secondaryOriginBounds = originBounds ?: contextualFabBounds.rect
-        secondaryOriginColor = if (fromFab) primaryCtaColor else rowOriginColor
+        secondaryOriginColor = if (fromFab) primaryFabOriginColor else rowOriginColor
         secondaryOriginCorner = 22.dp
         walletEditorRequest = WalletEditorRequest(editingWallet = wallet)
     }
@@ -349,9 +419,16 @@ fun ValryRootScreen(
 
     fun openPlanningSheet(request: PlanningSheetRequest, originBounds: Rect?, fromFab: Boolean = false) {
         secondaryOriginBounds = originBounds ?: contextualFabBounds.rect
-        secondaryOriginColor = if (fromFab) primaryCtaColor else rowOriginColor
+        secondaryOriginColor = if (fromFab) primaryFabOriginColor else rowOriginColor
         secondaryOriginCorner = 22.dp
         planningSheetRequest = request
+    }
+
+    fun openSettingsSheet(mode: SettingsModalSheet, originBounds: Rect?) {
+        secondaryOriginBounds = originBounds
+        secondaryOriginColor = rowOriginColor
+        secondaryOriginCorner = 24.dp
+        activeSettingsModal = mode
     }
 
     fun openTransactionModal(
@@ -369,7 +446,9 @@ fun ValryRootScreen(
 
     fun handleContextualFabClick() {
         when (selectedTab) {
-            ValryTab.HOME, ValryTab.TRANSACTIONS -> openQuickAddFromFab()
+            ValryTab.HOME, ValryTab.TRANSACTIONS -> {
+                isTxSpeedDialExpanded = !isTxSpeedDialExpanded
+            }
             ValryTab.WALLETS -> openWalletEditor(wallet = null, originBounds = contextualFabBounds.rect, fromFab = true)
             ValryTab.PLANNING -> {
                 val request = when (planningState.selectedSection) {
@@ -389,8 +468,9 @@ fun ValryRootScreen(
 
     val fabConfig = rememberDockFabConfig(
         selectedTab = selectedTab,
-        planningActionLabel = planningState.activeActionLabel,
+        planningActionLabel = planningState.selectedSection.localizedActionLabel(lang),
         isSheetExpanded = showTransactionSheet || walletEditorRequest != null || planningSheetRequest != null,
+        isSpeedDialExpanded = isTxSpeedDialExpanded,
     )
 
     Box(
@@ -407,6 +487,7 @@ fun ValryRootScreen(
                     if (animationsEnabled) {
                         val topSheetProgress = maxOf(
                             transactionSheetProgress,
+                            txPickerProgress,
                             categorySheetProgress,
                             secondarySheetProgress,
                             tertiarySheetProgress,
@@ -555,12 +636,10 @@ fun ValryRootScreen(
                     ValryTab.SETTINGS -> SettingsScreen(
                         viewModel = settingsViewModel,
                         preferencesController = preferencesController,
-                        onOpenProfileEditor = { bounds ->
-                            secondaryOriginBounds = bounds
-                            secondaryOriginColor = rowOriginColor
-                            secondaryOriginCorner = 24.dp
-                            showProfileSheet = true
-                        },
+                        onOpenProfileEditor = { bounds -> openSettingsSheet(SettingsModalSheet.PROFILE, bounds) },
+                        onOpenThemeSettings = { bounds -> openSettingsSheet(SettingsModalSheet.THEME, bounds) },
+                        onOpenGlassSettings = { bounds -> openSettingsSheet(SettingsModalSheet.LIQUID_GLASS, bounds) },
+                        onOpenLanguageSettings = { bounds -> openSettingsSheet(SettingsModalSheet.LANGUAGE, bounds) },
                         onOpenCategories = { bounds ->
                             secondaryOriginBounds = bounds
                             secondaryOriginColor = rowOriginColor
@@ -568,23 +647,31 @@ fun ValryRootScreen(
                             showCategoryManagerSheet = true
                         },
                         onOpenAppUpdate = { bounds ->
-                            secondaryOriginBounds = bounds
-                            secondaryOriginColor = rowOriginColor
-                            secondaryOriginCorner = 24.dp
                             settingsViewModel.onUpdateSheetOpened()
-                            showAppUpdateSheet = true
+                            openSettingsSheet(SettingsModalSheet.APP_UPDATE, bounds)
                         },
-                        onOpenChangelog = { bounds ->
-                            secondaryOriginBounds = bounds
-                            secondaryOriginColor = rowOriginColor
-                            secondaryOriginCorner = 24.dp
-                            showChangelogSheet = true
-                        },
+                        onOpenChangelog = { bounds -> openSettingsSheet(SettingsModalSheet.CHANGELOG, bounds) },
                         onShowMessage = ::showInfoSnackbar,
                         modifier = pageModifier,
                     )
                 }
             }
+        }
+
+        val speedDialScrimAlpha by animateFloatAsState(
+            targetValue = if (isTxSpeedDialExpanded && !anySheetOpen) 0.24f else 0f,
+            animationSpec = MotionSpecs.gentleSpring(),
+            label = "speed_dial_scrim_alpha",
+        )
+        if (speedDialScrimAlpha > 0.005f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = speedDialScrimAlpha))
+                    .pointerInput(Unit) {
+                        detectTapGestures { isTxSpeedDialExpanded = false }
+                    },
+            )
         }
 
         SnackbarHost(
@@ -611,8 +698,10 @@ fun ValryRootScreen(
             hazeState = hazeState,
             selectedTab = selectedTab,
             fabConfig = fabConfig,
+            isSpeedDialExpanded = isTxSpeedDialExpanded,
             onSelectTab = { tab -> selectedTab = tab },
             onFabClick = ::handleContextualFabClick,
+            onSelectQuickTransactionType = ::openQuickAddFromSpeedDial,
             glassIntensity = prefs.glassIntensity,
             fabMorphProgress = {
                 maxOf(
@@ -626,55 +715,90 @@ fun ValryRootScreen(
 
         val currentSearchQuery = transactionsState.criteria.searchQuery
         val hasSearchQuery = currentSearchQuery.isNotBlank()
-        val floatingSearchColor = if (hasSearchQuery) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+        val quantizedGlassIntensity = remember(prefs.glassIntensity) {
+            (prefs.glassIntensity.coerceIn(0f, 1f) * 100f).roundToInt() / 100f
         }
+        val searchGlassSpec = remember(quantizedGlassIntensity, valryColors.isDark) {
+            resolveActionGlassSpec(intensity = quantizedGlassIntensity, isDark = valryColors.isDark)
+        }
+        val searchPillShape = remember {
+            ContinuousRoundedCornerShape(
+                topStart = 24.dp,
+                topEnd = 24.dp,
+                bottomEnd = 24.dp,
+                bottomStart = 24.dp,
+            )
+        }
+        val searchContainerBase = when {
+            hasSearchQuery -> MaterialTheme.colorScheme.secondaryContainer
+            valryColors.isDark -> Color(0xFF14161D)
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+        val searchTintBase = when {
+            hasSearchQuery -> MaterialTheme.colorScheme.secondaryContainer
+            valryColors.isDark -> Color(0xFF101218)
+            else -> MaterialTheme.colorScheme.surfaceContainerLowest
+        }
+        val searchGlassStyle = rememberTintedLiquidGlassStyle(
+            shape = searchPillShape,
+            containerBaseColor = searchContainerBase,
+            tintBaseColor = searchTintBase,
+            spec = searchGlassSpec,
+            isDark = valryColors.isDark,
+        )
         val floatingSearchContentColor = if (hasSearchQuery) {
             MaterialTheme.colorScheme.onSecondaryContainer
         } else {
             MaterialTheme.colorScheme.onSurface
         }
+        val searchInteractionSource = remember { MutableInteractionSource() }
 
         AnimatedVisibility(
-            visible = selectedTab == ValryTab.TRANSACTIONS && isFloatingSearchVisible && !anySheetOpen,
+            visible = selectedTab == ValryTab.TRANSACTIONS &&
+                isFloatingSearchVisible &&
+                !anySheetOpen &&
+                !isTxSpeedDialExpanded,
             enter = fadeIn(MotionSpecs.gentleSpring()) +
-                slideInVertically(MotionSpecs.gentleSpring()) { it / 2 } +
-                scaleIn(initialScale = 0.9f, animationSpec = MotionSpecs.gentleSpring()),
+                slideInVertically(MotionSpecs.gentleSpring()) { it / 2 },
             exit = fadeOut(MotionSpecs.gentleSpring()) +
-                slideOutVertically(MotionSpecs.gentleSpring()) { it / 2 } +
-                scaleOut(targetScale = 0.9f, animationSpec = MotionSpecs.gentleSpring()),
+                slideOutVertically(MotionSpecs.gentleSpring()) { it / 2 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(bottom = 90.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(100.dp),
-                color = floatingSearchColor,
-                shadowElevation = 6.dp,
-                tonalElevation = 4.dp,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                ),
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 172.dp)
+                    .widthIn(max = 176.dp)
                     .height(44.dp)
                     .onGloballyPositioned { floatingSearchBounds.rect = it.boundsInRoot() }
-                    .clip(RoundedCornerShape(100.dp))
-                    .tactilePress(
-                        withHaptic = true,
+                    .hazeGlass(
+                        input = backdropInput,
+                        style = searchGlassStyle,
+                        interactionSource = searchInteractionSource,
+                        interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
+                        interactionTransformPivot = GlassTransformPivot.Pointer,
+                        interactionReducedMotionPolicy = GlassReducedMotionPolicy.System,
+                    )
+                    .clip(searchPillShape)
+                    .focusable(interactionSource = searchInteractionSource)
+                    .clickable(
+                        interactionSource = searchInteractionSource,
+                        indication = null,
                         onClick = {
                             openTransactionModal(
                                 mode = TransactionModalSheet.SEARCH,
                                 originBounds = floatingSearchBounds.rect,
-                                originColor = floatingSearchColor,
-                                originCorner = 100.dp,
+                                originColor = searchContainerBase,
+                                originCorner = 24.dp,
                             )
                         },
-                    ),
+                    )
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        contentDescription = lang.pick("Cari transaksi", "Search transactions")
+                    },
+                contentAlignment = Alignment.Center,
             ) {
                 Row(
                     modifier = Modifier.padding(
@@ -688,7 +812,7 @@ fun ValryRootScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
-                        contentDescription = "Cari transaksi",
+                        contentDescription = null,
                         tint = floatingSearchContentColor,
                         modifier = Modifier.size(18.dp),
                     )
@@ -710,7 +834,7 @@ fun ValryRootScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Hapus pencarian",
+                                contentDescription = tr("Hapus pencarian", "Clear search"),
                                 tint = floatingSearchContentColor,
                                 modifier = Modifier.size(14.dp),
                             )
@@ -724,7 +848,7 @@ fun ValryRootScreen(
             visible = showTransactionSheet,
             originBoundsInRoot = transactionOriginBounds ?: contextualFabBounds.rect,
             originContainerColor = if (transactionOriginColor == Color.Unspecified) {
-                primaryCtaColor
+                primaryFabOriginColor
             } else {
                 transactionOriginColor
             },
@@ -737,15 +861,15 @@ fun ValryRootScreen(
             AddEditTransactionSheet(
                 viewModel = transactionSheetViewModel,
                 onDismiss = { showTransactionSheet = false },
-                onOpenCreateCategory = { type, originBounds ->
-                    categoryOriginBounds = originBounds
-                    categoryOriginColor = chipOriginColor
-                    categoryOriginCorner = 14.dp
-                    categoryEditorRequest = CategoryEditorRequest(
-                        editingCategory = null,
-                        initialType = type,
-                        linkToTransactionSheet = true,
-                    )
+                onOpenCategoryPicker = { originBounds ->
+                    txPickerOriginBounds = originBounds
+                    txPickerOriginColor = chipIdleOriginColor
+                    activeTxPicker = TransactionPickerModal.CATEGORY
+                },
+                onOpenWalletPicker = { originBounds ->
+                    txPickerOriginBounds = originBounds
+                    txPickerOriginColor = chipIdleOriginColor
+                    activeTxPicker = TransactionPickerModal.WALLET
                 },
                 onTransactionDeleted = { deleted ->
                     transactionsViewModel.registerDeletedForUndo(deleted)
@@ -755,10 +879,66 @@ fun ValryRootScreen(
         }
 
         FluidMorphSheet(
+            visible = activeTxPicker != null,
+            originBoundsInRoot = txPickerOriginBounds,
+            originContainerColor = if (txPickerOriginColor == Color.Unspecified) {
+                chipIdleOriginColor
+            } else {
+                txPickerOriginColor
+            },
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = 18.dp,
+            onDismissRequest = { activeTxPicker = null },
+            onProgressChanged = { txPickerProgress = it },
+        ) {
+            when (lastTxPicker) {
+                TransactionPickerModal.CATEGORY -> {
+                    val tertiaryOriginColor = MaterialTheme.colorScheme.tertiaryContainer
+                    TransactionCategoryPickerSheet(
+                        categories = transactionSheetState.allActiveCategories,
+                        currentType = transactionSheetState.type,
+                        selectedCategoryId = transactionSheetState.selectedCategoryId,
+                        onSelectCategory = { pickedCategory ->
+                            transactionSheetViewModel.selectCategoryWithType(pickedCategory)
+                            activeTxPicker = null
+                        },
+                        onCreateCategory = { type, bounds ->
+                            activeTxPicker = null
+                            categoryOriginBounds = bounds
+                            categoryOriginColor = tertiaryOriginColor
+                            categoryOriginCorner = 100.dp
+                            categoryEditorRequest = CategoryEditorRequest(
+                                editingCategory = null,
+                                initialType = type,
+                                linkToTransactionSheet = true,
+                            )
+                        },
+                    )
+                }
+                TransactionPickerModal.WALLET -> {
+                    val walletBalances = remember(walletState.walletSummaries) {
+                        walletState.walletSummaries.associate { it.wallet.id to it.currentBalance }
+                    }
+                    TransactionWalletPickerSheet(
+                        wallets = transactionSheetState.wallets,
+                        walletBalances = walletBalances,
+                        hideBalance = prefs.hideWalletBalance,
+                        selectedWalletId = transactionSheetState.selectedWalletId,
+                        onSelectWallet = { walletId ->
+                            transactionSheetViewModel.selectWallet(walletId)
+                            activeTxPicker = null
+                        },
+                    )
+                }
+                null -> Unit
+            }
+        }
+
+        FluidMorphSheet(
             visible = walletEditorRequest != null,
             originBoundsInRoot = secondaryOriginBounds ?: contextualFabBounds.rect,
             originContainerColor = if (secondaryOriginColor == Color.Unspecified) {
-                primaryCtaColor
+                primaryFabOriginColor
             } else {
                 secondaryOriginColor
             },
@@ -781,9 +961,9 @@ fun ValryRootScreen(
                                 walletEditorRequest = null
                                 showInfoSnackbar(
                                     if (req.editingWallet == null) {
-                                        "Dompet \"$name\" ditambahkan"
+                                        lang.pick("Dompet \"$name\" ditambahkan", "Wallet \"$name\" added")
                                     } else {
-                                        "Dompet \"$name\" diperbarui"
+                                        lang.pick("Dompet \"$name\" diperbarui", "Wallet \"$name\" updated")
                                     },
                                 )
                             },
@@ -816,7 +996,12 @@ fun ValryRootScreen(
                             epochDay = epochDay,
                             onSuccess = {
                                 walletTransferRequest = null
-                                showInfoSnackbar("Transfer dari ${fromWallet.name} ke ${toWallet.name} dicatat")
+                                showInfoSnackbar(
+                                    lang.pick(
+                                        "Transfer dari ${fromWallet.name} ke ${toWallet.name} dicatat",
+                                        "Transfer from ${fromWallet.name} to ${toWallet.name} recorded",
+                                    ),
+                                )
                             },
                         )
                     },
@@ -828,7 +1013,7 @@ fun ValryRootScreen(
             visible = planningSheetRequest != null,
             originBoundsInRoot = secondaryOriginBounds ?: contextualFabBounds.rect,
             originContainerColor = if (secondaryOriginColor == Color.Unspecified) {
-                primaryCtaColor
+                primaryFabOriginColor
             } else {
                 secondaryOriginColor
             },
@@ -850,14 +1035,14 @@ fun ValryRootScreen(
                             limitAmount = limit,
                             onSaved = {
                                 planningSheetRequest = null
-                                showInfoSnackbar("Anggaran disimpan")
+                                showInfoSnackbar(lang.pick("Anggaran disimpan", "Budget saved"))
                             },
                         )
                     },
                     onDelete = { budgetId ->
                         planningViewModel.deleteBudget(budgetId)
                         planningSheetRequest = null
-                        showInfoSnackbar("Anggaran dihapus")
+                        showInfoSnackbar(lang.pick("Anggaran dihapus", "Budget deleted"))
                     },
                 )
                 is PlanningSheetRequest.Bill -> BillEditorSheet(
@@ -872,14 +1057,14 @@ fun ValryRootScreen(
                             dueEpochDay = dueEpochDay,
                             onSaved = {
                                 planningSheetRequest = null
-                                showInfoSnackbar("Tagihan disimpan")
+                                showInfoSnackbar(lang.pick("Tagihan disimpan", "Bill saved"))
                             },
                         )
                     },
                     onDelete = { billId ->
                         planningViewModel.deleteBill(billId)
                         planningSheetRequest = null
-                        showInfoSnackbar("Tagihan dihapus")
+                        showInfoSnackbar(lang.pick("Tagihan dihapus", "Bill deleted"))
                     },
                 )
                 is PlanningSheetRequest.Goal -> GoalEditorSheet(
@@ -895,14 +1080,14 @@ fun ValryRootScreen(
                             targetEpochDay = null,
                             onSaved = {
                                 planningSheetRequest = null
-                                showInfoSnackbar("Tujuan tabungan disimpan")
+                                showInfoSnackbar(lang.pick("Tujuan tabungan disimpan", "Saving goal saved"))
                             },
                         )
                     },
                     onDelete = { goalId ->
                         planningViewModel.deleteGoal(goalId)
                         planningSheetRequest = null
-                        showInfoSnackbar("Tujuan dihapus")
+                        showInfoSnackbar(lang.pick("Tujuan dihapus", "Goal deleted"))
                     },
                 )
                 is PlanningSheetRequest.Deposit -> GoalDepositSheet(
@@ -913,7 +1098,12 @@ fun ValryRootScreen(
                             amount = added,
                             onSuccess = {
                                 planningSheetRequest = null
-                                showInfoSnackbar("Dana ditambahkan ke \"${req.goal.title}\"")
+                                showInfoSnackbar(
+                                    lang.pick(
+                                        "Dana ditambahkan ke \"${req.goal.title}\"",
+                                        "Added deposit to \"${req.goal.title}\"",
+                                    ),
+                                )
                             },
                         )
                     },
@@ -960,52 +1150,52 @@ fun ValryRootScreen(
         }
 
         FluidMorphSheet(
-            visible = showProfileSheet,
+            visible = activeSettingsModal != null,
             originBoundsInRoot = secondaryOriginBounds,
             originContainerColor = if (secondaryOriginColor == Color.Unspecified) rowOriginColor else secondaryOriginColor,
             sheetContainerColor = sheetSurfaceColor,
             originCornerRadius = secondaryOriginCorner,
-            onDismissRequest = { showProfileSheet = false },
+            onDismissRequest = { activeSettingsModal = null },
             onProgressChanged = { secondarySheetProgress = it },
         ) {
-            ProfileEditorSheet(
-                currentDisplayName = prefs.displayName,
-                onSaveDisplayName = { newName ->
-                    preferencesController.onUpdateDisplayName(newName)
-                    showProfileSheet = false
-                    showInfoSnackbar("Profil lokal diperbarui")
-                },
-            )
-        }
-
-        FluidMorphSheet(
-            visible = showChangelogSheet,
-            originBoundsInRoot = secondaryOriginBounds,
-            originContainerColor = if (secondaryOriginColor == Color.Unspecified) rowOriginColor else secondaryOriginColor,
-            sheetContainerColor = sheetSurfaceColor,
-            originCornerRadius = secondaryOriginCorner,
-            onDismissRequest = { showChangelogSheet = false },
-            onProgressChanged = { secondarySheetProgress = it },
-        ) {
-            ChangelogSheet(onClose = { showChangelogSheet = false })
-        }
-
-        FluidMorphSheet(
-            visible = showAppUpdateSheet,
-            originBoundsInRoot = secondaryOriginBounds,
-            originContainerColor = if (secondaryOriginColor == Color.Unspecified) rowOriginColor else secondaryOriginColor,
-            sheetContainerColor = sheetSurfaceColor,
-            originCornerRadius = secondaryOriginCorner,
-            onDismissRequest = { showAppUpdateSheet = false },
-            onProgressChanged = { secondarySheetProgress = it },
-        ) {
-            AppUpdateSheet(
-                state = settingsUpdateState,
-                onCheckUpdates = settingsViewModel::checkForUpdates,
-                onDownloadUpdate = settingsViewModel::downloadUpdate,
-                onCancelDownload = settingsViewModel::cancelDownload,
-                onClose = { showAppUpdateSheet = false },
-            )
+            when (lastSettingsModal) {
+                SettingsModalSheet.PROFILE -> ProfileEditorSheet(
+                    currentDisplayName = prefs.displayName,
+                    onSaveDisplayName = { newName ->
+                        preferencesController.onUpdateDisplayName(newName)
+                        activeSettingsModal = null
+                        showInfoSnackbar(lang.pick("Profil lokal diperbarui", "Local profile updated"))
+                    },
+                )
+                SettingsModalSheet.THEME -> ThemeSettingsSheet(
+                    preferencesController = preferencesController,
+                    onShowMessage = ::showInfoSnackbar,
+                    onClose = { activeSettingsModal = null },
+                )
+                SettingsModalSheet.LIQUID_GLASS -> LiquidGlassSettingsSheet(
+                    glassIntensity = prefs.glassIntensity,
+                    onUpdateGlassIntensity = preferencesController.onUpdateGlassIntensity,
+                    onClose = { activeSettingsModal = null },
+                )
+                SettingsModalSheet.LANGUAGE -> LanguageSettingsSheet(
+                    currentLanguage = prefs.language,
+                    onSelectLanguage = { selectedLang ->
+                        preferencesController.onSelectLanguage(selectedLang)
+                    },
+                    onClose = { activeSettingsModal = null },
+                )
+                SettingsModalSheet.APP_UPDATE -> AppUpdateSheet(
+                    state = settingsUpdateState,
+                    onCheckUpdates = settingsViewModel::checkForUpdates,
+                    onDownloadUpdate = settingsViewModel::downloadUpdate,
+                    onCancelDownload = settingsViewModel::cancelDownload,
+                    onClose = { activeSettingsModal = null },
+                )
+                SettingsModalSheet.CHANGELOG -> ChangelogSheet(
+                    onClose = { activeSettingsModal = null },
+                )
+                null -> Unit
+            }
         }
 
         FluidMorphSheet(

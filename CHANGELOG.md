@@ -2,6 +2,18 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.5.0] - 2026-12-17
+
+### Added
+- **Bilingual Localization (`Bahasa Indonesia` & `English`)**: Added live language switching in `Pengaturan > Bahasa` (`ValryLanguage`, `ValryStrings.kt`, `Theme.kt`) covering all 5 tabs, modals, greetings, relative day headers, date pickers, bilingual search matching in `TransactionFilterEngine`, and non-destructive English display aliases for default categories and wallets.
+- **Morphing Speed-Dial Add-Transaction FAB (`GlassBottomDock` & `ValryRootScreen`)**: Tapping `+` on `Beranda` or `Transaksi` now rotates and morphs the primary Glass FAB (`22dp` to `28dp` corner, `135 deg` rotation) and springs two staggered Glass child FABs (`Pemasukan` / `Income` emerald and `Pengeluaran` / `Expense` coral) above a soft scrim, opening `AddEditTransactionSheet` with the selected transaction type pre-filled.
+- **Compact Category & Wallet Picker Sheets (`AddEditTransactionSheet` & `TransactionPickerSheets`)**: Replaced horizontal scrolling category and wallet chip rows with a single 2-column selector row (`Kategori` & `Dompet`) that opens dedicated `FluidMorphSheet` pickers with Expense/Income grouping (plus `"+ Baru"` quick creation) and live wallet balances so the main entry form fits comfortably on one screen.
+
+### Changed
+- **Red Expense Nominal Parity (`DailyTransactionSection` & `AddEditTransactionSheet`)**: Daily expense group headers, expense ledger nominals, and active Expense displays now render in desaturated Coral-Clay `ValryThemeTokens.colors.negative` (`#AE362C` light / `#F2B2AA` dark), matching `positive` green income nominals.
+- **Accent-Tinted Liquid Glass Floating Controls**: Upgraded floating action buttons (`Add Transaksi`, `Add Dompet`, `Add Perencanaan`, Speed-Dial children, and the `Transaksi` floating `Search` pill) to official Haze `2.2.0` `.hazeGlass(...)` synced live with `Efek Liquid Glass` intensity while keeping inline cards and bottom sheets solid Material 3 tonal surfaces.
+- **Grouped Settings Screen (`SettingsScreen` & `SettingsSheets`)**: Consolidated Preferences into clean connected rows (`Tema & Warna`, `Efek Liquid Glass`, `Bahasa`, `Kelola Kategori`, `Ekspor Transaksi ke CSV`, `Periksa Pembaruan`, `Catatan Rilis`) that open focused bottom sheets.
+
 ## [v1.4.3] - 2026-12-17
 
 ### Fixed

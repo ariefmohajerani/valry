@@ -64,6 +64,8 @@ import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.domain.model.CategorySpendSlice
 import com.valry.app.domain.model.TransactionType
@@ -88,6 +90,7 @@ fun CategoryBreakdownCard(
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
+    val lang = ValryThemeTokens.language
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
 
@@ -146,15 +149,15 @@ fun CategoryBreakdownCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (focusType == TransactionType.EXPENSE) {
-                            "Distribusi per Kategori"
+                            tr("Distribusi per Kategori", "Spending by Category")
                         } else {
-                            "Sumber Pemasukan"
+                            tr("Sumber Pemasukan", "Income Sources")
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Ketuk ring atau kategori untuk filter",
+                        text = tr("Ketuk ring atau kategori untuk filter", "Tap ring or category to filter"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -195,7 +198,7 @@ fun CategoryBreakdownCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "Belum ada data kategori di periode ini",
+                        text = tr("Belum ada data kategori di periode ini", "No category data in this period yet"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -331,7 +334,7 @@ fun CategoryBreakdownCard(
                                 if (activeSlice != null) {
                                     val pct = (activeSlice.percentage * 100f).roundToInt()
                                     Text(
-                                        text = activeSlice.category.name,
+                                        text = activeSlice.category.localizedName(lang),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -362,7 +365,7 @@ fun CategoryBreakdownCard(
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
-                                        text = "${slices.size} kategori",
+                                        text = tr("${slices.size} kategori", "${slices.size} categories"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -406,6 +409,7 @@ private fun CategorySliceRow(
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
+    val lang = ValryThemeTokens.language
     val colorToken = CategoryCatalog.colorFor(slice.category.colorKey)
     val accent = colorToken.accent(valryColors.isDark)
     val container = colorToken.container(valryColors.isDark)
@@ -467,14 +471,17 @@ private fun CategorySliceRow(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = slice.category.name,
+                        text = slice.category.localizedName(lang),
                         style = MaterialTheme.typography.titleSmall,
                         color = titleColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${slice.transactionCount} transaksi · $pct%",
+                        text = tr(
+                            "${slice.transactionCount} transaksi · $pct%",
+                            "${slice.transactionCount} entries · $pct%",
+                        ),
                         style = numericType.labelMetric,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -1,5 +1,6 @@
 package com.valry.app.core.util
 
+import com.valry.app.core.i18n.ValryLanguage
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -7,41 +8,73 @@ import java.util.Locale
 
 object DateRangeHelper {
     private val indonesianLocale = Locale.forLanguageTag("id-ID")
-    private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", indonesianLocale)
-    private val shortMonthYearFormatter = DateTimeFormatter.ofPattern("MMM yyyy", indonesianLocale)
-    private val shortDateFormatter = DateTimeFormatter.ofPattern("d MMM", indonesianLocale)
-    private val fullDayDateFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", indonesianLocale)
-    private val fullMonthDayFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", indonesianLocale)
+    private val englishLocale = Locale.forLanguageTag("en-US")
 
-    fun formatMonthYear(yearMonth: YearMonth): String {
-        val raw = yearMonth.format(monthYearFormatter)
-        return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(indonesianLocale) else it.toString() }
+    private val idMonthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", indonesianLocale)
+    private val idShortMonthYearFormatter = DateTimeFormatter.ofPattern("MMM yyyy", indonesianLocale)
+    private val idShortDateFormatter = DateTimeFormatter.ofPattern("d MMM", indonesianLocale)
+    private val idFullDayDateFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", indonesianLocale)
+    private val idFullMonthDayFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", indonesianLocale)
+
+    private val enMonthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", englishLocale)
+    private val enShortMonthYearFormatter = DateTimeFormatter.ofPattern("MMM yyyy", englishLocale)
+    private val enShortDateFormatter = DateTimeFormatter.ofPattern("MMM d", englishLocale)
+    private val enFullDayDateFormatter = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", englishLocale)
+    private val enFullMonthDayFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", englishLocale)
+
+    private fun localeFor(language: ValryLanguage): Locale =
+        if (language == ValryLanguage.ENGLISH) englishLocale else indonesianLocale
+
+    fun formatMonthYear(
+        yearMonth: YearMonth,
+        language: ValryLanguage = ValryLanguage.INDONESIAN,
+    ): String {
+        val formatter = if (language == ValryLanguage.ENGLISH) enMonthYearFormatter else idMonthYearFormatter
+        val raw = yearMonth.format(formatter)
+        val locale = localeFor(language)
+        return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
     }
 
-    fun formatShortMonthYear(yearMonth: YearMonth): String {
-        val raw = yearMonth.format(shortMonthYearFormatter)
-        return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(indonesianLocale) else it.toString() }
+    fun formatShortMonthYear(
+        yearMonth: YearMonth,
+        language: ValryLanguage = ValryLanguage.INDONESIAN,
+    ): String {
+        val formatter = if (language == ValryLanguage.ENGLISH) enShortMonthYearFormatter else idShortMonthYearFormatter
+        val raw = yearMonth.format(formatter)
+        val locale = localeFor(language)
+        return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
     }
 
-    fun formatShortDate(epochDay: Long): String {
-        return LocalDate.ofEpochDay(epochDay).format(shortDateFormatter)
+    fun formatShortDate(
+        epochDay: Long,
+        language: ValryLanguage = ValryLanguage.INDONESIAN,
+    ): String {
+        val formatter = if (language == ValryLanguage.ENGLISH) enShortDateFormatter else idShortDateFormatter
+        return LocalDate.ofEpochDay(epochDay).format(formatter)
     }
 
-    fun formatFullDate(epochDay: Long): String {
-        return LocalDate.ofEpochDay(epochDay).format(fullMonthDayFormatter)
+    fun formatFullDate(
+        epochDay: Long,
+        language: ValryLanguage = ValryLanguage.INDONESIAN,
+    ): String {
+        val formatter = if (language == ValryLanguage.ENGLISH) enFullMonthDayFormatter else idFullMonthDayFormatter
+        return LocalDate.ofEpochDay(epochDay).format(formatter)
     }
 
     fun formatRelativeDayHeader(
         epochDay: Long,
         today: LocalDate = LocalDate.now(),
+        language: ValryLanguage = ValryLanguage.INDONESIAN,
     ): String {
         val date = LocalDate.ofEpochDay(epochDay)
         return when (date) {
-            today -> "Hari Ini"
-            today.minusDays(1) -> "Kemarin"
+            today -> if (language == ValryLanguage.ENGLISH) "Today" else "Hari Ini"
+            today.minusDays(1) -> if (language == ValryLanguage.ENGLISH) "Yesterday" else "Kemarin"
             else -> {
-                val raw = date.format(fullDayDateFormatter)
-                raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(indonesianLocale) else it.toString() }
+                val formatter = if (language == ValryLanguage.ENGLISH) enFullDayDateFormatter else idFullDayDateFormatter
+                val raw = date.format(formatter)
+                val locale = localeFor(language)
+                raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
             }
         }
     }
@@ -49,12 +82,13 @@ object DateRangeHelper {
     fun formatDateChipLabel(
         epochDay: Long,
         today: LocalDate = LocalDate.now(),
+        language: ValryLanguage = ValryLanguage.INDONESIAN,
     ): String {
         val date = LocalDate.ofEpochDay(epochDay)
         return when (date) {
-            today -> "Hari Ini"
-            today.minusDays(1) -> "Kemarin"
-            else -> date.format(shortDateFormatter)
+            today -> if (language == ValryLanguage.ENGLISH) "Today" else "Hari Ini"
+            today.minusDays(1) -> if (language == ValryLanguage.ENGLISH) "Yesterday" else "Kemarin"
+            else -> formatShortDate(epochDay, language)
         }
     }
 

@@ -78,6 +78,10 @@ import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.i18n.localizedLabel
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.CategoryBudget
@@ -100,6 +104,7 @@ fun PlanningScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lang = ValryThemeTokens.language
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 148.dp
 
@@ -118,7 +123,7 @@ fun PlanningScreen(
     ) {
         item(key = "planning_header") {
             Text(
-                text = "Perencanaan",
+                text = tr("Perencanaan", "Planning"),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                 ),
@@ -158,7 +163,7 @@ fun PlanningScreen(
                         ContainedLoadingIndicator(modifier = Modifier.size(36.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Memuat perencanaan...",
+                            text = tr("Memuat perencanaan...", "Loading planning..."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -186,8 +191,11 @@ fun PlanningScreen(
                     if (state.budgetOverview.categoryBudgets.isEmpty()) {
                         item(key = "budget_empty_hint") {
                             PlanningEmptyCard(
-                                title = "Belum ada anggaran kategori",
-                                subtitle = "Ketuk Atur Anggaran di bawah untuk menentukan batas belanja bulanan atau per kategori.",
+                                title = tr("Belum ada anggaran kategori", "No category budgets yet"),
+                                subtitle = tr(
+                                    "Ketuk Atur Anggaran di bawah untuk menentukan batas belanja bulanan atau per kategori.",
+                                    "Tap Set Budget below to set monthly total or per-category spending limits.",
+                                ),
                             )
                         }
                     } else {
@@ -227,9 +235,13 @@ fun PlanningScreen(
 
                     if (state.bills.isEmpty()) {
                         item(key = "bills_empty") {
+                            val monthText = DateRangeHelper.formatMonthYear(state.selectedMonth, lang)
                             PlanningEmptyCard(
-                                title = "Belum ada jadwal tagihan",
-                                subtitle = "Catat tagihan rutin bulan ${state.selectedMonthLabel} seperti listrik, internet, atau cicilan.",
+                                title = tr("Belum ada jadwal tagihan", "No scheduled bills yet"),
+                                subtitle = tr(
+                                    "Catat tagihan rutin bulan $monthText seperti listrik, internet, atau cicilan.",
+                                    "Track recurring bills for $monthText such as electricity, internet, or installments.",
+                                ),
                             )
                         }
                     } else {
@@ -257,7 +269,12 @@ fun PlanningScreen(
                                 },
                                 onDelete = {
                                     viewModel.deleteBill(bill.id)
-                                    onShowMessage("Tagihan \"${bill.title}\" dihapus")
+                                    onShowMessage(
+                                        lang.pick(
+                                            "Tagihan \"${bill.title}\" dihapus",
+                                            "Bill \"${bill.title}\" deleted",
+                                        ),
+                                    )
                                 },
                                 modifier = Modifier.onGloballyPositioned { rowBounds.rect = it.boundsInRoot() },
                             )
@@ -273,8 +290,11 @@ fun PlanningScreen(
                     if (state.savingGoals.isEmpty()) {
                         item(key = "goals_empty") {
                             PlanningEmptyCard(
-                                title = "Belum ada tujuan tabungan",
-                                subtitle = "Buat target dana darurat, perangkat kerja, atau liburan untuk melacak progres tabunganmu.",
+                                title = tr("Belum ada tujuan tabungan", "No saving goals yet"),
+                                subtitle = tr(
+                                    "Buat target dana darurat, perangkat kerja, atau liburan untuk melacak progres tabunganmu.",
+                                    "Create targets for emergency funds, work gear, or travel to track your savings progress.",
+                                ),
                             )
                         }
                     } else {
@@ -313,6 +333,7 @@ private fun PlanningMonthCapsule(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
 ) {
+    val lang = ValryThemeTokens.language
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     Surface(
@@ -338,7 +359,7 @@ private fun PlanningMonthCapsule(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronLeft,
-                    contentDescription = "Bulan sebelumnya",
+                    contentDescription = tr("Bulan sebelumnya", "Previous month"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -372,7 +393,7 @@ private fun PlanningMonthCapsule(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = DateRangeHelper.formatMonthYear(month),
+                        text = DateRangeHelper.formatMonthYear(month, lang),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -389,7 +410,7 @@ private fun PlanningMonthCapsule(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = "Bulan berikutnya",
+                    contentDescription = tr("Bulan berikutnya", "Next month"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -402,6 +423,7 @@ private fun PlanningSectionRow(
     selectedSection: PlanningSection,
     onSelectSection: (PlanningSection) -> Unit,
 ) {
+    val lang = ValryThemeTokens.language
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -470,7 +492,7 @@ private fun PlanningSectionRow(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = section.label,
+                        text = section.localizedLabel(lang),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         ),
@@ -525,15 +547,15 @@ private fun BudgetSummaryHeroCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Ringkasan Anggaran",
+                    text = tr("Ringkasan Anggaran", "Budget Overview"),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (overview.totalBudget > 0L) {
                     val statusLabel = when {
-                        isOver -> "Melebihi batas"
-                        isWarning -> "Hampir penuh"
-                        else -> "Aman"
+                        isOver -> tr("Melebihi batas", "Over budget")
+                        isWarning -> tr("Hampir penuh", "Nearly full")
+                        else -> tr("Aman", "On track")
                     }
                     Surface(
                         shape = RoundedCornerShape(100.dp),
@@ -564,7 +586,7 @@ private fun BudgetSummaryHeroCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Sisa Anggaran",
+                    text = tr("Sisa Anggaran", "Remaining Budget"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -602,7 +624,10 @@ private fun BudgetSummaryHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "Digunakan: ${CurrencyFormatter.formatRupiah(overview.totalSpent)}",
+                    text = tr(
+                        "Digunakan: ${CurrencyFormatter.formatRupiah(overview.totalSpent)}",
+                        "Spent: ${CurrencyFormatter.formatRupiah(overview.totalSpent)}",
+                    ),
                     style = numericType.labelMetric,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -624,6 +649,7 @@ private fun CategoryBudgetCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val lang = ValryThemeTokens.language
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
     val category = item.category ?: return
@@ -676,7 +702,7 @@ private fun CategoryBudgetCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = category.name,
+                        text = category.localizedName(lang),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -684,9 +710,15 @@ private fun CategoryBudgetCard(
                     )
                     Text(
                         text = if (isOver) {
-                            "Melebihi ${CurrencyFormatter.formatRupiah(-item.remainingAmount)}"
+                            tr(
+                                "Melebihi ${CurrencyFormatter.formatRupiah(-item.remainingAmount)}",
+                                "Over by ${CurrencyFormatter.formatRupiah(-item.remainingAmount)}",
+                            )
                         } else {
-                            "Tersisa ${CurrencyFormatter.formatRupiah(item.remainingAmount)}"
+                            tr(
+                                "Tersisa ${CurrencyFormatter.formatRupiah(item.remainingAmount)}",
+                                "Left ${CurrencyFormatter.formatRupiah(item.remainingAmount)}",
+                            )
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isOver) valryColors.negative else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -725,7 +757,10 @@ private fun CategoryBudgetCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "Batas ${CurrencyFormatter.formatRupiah(item.limitAmount)}",
+                    text = tr(
+                        "Batas ${CurrencyFormatter.formatRupiah(item.limitAmount)}",
+                        "Limit ${CurrencyFormatter.formatRupiah(item.limitAmount)}",
+                    ),
                     style = numericType.labelMetric,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -754,7 +789,7 @@ private fun BillsSummaryCard(bills: List<PlannedBill>) {
         ) {
             Column {
                 Text(
-                    text = "Belum Dibayar",
+                    text = tr("Belum Dibayar", "Unpaid"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -767,7 +802,7 @@ private fun BillsSummaryCard(bills: List<PlannedBill>) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "Sudah Lunas",
+                    text = tr("Sudah Lunas", "Paid"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -791,6 +826,7 @@ private fun PlannedBillRowCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val lang = ValryThemeTokens.language
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
     val colorToken = CategoryCatalog.colorFor(bill.category.colorKey)
@@ -838,9 +874,16 @@ private fun PlannedBillRowCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val dueText = "Jatuh tempo ${DateRangeHelper.formatFullDate(bill.dueEpochDay)}"
+                    val dueText = tr(
+                        "Jatuh tempo ${DateRangeHelper.formatFullDate(bill.dueEpochDay, lang)}",
+                        "Due ${DateRangeHelper.formatFullDate(bill.dueEpochDay, lang)}",
+                    )
                     Text(
-                        text = if (isOverdue) "$dueText · Terlewat" else dueText,
+                        text = if (isOverdue) {
+                            tr("$dueText · Terlewat", "$dueText · Overdue")
+                        } else {
+                            dueText
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isOverdue) valryColors.negative else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -870,7 +913,7 @@ private fun PlannedBillRowCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (bill.isPaid) "Lunas" else "Tandai Lunas",
+                        text = if (bill.isPaid) tr("Lunas", "Paid") else tr("Tandai Lunas", "Mark Paid"),
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
@@ -878,7 +921,7 @@ private fun PlannedBillRowCard(
                 IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Hapus tagihan ${bill.title}",
+                        contentDescription = tr("Hapus tagihan ${bill.title}", "Delete bill ${bill.title}"),
                         tint = valryColors.negative,
                     )
                 }
@@ -907,7 +950,7 @@ private fun GoalsSummaryCard(goals: List<SavingGoal>) {
         ) {
             Column {
                 Text(
-                    text = "Dana Terkumpul",
+                    text = tr("Dana Terkumpul", "Saved"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -920,7 +963,7 @@ private fun GoalsSummaryCard(goals: List<SavingGoal>) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "Total Target",
+                    text = tr("Total Target", "Target Total"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -998,9 +1041,12 @@ private fun SavingGoalCard(
                     )
                     Text(
                         text = if (isReached) {
-                            "Target tercapai"
+                            tr("Target tercapai", "Goal reached")
                         } else {
-                            "Kurang ${CurrencyFormatter.formatRupiah(goal.remainingAmount)}"
+                            tr(
+                                "Kurang ${CurrencyFormatter.formatRupiah(goal.remainingAmount)}",
+                                "${CurrencyFormatter.formatRupiah(goal.remainingAmount)} left",
+                            )
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isReached) valryColors.positive else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1052,7 +1098,7 @@ private fun SavingGoalCard(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Tambah Dana", style = MaterialTheme.typography.labelMedium)
+                    Text(tr("Tambah Dana", "Add Funds"), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

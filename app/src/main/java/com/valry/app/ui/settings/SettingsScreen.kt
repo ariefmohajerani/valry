@@ -30,27 +30,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,7 +66,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.BuildConfig
-import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
@@ -80,21 +73,26 @@ import com.valry.app.core.designsystem.theme.ValryAccentSeed
 import com.valry.app.core.designsystem.theme.ValryPreferencesController
 import com.valry.app.core.designsystem.theme.ValryThemeMode
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.i18n.localizedLabel
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.GreetingHelper
 import com.valry.app.domain.update.AppVersionHelper
 import java.time.LocalDate
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     preferencesController: ValryPreferencesController,
     onOpenProfileEditor: (Rect?) -> Unit,
+    onOpenThemeSettings: (Rect?) -> Unit,
+    onOpenGlassSettings: (Rect?) -> Unit,
+    onOpenLanguageSettings: (Rect?) -> Unit,
     onOpenCategories: (Rect?) -> Unit,
     onOpenAppUpdate: (Rect?) -> Unit,
     onOpenChangelog: (Rect?) -> Unit,
@@ -102,6 +100,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val prefs = preferencesController.preferences
+    val lang = ValryThemeTokens.language
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -128,9 +127,9 @@ fun SettingsScreen(
                 }
                 onShowMessage(
                     if (ok) {
-                        "Transaksi berhasil diekspor ke CSV"
+                        lang.pick("Transaksi berhasil diekspor ke CSV", "Transactions exported to CSV")
                     } else {
-                        "Gagal menyimpan berkas CSV"
+                        lang.pick("Gagal menyimpan berkas CSV", "Failed to save CSV file")
                     },
                 )
             }
@@ -138,6 +137,9 @@ fun SettingsScreen(
     }
 
     val profileBounds = remember { BoundsHolder() }
+    val themeBounds = remember { BoundsHolder() }
+    val glassBounds = remember { BoundsHolder() }
+    val languageBounds = remember { BoundsHolder() }
     val categoryBounds = remember { BoundsHolder() }
     val updateBounds = remember { BoundsHolder() }
     val changelogBounds = remember { BoundsHolder() }
@@ -157,7 +159,7 @@ fun SettingsScreen(
     ) {
         item(key = "settings_header") {
             Text(
-                text = "Pengaturan",
+                text = tr("Pengaturan", "Settings"),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                 ),
@@ -168,7 +170,7 @@ fun SettingsScreen(
         item(key = "section_account") {
             val initial = remember(prefs.displayName) { GreetingHelper.avatarInitial(prefs.displayName) }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsSectionHeader("Akun")
+                SettingsSectionHeader(tr("Akun", "Account"))
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -210,19 +212,22 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = prefs.displayName.ifBlank { "Pengguna Valry" },
+                                text = prefs.displayName.ifBlank { tr("Pengguna Valry", "Valry User") },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Profil lokal · Sinkronisasi akun segera hadir",
+                                text = tr(
+                                    "Profil lokal · Sinkronisasi akun segera hadir",
+                                    "Local profile · Cloud sync coming soon",
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "Ubah nama tampilan",
+                            contentDescription = tr("Ubah nama tampilan", "Edit display name"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -230,269 +235,84 @@ fun SettingsScreen(
             }
         }
 
-        item(key = "section_appearance") {
+        item(key = "section_appearance_preferences") {
+            val themeAccentName = if (prefs.dynamicColorEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                "Dynamic Color"
+            } else {
+                prefs.accentSeed.label
+            }
+            val swatchPreviewColor = if (prefs.dynamicColorEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MaterialTheme.colorScheme.primary
+            } else if (isDark) {
+                prefs.accentSeed.previewDark
+            } else {
+                prefs.accentSeed.previewLight
+            }
+
+            val glassPercent = (prefs.glassIntensity * 100f).roundToInt().coerceIn(0, 100)
+            val glassModeShort = when {
+                prefs.glassIntensity < 0.35f -> "Frosted"
+                prefs.glassIntensity <= 0.70f -> tr("Seimbang", "Balanced")
+                else -> "Crystal"
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsSectionHeader("Tampilan dan tema")
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                SettingsIconBadge(
-                                    icon = Icons.Rounded.Brightness6,
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Mode Aplikasi",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = prefs.themeMode.label,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-
-                            ExpressiveSegmentedControl(
-                                items = ValryThemeMode.entries,
-                                selectedItem = prefs.themeMode,
-                                onItemSelected = preferencesController.onSelectThemeMode,
-                                label = { it.label },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                SettingsIconBadge(
-                                    icon = Icons.Rounded.Palette,
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                    iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Dynamic Color",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = "Ambil warna dari wallpaper (Android 12+)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Switch(
-                                    checked = prefs.dynamicColorEnabled,
-                                    onCheckedChange = { next ->
-                                        preferencesController.onToggleDynamicColor(next)
-                                        onShowMessage(
-                                            if (next) {
-                                                "Dynamic Color diaktifkan"
-                                            } else {
-                                                "Menggunakan palet ${prefs.accentSeed.label}"
-                                            },
-                                        )
-                                    },
-                                )
-                            }
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                SettingsIconBadge(
-                                    icon = Icons.Rounded.ColorLens,
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Accent Color",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = if (prefs.dynamicColorEnabled) {
-                                            "Ketuk warna untuk memakai palet Valry"
-                                        } else {
-                                            "Aktif: ${prefs.accentSeed.label}"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-
-                            AccentSeedPickerRow(
-                                selectedSeed = prefs.accentSeed,
-                                dynamicColorActive = prefs.dynamicColorEnabled,
-                                isDark = isDark,
-                                onSelectSeed = { seed ->
-                                    if (prefs.dynamicColorEnabled) {
-                                        preferencesController.onToggleDynamicColor(false)
-                                    }
-                                    preferencesController.onSelectAccentSeed(seed)
-                                    onShowMessage("Palet ${seed.label} diterapkan")
-                                },
-                            )
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val glassPercent = (prefs.glassIntensity * 100f).roundToInt().coerceIn(0, 100)
-                            val glassModeLabel = when {
-                                prefs.glassIntensity < 0.35f -> "Frosted halus · Blur pekat"
-                                prefs.glassIntensity <= 0.70f -> "Seimbang · Refraksi lembut"
-                                else -> "Crystal Liquid · Refraksi & kilau tajam"
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                SettingsIconBadge(
-                                    icon = Icons.Rounded.WaterDrop,
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Efek Liquid Glass",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = glassModeLabel,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Text(
-                                    text = "$glassPercent%",
-                                    style = ValryThemeTokens.numeric.labelMetric,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-
-                            val sliderState = rememberSliderState(
-                                value = prefs.glassIntensity,
-                            )
-                            LaunchedEffect(prefs.glassIntensity) {
-                                if (abs(sliderState.value - prefs.glassIntensity) > 0.005f) {
-                                    sliderState.value = prefs.glassIntensity
-                                }
-                            }
-                            Slider(
-                                state = sliderState,
-                                onValueChange = { next ->
-                                    sliderState.value = next
-                                    preferencesController.onUpdateGlassIntensity(next)
-                                },
+                SettingsSectionHeader(tr("Tampilan & preferensi", "Appearance & preferences"))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SettingsActionRow(
+                        icon = Icons.Rounded.ColorLens,
+                        title = tr("Tema & Warna", "Theme & Colors"),
+                        subtitle = "${prefs.themeMode.localizedLabel(lang)} · $themeAccentName",
+                        containerShape = groupedItemShape(0, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = { onOpenThemeSettings(themeBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { themeBounds.rect = it.boundsInRoot() },
+                        trailingContent = {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .semantics {
-                                        contentDescription = "Intensitas efek Liquid Glass $glassPercent persen"
-                                    },
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchPreviewColor),
                             )
-
-                            val presets = listOf(
-                                "Frosted" to 0.22f,
-                                "Seimbang" to 0.52f,
-                                "Crystal" to 0.84f,
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                presets.forEach { (presetLabel, presetValue) ->
-                                    val isActive = prefs.glassIntensity in (presetValue - 0.06f)..(presetValue + 0.06f)
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = if (isActive) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainer
-                                        },
-                                        border = if (isActive) {
-                                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
-                                        } else {
-                                            null
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 44.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .tactilePress(
-                                                withHaptic = true,
-                                                onClick = { preferencesController.onUpdateGlassIntensity(presetValue) },
-                                            )
-                                            .semantics {
-                                                role = Role.RadioButton
-                                                selected = isActive
-                                                contentDescription = "Preset Liquid Glass $presetLabel"
-                                            },
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 44.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                text = presetLabel,
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
-                                                ),
-                                                color = if (isActive) {
-                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                        },
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Rounded.WaterDrop,
+                        title = tr("Efek Liquid Glass", "Liquid Glass Effect"),
+                        subtitle = "$glassModeShort · $glassPercent%",
+                        containerShape = groupedItemShape(1, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = { onOpenGlassSettings(glassBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { glassBounds.rect = it.boundsInRoot() },
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Language,
+                        title = tr("Bahasa", "Language"),
+                        subtitle = prefs.language.nativeLabel,
+                        containerShape = groupedItemShape(2, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        onClick = { onOpenLanguageSettings(languageBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { languageBounds.rect = it.boundsInRoot() },
+                    )
                 }
             }
         }
 
         item(key = "section_data_management") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsSectionHeader("Manajemen data")
+                SettingsSectionHeader(tr("Manajemen data", "Data management"))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingsActionRow(
                         icon = Icons.Rounded.Category,
-                        title = "Kelola Kategori",
-                        subtitle = "Tambah, ubah, atau arsipkan kategori transaksi",
-                        containerShape = RoundedCornerShape(
-                            topStart = 24.dp,
-                            topEnd = 24.dp,
-                            bottomStart = 6.dp,
-                            bottomEnd = 6.dp,
+                        title = tr("Kelola Kategori", "Manage Categories"),
+                        subtitle = tr(
+                            "Tambah, ubah, atau arsipkan kategori transaksi",
+                            "Add, edit, or archive transaction categories",
                         ),
+                        containerShape = groupedItemShape(0, 2, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                         onClick = { onOpenCategories(categoryBounds.rect) },
@@ -500,18 +320,17 @@ fun SettingsScreen(
                     )
                     SettingsActionRow(
                         icon = Icons.Rounded.FileDownload,
-                        title = "Ekspor Transaksi ke CSV",
-                        subtitle = "Simpan seluruh catatan ke berkas spreadsheet",
-                        containerShape = RoundedCornerShape(
-                            topStart = 6.dp,
-                            topEnd = 6.dp,
-                            bottomStart = 24.dp,
-                            bottomEnd = 24.dp,
+                        title = tr("Ekspor Transaksi ke CSV", "Export Transactions to CSV"),
+                        subtitle = tr(
+                            "Simpan seluruh catatan ke berkas spreadsheet",
+                            "Save your ledger entries to a spreadsheet file",
                         ),
+                        containerShape = groupedItemShape(1, 2, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = {
-                            val fileName = "valry-transaksi-${LocalDate.now()}.csv"
+                            val prefix = if (lang.code == "en") "valry-transactions" else "valry-transaksi"
+                            val fileName = "$prefix-${LocalDate.now()}.csv"
                             csvLauncher.launch(fileName)
                         },
                     )
@@ -521,15 +340,27 @@ fun SettingsScreen(
 
         item(key = "section_about") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsSectionHeader("Tentang")
+                SettingsSectionHeader(tr("Tentang", "About"))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val (updateSubtitle, updateBadge) = when (val state = updateState) {
-                        AppUpdateUiState.Idle -> "Cek & pasang pembaruan langsung dari GitHub" to null
-                        AppUpdateUiState.Checking -> "Memeriksa pembaruan terbaru..." to null
-                        is AppUpdateUiState.UpToDate -> "Sudah versi terbaru (v${state.currentVersion})" to null
+                        AppUpdateUiState.Idle -> tr(
+                            "Cek & pasang pembaruan langsung dari GitHub",
+                            "Check & install updates directly from GitHub",
+                        ) to null
+                        AppUpdateUiState.Checking -> tr(
+                            "Memeriksa pembaruan terbaru...",
+                            "Checking for latest updates...",
+                        ) to null
+                        is AppUpdateUiState.UpToDate -> tr(
+                            "Sudah versi terbaru (v${state.currentVersion})",
+                            "Up to date (v${state.currentVersion})",
+                        ) to null
                         is AppUpdateUiState.UpdateAvailable -> {
                             val size = AppVersionHelper.formatFileSize(state.release.apkSizeBytes)
-                            "Versi baru ${state.release.tagName} tersedia ($size)" to "Baru"
+                            tr(
+                                "Versi baru ${state.release.tagName} tersedia ($size)",
+                                "New version ${state.release.tagName} available ($size)",
+                            ) to tr("Baru", "New")
                         }
                         is AppUpdateUiState.Downloading -> {
                             val pctText = if (state.totalBytes > 0L) {
@@ -540,22 +371,26 @@ fun SettingsScreen(
                             } else {
                                 ""
                             }
-                            "Mengunduh ${state.release.tagName}$pctText..." to null
+                            tr(
+                                "Mengunduh ${state.release.tagName}$pctText...",
+                                "Downloading ${state.release.tagName}$pctText...",
+                            ) to null
                         }
-                        is AppUpdateUiState.ReadyToInstall -> "APK ${state.release.tagName} siap dipasang" to "Siap"
-                        is AppUpdateUiState.Error -> "Gagal memeriksa pembaruan · Ketuk untuk coba lagi" to null
+                        is AppUpdateUiState.ReadyToInstall -> tr(
+                            "APK ${state.release.tagName} siap dipasang",
+                            "APK ${state.release.tagName} ready to install",
+                        ) to tr("Siap", "Ready")
+                        is AppUpdateUiState.Error -> tr(
+                            "Gagal memeriksa pembaruan · Ketuk untuk coba lagi",
+                            "Update check failed · Tap to retry",
+                        ) to null
                     }
 
                     SettingsActionRow(
                         icon = Icons.Rounded.SystemUpdate,
-                        title = "Periksa Pembaruan",
+                        title = tr("Periksa Pembaruan", "Check for Updates"),
                         subtitle = updateSubtitle,
-                        containerShape = RoundedCornerShape(
-                            topStart = 24.dp,
-                            topEnd = 24.dp,
-                            bottomStart = 6.dp,
-                            bottomEnd = 6.dp,
-                        ),
+                        containerShape = groupedItemShape(0, 2, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                         onClick = { onOpenAppUpdate(updateBounds.rect) },
@@ -565,14 +400,9 @@ fun SettingsScreen(
 
                     SettingsActionRow(
                         icon = Icons.Rounded.Description,
-                        title = "Catatan Rilis",
+                        title = tr("Catatan Rilis", "Release Notes"),
                         subtitle = "Valry v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Offline-first",
-                        containerShape = RoundedCornerShape(
-                            topStart = 6.dp,
-                            topEnd = 6.dp,
-                            bottomStart = 24.dp,
-                            bottomEnd = 24.dp,
-                        ),
+                        containerShape = groupedItemShape(1, 2, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                         onClick = { onOpenChangelog(changelogBounds.rect) },
@@ -627,10 +457,12 @@ private fun SettingsActionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     trailingBadge: String? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 64.dp)
             .tactilePress(pressedScale = 0.985f, withHaptic = true, onClick = onClick),
         shape = containerShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -673,6 +505,11 @@ private fun SettingsActionRow(
                     )
                 }
             }
+            if (trailingContent != null) {
+                Box(modifier = Modifier.padding(end = 8.dp)) {
+                    trailingContent()
+                }
+            }
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
@@ -683,13 +520,14 @@ private fun SettingsActionRow(
 }
 
 @Composable
-private fun AccentSeedPickerRow(
+internal fun AccentSeedPickerRow(
     selectedSeed: ValryAccentSeed,
     dynamicColorActive: Boolean,
     isDark: Boolean,
     onSelectSeed: (ValryAccentSeed) -> Unit,
 ) {
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val lang = ValryThemeTokens.language
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -717,7 +555,7 @@ private fun AccentSeedPickerRow(
                     .semantics {
                         role = Role.RadioButton
                         selected = isSelected
-                        contentDescription = "Aksen ${seed.label}"
+                        contentDescription = lang.pick("Aksen ${seed.label}", "Accent ${seed.label}")
                     },
                 shape = RoundedCornerShape(if (animationsEnabled) corner else 14.dp),
                 color = swatchColor,
