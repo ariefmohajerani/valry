@@ -90,6 +90,7 @@ import com.valry.app.ui.planning.GoalDepositSheet
 import com.valry.app.ui.planning.GoalEditorSheet
 import com.valry.app.ui.planning.PlanningScreen
 import com.valry.app.ui.planning.PlanningViewModel
+import com.valry.app.ui.settings.AppUpdateSheet
 import com.valry.app.ui.settings.ChangelogSheet
 import com.valry.app.ui.settings.ProfileEditorSheet
 import com.valry.app.ui.settings.SettingsScreen
@@ -168,6 +169,7 @@ fun ValryRootScreen(
     val transactionsState by transactionsViewModel.uiState.collectAsStateWithLifecycle()
     val walletState by walletViewModel.uiState.collectAsStateWithLifecycle()
     val planningState by planningViewModel.uiState.collectAsStateWithLifecycle()
+    val settingsUpdateState by settingsViewModel.updateState.collectAsStateWithLifecycle()
 
     val tabs = ValryTab.entries
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
@@ -214,6 +216,7 @@ fun ValryRootScreen(
 
     var showCategoryManagerSheet by remember { mutableStateOf(false) }
     var showProfileSheet by remember { mutableStateOf(false) }
+    var showAppUpdateSheet by remember { mutableStateOf(false) }
     var showChangelogSheet by remember { mutableStateOf(false) }
 
     var activeTransactionModal by remember { mutableStateOf<TransactionModalSheet?>(null) }
@@ -270,6 +273,7 @@ fun ValryRootScreen(
         activeTransactionModal != null ||
         showCategoryManagerSheet ||
         showProfileSheet ||
+        showAppUpdateSheet ||
         showChangelogSheet
 
     BackHandler(enabled = !anySheetOpen && selectedTab != ValryTab.HOME) {
@@ -555,6 +559,13 @@ fun ValryRootScreen(
                             secondaryOriginColor = rowOriginColor
                             secondaryOriginCorner = 24.dp
                             showCategoryManagerSheet = true
+                        },
+                        onOpenAppUpdate = { bounds ->
+                            secondaryOriginBounds = bounds
+                            secondaryOriginColor = rowOriginColor
+                            secondaryOriginCorner = 24.dp
+                            settingsViewModel.onUpdateSheetOpened()
+                            showAppUpdateSheet = true
                         },
                         onOpenChangelog = { bounds ->
                             secondaryOriginBounds = bounds
@@ -969,6 +980,24 @@ fun ValryRootScreen(
             onProgressChanged = { secondarySheetProgress = it },
         ) {
             ChangelogSheet(onClose = { showChangelogSheet = false })
+        }
+
+        FluidMorphSheet(
+            visible = showAppUpdateSheet,
+            originBoundsInRoot = secondaryOriginBounds,
+            originContainerColor = if (secondaryOriginColor == Color.Unspecified) rowOriginColor else secondaryOriginColor,
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = secondaryOriginCorner,
+            onDismissRequest = { showAppUpdateSheet = false },
+            onProgressChanged = { secondarySheetProgress = it },
+        ) {
+            AppUpdateSheet(
+                state = settingsUpdateState,
+                onCheckUpdates = settingsViewModel::checkForUpdates,
+                onDownloadUpdate = settingsViewModel::downloadUpdate,
+                onCancelDownload = settingsViewModel::cancelDownload,
+                onClose = { showAppUpdateSheet = false },
+            )
         }
 
         FluidMorphSheet(

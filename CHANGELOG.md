@@ -2,6 +2,15 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.4.2] - 2026-12-17
+
+### Added
+- **In-App Updater in `SettingsScreen`**: Added `"Periksa Pembaruan"` under `Tentang` (`AppUpdateRepository`, `SettingsViewModel`, `AppUpdateSheet`) that queries GitHub Releases, displays release notes and file size, streams APK downloads with live progress and SHA-256 verification, guides one-time `"Install unknown apps"` permission (`ACTION_MANAGE_UNKNOWN_APP_SOURCES`), and launches Android's PackageInstaller directly via `FileProvider`.
+- **Permanent Release Signing Keystore**: Configured `signingConfigs.release` in Gradle backed by GitHub Actions Secrets (`VALRY_KEYSTORE_BASE64`, `VALRY_KEYSTORE_PASSWORD`, `VALRY_KEYSTORE_ALIAS`, `VALRY_KEYSTORE_PASSWORD`) and verified via `apksigner` in CI so every release from `v1.4.2` onwards updates cleanly in-place without uninstalling or losing Room data.
+
+### Changed
+- **Network & Manifest Permissions**: Added `INTERNET`, `REQUEST_INSTALL_PACKAGES`, and an internal cache `FileProvider` strictly for user-initiated on-demand GitHub Release updates while keeping financial data 100% offline with zero analytics or background requests.
+
 ## [v1.4.1] - 2026-12-17
 
 ### Changed

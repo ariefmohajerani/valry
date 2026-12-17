@@ -15,7 +15,7 @@
 - **Default M3 Expressive Palette (Non-Neon):**
   - Light: Warm Alabaster-Paper (`#F8F9FE`), Slate-Indigo primary (`#44538F`), Eucalyptus-Sage positive (`#1F6A47`), Coral-Clay negative (`#AE362C`), Ochre warning (`#7D560E`).
   - Dark: Warm Charcoal-Slate (`#121318`), Pastel Periwinkle primary (`#B8C4FF`), Soft Eucalyptus positive (`#97CFA9`), Soft Coral-Clay negative (`#F2B2AA`), Warm Gold warning (`#E6C27A`).
-- **Appearance Settings (`SettingsScreen`):** Theme Mode (`Sistem`, `Terang`, `Gelap`), Material You Dynamic Color (Android 12+), and 5 accent color swatches persisted in `SharedPreferences("valry_ui_prefs")`.
+- **Settings (`SettingsScreen`):** Theme Mode (`Sistem`, `Terang`, `Gelap`), Material You Dynamic Color (Android 12+), 5 accent color swatches persisted in `SharedPreferences("valry_ui_prefs")`, Category Manager, CSV Export, and on-demand `Periksa Pembaruan` in-app GitHub APK updater.
 - **WCAG AA Compliance (R-25):** Every text/container token pair across all 5 accent schemes in `Color.kt` and `CategoryCatalog.kt` is verified at `>= 4.5:1` contrast via `.agents/skills/antislop-human/contrast-check.py`.
 
 ## Android 17 M3 Expressive Shape Architecture (R-11)

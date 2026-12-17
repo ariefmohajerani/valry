@@ -26,14 +26,15 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
   - **Tagihan**: Scheduled monthly bills with one-tap `"Tandai Lunas"` logging directly into your active wallet (`BillEditorSheet`).
   - **Tujuan**: Savings goals with live progress tracking and quick contribution deposits (`GoalEditorSheet`, `GoalDepositSheet`).
 
-- **Customization, Categories & CSV Export (`SettingsScreen`)**
+- **Customization, Categories, CSV Export & In-App Updates (`SettingsScreen`)**
   - Local profile display name editor, Theme Mode (`Sistem`, `Terang`, `Gelap`), Android 12+ **Material You Dynamic Color**, and 5 WCAG-AA accent palettes (`Slate Indigo`, `Eucalyptus`, `Cobalt`, `Terracotta`, `Rose Plum`).
   - Full customizable category manager (`Kelola Kategori`) with 29 icons, 12 color tokens, and soft archiving.
   - Export all recorded transactions to a UTF-8 `.csv` spreadsheet via Android's document picker.
+  - **Periksa Pembaruan**: On-demand updater connected directly to GitHub Releases with SHA-256 verification, download progress bar, and direct `FileProvider` installer handoff.
 
-- **100% Offline and Private**
-  - Zero trackers, zero ads, and zero network permissions.
-  - All financial data is stored locally in an on-device **Room** SQLite database with non-destructive migrations (`MIGRATION_1_2`).
+- **Offline-First Storage & Privacy**
+  - Zero trackers, zero ads, and zero background telemetry. Internet access is used strictly on-demand when you check or download app updates in `Pengaturan > Periksa Pembaruan`.
+  - All financial data is stored locally on-device in **Room** SQLite with non-destructive migrations (`MIGRATION_1_2`).
 
 ---
 
@@ -65,8 +66,8 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release).
-2. Download **`valry-v1.4.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
-3. If upgrading from an older debug APK, uninstall the previous debug app if Android prompts a signature mismatch.
+2. Download **`valry-v1.4.2.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` (you can export your transactions via **Pengaturan > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards are signed with the same permanent release certificate and update in-place cleanly via **Pengaturan > Periksa Pembaruan**.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 
 ### Option 2: Build from Source

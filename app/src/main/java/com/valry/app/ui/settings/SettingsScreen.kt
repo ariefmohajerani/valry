@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -63,6 +64,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.valry.app.BuildConfig
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
@@ -72,7 +75,9 @@ import com.valry.app.core.designsystem.theme.ValryPreferencesController
 import com.valry.app.core.designsystem.theme.ValryThemeMode
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.util.GreetingHelper
+import com.valry.app.domain.update.AppVersionHelper
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,11 +88,13 @@ fun SettingsScreen(
     preferencesController: ValryPreferencesController,
     onOpenProfileEditor: (Rect?) -> Unit,
     onOpenCategories: (Rect?) -> Unit,
+    onOpenAppUpdate: (Rect?) -> Unit,
     onOpenChangelog: (Rect?) -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val prefs = preferencesController.preferences
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val systemDark = isSystemInDarkTheme()
@@ -124,6 +131,7 @@ fun SettingsScreen(
 
     val profileBounds = remember { BoundsHolder() }
     val categoryBounds = remember { BoundsHolder() }
+    val updateBounds = remember { BoundsHolder() }
     val changelogBounds = remember { BoundsHolder() }
 
     LazyColumn(
@@ -389,16 +397,63 @@ fun SettingsScreen(
         item(key = "section_about") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SettingsSectionHeader("Tentang")
-                SettingsActionRow(
-                    icon = Icons.Rounded.Description,
-                    title = "Catatan Rilis",
-                    subtitle = "Valry v1.4.1 (Build 7) · Offline-first",
-                    containerShape = RoundedCornerShape(24.dp),
-                    iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    onClick = { onOpenChangelog(changelogBounds.rect) },
-                    modifier = Modifier.onGloballyPositioned { changelogBounds.rect = it.boundsInRoot() },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val (updateSubtitle, updateBadge) = when (val state = updateState) {
+                        AppUpdateUiState.Idle -> "Cek & pasang pembaruan langsung dari GitHub" to null
+                        AppUpdateUiState.Checking -> "Memeriksa pembaruan terbaru..." to null
+                        is AppUpdateUiState.UpToDate -> "Sudah versi terbaru (v${state.currentVersion})" to null
+                        is AppUpdateUiState.UpdateAvailable -> {
+                            val size = AppVersionHelper.formatFileSize(state.release.apkSizeBytes)
+                            "Versi baru ${state.release.tagName} tersedia ($size)" to "Baru"
+                        }
+                        is AppUpdateUiState.Downloading -> {
+                            val pctText = if (state.totalBytes > 0L) {
+                                val pct = ((state.downloadedBytes.toDouble() / state.totalBytes) * 100.0)
+                                    .roundToInt()
+                                    .coerceIn(0, 100)
+                                " ($pct%)"
+                            } else {
+                                ""
+                            }
+                            "Mengunduh ${state.release.tagName}$pctText..." to null
+                        }
+                        is AppUpdateUiState.ReadyToInstall -> "APK ${state.release.tagName} siap dipasang" to "Siap"
+                        is AppUpdateUiState.Error -> "Gagal memeriksa pembaruan · Ketuk untuk coba lagi" to null
+                    }
+
+                    SettingsActionRow(
+                        icon = Icons.Rounded.SystemUpdate,
+                        title = "Periksa Pembaruan",
+                        subtitle = updateSubtitle,
+                        containerShape = RoundedCornerShape(
+                            topStart = 24.dp,
+                            topEnd = 24.dp,
+                            bottomStart = 6.dp,
+                            bottomEnd = 6.dp,
+                        ),
+                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = { onOpenAppUpdate(updateBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { updateBounds.rect = it.boundsInRoot() },
+                        trailingBadge = updateBadge,
+                    )
+
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Description,
+                        title = "Catatan Rilis",
+                        subtitle = "Valry v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Offline-first",
+                        containerShape = RoundedCornerShape(
+                            topStart = 6.dp,
+                            topEnd = 6.dp,
+                            bottomStart = 24.dp,
+                            bottomEnd = 24.dp,
+                        ),
+                        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = { onOpenChangelog(changelogBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { changelogBounds.rect = it.boundsInRoot() },
+                    )
+                }
             }
         }
     }
@@ -446,6 +501,7 @@ private fun SettingsActionRow(
     iconTint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    trailingBadge: String? = null,
 ) {
     Surface(
         modifier = modifier
@@ -477,6 +533,20 @@ private fun SettingsActionRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (trailingBadge != null) {
+                Surface(
+                    shape = RoundedCornerShape(100.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.padding(end = 6.dp),
+                ) {
+                    Text(
+                        text = trailingBadge,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
             }
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
