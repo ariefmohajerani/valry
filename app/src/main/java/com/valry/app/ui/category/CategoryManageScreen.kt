@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -73,21 +74,33 @@ fun CategoryManageScreen(
     onEditCategoryClick: (Category, Rect?) -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
+    val bottomPadding = if (onClose != null) {
+        24.dp
+    } else {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
+    }
     val addBtnBounds = remember { BoundsHolder() }
 
     LazyColumn(
         modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
+            .then(
+                if (onClose != null) {
+                    Modifier.fillMaxWidth()
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .statusBarsPadding()
+                },
+            ),
         contentPadding = PaddingValues(
             start = 18.dp,
             end = 18.dp,
-            top = 12.dp,
-            bottom = bottomNavReserve,
+            top = if (onClose != null) 4.dp else 12.dp,
+            bottom = bottomPadding,
         ),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -104,13 +117,13 @@ fun CategoryManageScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Kategori",
-                            style = MaterialTheme.typography.headlineMedium.copy(
+                            style = MaterialTheme.typography.headlineSmall.copy(
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Sesuaikan pos keuangan sesuai gaya hidupmu",
+                            text = "Sesuaikan pos keuangan sesuai kebutuhanmu",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -133,7 +146,7 @@ fun CategoryManageScreen(
                         Row(
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -147,6 +160,17 @@ fun CategoryManageScreen(
                                 text = "Tambah",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    }
+
+                    if (onClose != null) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        IconButton(onClick = onClose, modifier = Modifier.size(44.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Tutup daftar kategori",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }

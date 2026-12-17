@@ -2,29 +2,38 @@
 
 Offline-first Native Android daily personal finance ledger built with **Kotlin**, **Jetpack Compose**, **Android 17 Material Design 3 Expressive**, and **Chris Banes Haze 2.2.0** interactive Liquid Glass navigation surfaces.
 
+See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
+
 ---
 
 ## Features
 
-- **Fast Daily Transaction Logging (`< 3s`)**
-  - Container-transform bottom sheets (`FluidMorphSheet`) morphing smoothly from the dock `+` orb, empty-state CTA, ledger rows, or category chips with isolated top handle drag dismiss and `PredictiveBackHandler`.
-  - Tactile numeric keypad (`TactileAmountKeypad`) with asymmetric fast-press / elastic-release springs, draw-phase per-glyph odometer IDR display (`FluidCurrencyDisplay`), and tabular figures (`tnum`).
-  - Switch between **Expense** and **Income** with fluid directional motion, pick shape-badged categories, attach an optional note, and save.
-  - Connected grouped daily ledger rows (`DailyTransactionSection`) with swipe-to-delete and undo snackbar.
+- **Merged Beranda & Analytics (`HomeScreen`)**
+  - Time-aware Indonesian greeting (`Selamat pagi`, `siang`, `sore`, `malam`) paired with a default local profile avatar shortcut to Settings.
+  - Hero monthly cashflow summary (`CashflowSummaryHeader`), live total wallet balance card, period switchers (`7 Hari / Bulan Ini / 3 Bulan`), Cubic Bezier **Spending Trend Chart** with scrubbing bead, and **Category Breakdown Donut** with quick drill-down to `Transaksi`.
 
-- **Interactive Spending Analytics**
-  - Smooth spring-sliding segmented controls for **Keluar/Masuk** and **7 Hari / Bulan Ini / 3 Bulan** (`AnalyticsScreen`).
-  - Cubic Bezier **Spending Trend Chart** with one-time reveal and `ScrubBeadSpring` mercury indicator glide.
-  - Interactive **Category Breakdown Donut Chart** with animated slice stroke selection and connected breakdown rows.
+- **Searchable Transaction History (`TransactionsScreen`)**
+  - Dedicated history tab with live search across notes, categories, and wallets.
+  - Time scope (`Bulan`, `7 Hari`, `30 Hari`, `Semua`), transaction type segmented filter (`Semua / Pengeluaran / Pemasukan`), **Wallet** filter, **Category** filter, and **Sort Order** (`Terbaru`, `Terlama`, `Nominal Terbesar`, `Nominal Terkecil`).
+  - Swipe-to-delete with undo snackbar and container-transform edit sheet (`AddEditTransactionSheet`).
 
-- **Customizable Categories & Material You**
-  - Create, edit, or soft-archive categories without altering historical transactions (`CategoryManageScreen`).
-  - 24 Material Rounded glyphs rendered in expressive `MaterialShapes` containers (`Cookie9Sided`, `SoftBurst`, `Clover4Leaf`, etc.) paired with 12 desaturated WCAG AA tokens (`CategoryCatalog`).
-  - 1-tap toggle to switch between Valry's Warm Slate-Indigo M3 Expressive palette and **Android Material You Dynamic Color** (Android 12+).
+- **Multi-Wallet Management (`WalletScreen`)**
+  - Track cash, bank accounts, and e-wallets (`Tunai`, `Rekening Bank`, `E-Wallet`, or custom wallets) with a `"Total Saldo"` hero card and persisted balance privacy eye toggle.
+  - Expandable wallet cards showing initial balance, income, and expense totals, wallet ordering, `WalletEditorSheet`, and `WalletTransferSheet` for transfers between wallets.
+
+- **Financial Planning (`PlanningScreen`)**
+  - **Anggaran**: Overall monthly and per-category expense budgets tracked live against transactions (`BudgetEditorSheet`).
+  - **Tagihan**: Scheduled monthly bills with one-tap `"Tandai Lunas"` logging directly into your active wallet (`BillEditorSheet`).
+  - **Tujuan**: Savings goals with live progress tracking and quick contribution deposits (`GoalEditorSheet`, `GoalDepositSheet`).
+
+- **Customization, Categories & CSV Export (`SettingsScreen`)**
+  - Local profile display name editor, Theme Mode (`Sistem`, `Terang`, `Gelap`), Android 12+ **Material You Dynamic Color**, and 5 WCAG-AA accent palettes (`Slate Indigo`, `Eucalyptus`, `Cobalt`, `Terracotta`, `Rose Plum`).
+  - Full customizable category manager (`Kelola Kategori`) with 29 icons, 12 color tokens, and soft archiving.
+  - Export all recorded transactions to a UTF-8 `.csv` spreadsheet via Android's document picker.
 
 - **100% Offline and Private**
   - Zero trackers, zero ads, and zero network permissions.
-  - All financial records live locally inside an on-device **Room** SQLite database.
+  - All financial data is stored locally in an on-device **Room** SQLite database with non-destructive migrations (`MIGRATION_1_2`).
 
 ---
 
@@ -32,19 +41,9 @@ Offline-first Native Android daily personal finance ledger built with **Kotlin**
 
 Valry combines authentic Android 17 Material 3 Expressive geometry with official **Haze `2.2.0`** (`dev.chrisbanes.haze:haze-glass` and `haze-glass-material3`):
 
-- `MaterialExpressiveTheme` powered by `MotionScheme.expressive()` paired with pre-composed spatial `HorizontalPager` tab navigation (`ValryRootScreen`) and eager state flows (`SharingStarted.Eagerly`).
+- `MaterialExpressiveTheme` powered by `MotionScheme.expressive()` paired with pre-composed 5-tab `HorizontalPager` navigation (`ValryRootScreen`) and eager state flows (`SharingStarted.Eagerly`).
 - Borderless tonal surface layering (`surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`), Connected Group Geometry (`groupedItemShape`), and press/selection corner morphing (`Shape.kt`, `MotionSpecs.kt`).
-- Floating `GlassBottomDock` inside `hazeGlassContainer(mergeDistance = 0.dp)` over `hazeSource(hazeState)`, featuring shared optical refraction, horizontal thumb-scrubbing across tabs, and a draw-phase two-spring velocity-stretching tab indicator.
-
----
-
-## Design Direction & Quality Gate
-
-Design direction, library usage, and anti-slop enforcement are stored in the repository:
-
-- [DESIGN.md](./DESIGN.md): Brand direction, Liveliness dials, M3 Expressive shape architecture, and Purpose-Gate reasons.
-- [AGENTS.md](./AGENTS.md): Agent routing rules plus installed `.agents/skills/haze` and `.agents/skills/antislop*` skills.
-- Automated checks cover WCAG 2.1 contrast verification (`contrast-check.py`), unit tests, Android Lint, and APK build verification.
+- Full-width 5-tab floating `GlassBottomDock` using `hazeGlassContainer` + `hazeGlass` over `hazeSource(hazeState)` with two-spring velocity-stretching tab pills and horizontal thumb-scrubbing, topped by a contextual M3 Expressive morphing FAB (`ContextualDockFab`).
 
 ---
 
@@ -55,39 +54,10 @@ Design direction, library usage, and anti-slop enforcement are stored in the rep
 | **Language** | Kotlin `2.4.21` (JVM `17`) |
 | **UI and Motion** | Jetpack Compose (BOM `2026.12.00`), Material 3 Expressive `1.5.0`, `graphics-shapes 1.0.1`, Haze Glass `2.2.0` |
 | **Architecture** | Unidirectional Data Flow, `ViewModel` + `StateFlow` (`SharingStarted.Eagerly`), Compose `HorizontalPager` |
-| **Persistence** | Room `2.8.5` + KSP `2.3.15` |
+| **Persistence** | Room `2.8.5` (Schema v2 + `MIGRATION_1_2`) + KSP `2.3.15` |
 | **Dependency Injection** | Hilt `2.61` |
 | **Build System** | AGP `9.5.3`, Gradle `9.9.3`, `minSdk = 26`, `compileSdk = 37` (`minor = 2`) |
 | **Testing** | JUnit 4, `kotlinx-coroutines-test` |
-
----
-
-## Project Structure
-
-```text
-.agents/skills/           # Installed Haze 2.2.0 & anti-slop rules + contrast checker
-app/src/main/java/com/valry/app/
-├── core/
-│   ├── designsystem/
-│   │   ├── component/    # ExpressiveSegmentedControl, FluidCurrencyDisplay & FluidMorphSheet
-│   │   ├── icon/         # CategoryCatalog (24 icons, 12 WCAG AA color tokens)
-│   │   ├── motion/       # Expressive springs, liquid pill & press-morph modifiers
-│   │   └── theme/        # M3 Expressive Color, Shape, Typography (tnum), Theme
-│   └── util/             # CurrencyFormatter, DateRangeHelper
-├── data/
-│   ├── local/            # ValryDatabase, DAOs, Entities, DefaultCategories
-│   └── repository/       # CategoryRepository, TransactionRepository
-├── di/                   # Hilt DatabaseModule
-├── domain/
-│   ├── analytics/        # SpendingAnalyticsCalculator
-│   └── model/            # Domain models (Transaction, Category, SpendingAnalytics)
-└── ui/
-    ├── analytics/        # Trend chart, Category breakdown donut & AnalyticsScreen
-    ├── category/         # Category management & CategoryEditorSheet
-    ├── home/             # Connected bento hero, daily ledger & HomeScreen
-    ├── navigation/       # Destinations & Haze 2.2.0 interactive GlassBottomDock
-    └── transaction/      # Morph-hosted Add/Edit sheet & asymmetric TactileAmountKeypad
-```
 
 ---
 
@@ -95,7 +65,7 @@ app/src/main/java/com/valry/app/
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release).
-2. Download **`valry-v1.3.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+2. Download **`valry-v1.4.0.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
 3. If upgrading from an older debug APK, uninstall the previous debug app if Android prompts a signature mismatch.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 

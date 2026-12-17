@@ -15,10 +15,17 @@ import com.valry.app.domain.model.TransactionType
             childColumns = ["categoryId"],
             onDelete = ForeignKey.RESTRICT,
         ),
+        ForeignKey(
+            entity = WalletEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["walletId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
     indices = [
         Index(value = ["categoryId"]),
         Index(value = ["epochDay"]),
+        Index(value = ["walletId"]),
     ],
 )
 data class TransactionEntity(
@@ -27,6 +34,7 @@ data class TransactionEntity(
     val amount: Long,
     val type: TransactionType,
     val categoryId: Long,
+    val walletId: Long? = null,
     val note: String,
     val epochDay: Long,
     val createdAtMillis: Long,

@@ -1,11 +1,21 @@
 package com.valry.app.ui.navigation
 
 import android.animation.ValueAnimator
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,20 +28,25 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddCard
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -57,10 +73,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.motion.MotionSpecs
+import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -77,16 +92,65 @@ import dev.chrisbanes.haze.glass.material3.material3
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
+@Immutable
+data class DockFabConfig(
+    val visible: Boolean,
+    val icon: ImageVector,
+    val label: String?,
+    val accessibilityLabel: String,
+    val isExpanded: Boolean,
+)
+
+@Composable
+fun rememberDockFabConfig(
+    selectedTab: ValryTab,
+    planningActionLabel: String,
+    isSheetExpanded: Boolean,
+): DockFabConfig {
+    return remember(selectedTab, planningActionLabel, isSheetExpanded) {
+        when (selectedTab) {
+            ValryTab.HOME, ValryTab.TRANSACTIONS -> DockFabConfig(
+                visible = true,
+                icon = Icons.Rounded.Add,
+                label = null,
+                accessibilityLabel = "Catat Transaksi Baru",
+                isExpanded = isSheetExpanded,
+            )
+            ValryTab.WALLETS -> DockFabConfig(
+                visible = true,
+                icon = Icons.Rounded.AddCard,
+                label = null,
+                accessibilityLabel = "Tambah Dompet Baru",
+                isExpanded = isSheetExpanded,
+            )
+            ValryTab.PLANNING -> DockFabConfig(
+                visible = true,
+                icon = Icons.Rounded.Edit,
+                label = planningActionLabel,
+                accessibilityLabel = planningActionLabel,
+                isExpanded = isSheetExpanded,
+            )
+            ValryTab.SETTINGS -> DockFabConfig(
+                visible = false,
+                icon = Icons.Rounded.Add,
+                label = null,
+                accessibilityLabel = "",
+                isExpanded = false,
+            )
+        }
+    }
+}
+
 @Composable
 fun GlassBottomDock(
     hazeState: HazeState,
     selectedTab: ValryTab,
-    isQuickAddExpanded: Boolean,
+    fabConfig: DockFabConfig,
     onSelectTab: (ValryTab) -> Unit,
-    onQuickAddClick: () -> Unit,
+    onFabClick: () -> Unit,
     modifier: Modifier = Modifier,
-    orbMorphProgress: () -> Float = { 0f },
-    onQuickAddBoundsChanged: (Rect) -> Unit = {},
+    fabMorphProgress: () -> Float = { 0f },
+    onFabBoundsChanged: (Rect) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val valryColors = ValryThemeTokens.colors
@@ -107,12 +171,12 @@ fun GlassBottomDock(
     val sharedOptics = remember {
         GlassOptics.regular.copy(
             refractionStrength = 0.78f,
-            refractionDisplacement = 28.dp,
+            refractionDisplacement = 26.dp,
         )
     }
 
     val dockBaseStyle = GlassStyle.regular.material3(
-        containerColor = colorScheme.surface.copy(alpha = if (valryColors.isDark) 0.44f else 0.60f),
+        containerColor = colorScheme.surface.copy(alpha = if (valryColors.isDark) 0.48f else 0.64f),
         tint = valryColors.glassTint,
     )
     val dockStyle = remember(dockBaseStyle, dockShape, sharedOptics) {
@@ -121,62 +185,55 @@ fun GlassBottomDock(
             surfaceProfile(SurfaceProfile.Squircle)
             optics(sharedOptics)
             pressed {
-                lightingIntensity(0.72f)
-                refractionMultiplier(1.05f)
+                lightingIntensity(0.70f)
+                refractionMultiplier(1.04f)
                 whitePointDelta(0.03f)
-                scale(1.015f)
+                scale(1.01f)
             }
         }
     }
 
-    val orbBaseStyle = GlassStyle.regular.material3(
-        containerColor = colorScheme.primaryContainer.copy(alpha = if (valryColors.isDark) 0.76f else 0.84f),
-        tint = colorScheme.primary.copy(alpha = 0.16f),
-    )
-    val orbStyle = remember(orbBaseStyle, sharedOptics) {
-        orbBaseStyle.then {
-            shape(CircleShape)
-            surfaceProfile(SurfaceProfile.Squircle)
-            optics(sharedOptics)
-            hovered {
-                lightingIntensity(0.40f)
-                refractionMultiplier(1.03f)
-            }
-            focused {
-                lightingIntensity(0.55f)
-                whitePointDelta(0.03f)
-            }
-            pressed {
-                lightingIntensity(0.92f)
-                refractionMultiplier(1.08f)
-                whitePointDelta(0.04f)
-                scale(1.08f)
-            }
-        }
-    }
-    val orbInteractionSource = remember { MutableInteractionSource() }
-    val addIconRotation by animateFloatAsState(
-        targetValue = if (animationsEnabled && isQuickAddExpanded) 45f else 0f,
-        animationSpec = MotionSpecs.SpatialSpring,
-        label = "quick_add_rotation",
-    )
-
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp)
-            .hazeGlassContainer(
-                mergeDistance = 0.dp,
-                memberReducedMotionPolicy = GlassReducedMotionPolicy.System,
-            ),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        AnimatedVisibility(
+            visible = fabConfig.visible,
+            enter = if (animationsEnabled) {
+                scaleIn(MotionSpecs.SpatialSpring, initialScale = 0.8f) + fadeIn(MotionSpecs.TabEffectsSpring)
+            } else {
+                EnterTransition.None
+            },
+            exit = if (animationsEnabled) {
+                scaleOut(MotionSpecs.SnappySpring, targetScale = 0.8f) + fadeOut(MotionSpecs.TabEffectsSpring)
+            } else {
+                ExitTransition.None
+            },
+        ) {
+            ContextualDockFab(
+                config = fabConfig,
+                animationsEnabled = animationsEnabled,
+                fabMorphProgress = fabMorphProgress,
+                onBoundsChanged = onFabBoundsChanged,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onFabClick()
+                },
+            )
+        }
+
         Box(
             modifier = Modifier
-                .weight(1f)
-                .height(64.dp)
+                .fillMaxWidth()
+                .height(62.dp)
+                .hazeGlassContainer(
+                    mergeDistance = 0.dp,
+                    memberReducedMotionPolicy = GlassReducedMotionPolicy.System,
+                )
                 .hazeGlass(
                     input = backdropInput,
                     style = dockStyle,
@@ -212,7 +269,7 @@ fun GlassBottomDock(
                 }
             }
 
-            val pillColor = colorScheme.secondaryContainer.copy(alpha = if (valryColors.isDark) 0.88f else 0.92f)
+            val pillColor = colorScheme.secondaryContainer.copy(alpha = if (valryColors.isDark) 0.88f else 0.94f)
             Spacer(
                 modifier = Modifier
                     .matchParentSize()
@@ -237,6 +294,7 @@ fun GlassBottomDock(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
+                    // Key drag detector by tabs.size so state flips inside tabs never cancel gesture tracking mid-swipe.
                     .pointerInput(tabs.size) {
                         var lastEmittedIdx = tabs.indexOf(currentSelectedTab).coerceAtLeast(0)
                         var latestRaw = lastEmittedIdx.toFloat()
@@ -306,13 +364,13 @@ fun GlassBottomDock(
                         label = "dock_tab_color",
                     )
                     val iconScale by animateFloatAsState(
-                        targetValue = if (animationsEnabled && isSelected) 1.12f else 1f,
+                        targetValue = if (animationsEnabled && isSelected) 1.14f else 1f,
                         animationSpec = MotionSpecs.SpatialSpring,
                         label = "dock_tab_icon_scale",
                     )
                     val tabInteractionSource = remember { MutableInteractionSource() }
 
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -326,78 +384,111 @@ fun GlassBottomDock(
                                 role = Role.Tab,
                                 interactionSource = tabInteractionSource,
                                 indication = LocalIndication.current,
-                            ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                            )
+                            .semantics {
+                                contentDescription = tab.label
+                            },
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = tab.icon,
                             contentDescription = null,
                             tint = contentColor,
                             modifier = Modifier
-                                .size(21.dp)
+                                .size(23.dp)
                                 .graphicsLayer {
                                     scaleX = iconScale
                                     scaleY = iconScale
                                 },
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
-                            color = contentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 }
             }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.width(12.dp))
+@Composable
+private fun ContextualDockFab(
+    config: DockFabConfig,
+    animationsEnabled: Boolean,
+    fabMorphProgress: () -> Float,
+    onBoundsChanged: (Rect) -> Unit,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val rotation by animateFloatAsState(
+        targetValue = if (animationsEnabled && config.isExpanded && config.label == null) 45f else 0f,
+        animationSpec = MotionSpecs.SpatialSpring,
+        label = "contextual_fab_rotation",
+    )
 
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .onGloballyPositioned { coords ->
-                    onQuickAddBoundsChanged(coords.boundsInRoot())
-                }
-                .hazeGlass(
-                    input = backdropInput,
-                    style = orbStyle,
-                    interactionSource = orbInteractionSource,
-                    interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
-                    interactionTransformPivot = GlassTransformPivot.Pointer,
-                    interactionReducedMotionPolicy = GlassReducedMotionPolicy.System,
-                )
-                .focusable(interactionSource = orbInteractionSource)
-                .clickable(
-                    interactionSource = orbInteractionSource,
-                    indication = null,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onQuickAddClick()
-                    },
-                )
-                .semantics(mergeDescendants = true) {
-                    role = Role.Button
-                    contentDescription = "Catat Transaksi Baru"
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = "Tambah Transaksi",
-                tint = colorScheme.onPrimaryContainer,
-                modifier = Modifier
-                    .size(28.dp)
-                    .graphicsLayer {
-                        rotationZ = addIconRotation
-                        alpha = (1f - orbMorphProgress() * 20f).coerceIn(0f, 1f)
-                    },
+    Surface(
+        modifier = Modifier
+            .heightIn(min = 56.dp)
+            .widthIn(min = 56.dp)
+            .animateContentSize(MotionSpecs.spatialSpring())
+            .onGloballyPositioned { coords ->
+                onBoundsChanged(coords.boundsInRoot())
+            }
+            .graphicsLayer {
+                alpha = (1f - fabMorphProgress() * 18f).coerceIn(0f, 1f)
+            }
+            .focusable(interactionSource = interactionSource)
+            .tactilePress(
+                pressedScale = 0.94f,
+                withHaptic = true,
+                interactionSource = interactionSource,
+                onClick = onClick,
             )
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = config.accessibilityLabel
+            },
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shadowElevation = 4.dp,
+    ) {
+        AnimatedContent(
+            targetState = config.label,
+            transitionSpec = {
+                if (!animationsEnabled) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    fadeIn(MotionSpecs.TabEffectsSpring)
+                        .togetherWith(fadeOut(MotionSpecs.TabEffectsSpring))
+                        .using(SizeTransform(clip = false))
+                }
+            },
+            label = "contextual_fab_content",
+        ) { labelText ->
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = if (labelText != null) 18.dp else 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = config.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .graphicsLayer {
+                            rotationZ = rotation
+                        },
+                )
+                if (labelText != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = labelText,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
         }
     }
 }

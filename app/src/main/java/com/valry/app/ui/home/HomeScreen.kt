@@ -1,16 +1,11 @@
 package com.valry.app.ui.home
 
 import android.animation.ValueAnimator
-import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,47 +32,37 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -88,54 +73,37 @@ import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
+import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
-import com.valry.app.domain.model.Transaction
+import com.valry.app.core.util.GreetingHelper
+import com.valry.app.domain.model.AnalyticsPeriod
 import com.valry.app.domain.model.TransactionType
+import com.valry.app.ui.analytics.components.CategoryBreakdownCard
+import com.valry.app.ui.analytics.components.SpendingTrendChart
 import com.valry.app.ui.home.components.CashflowSummaryHeader
-import com.valry.app.ui.home.components.DailyTransactionSection
 import java.time.YearMonth
-import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    isDynamicColorEnabled: Boolean,
-    onToggleDynamicColor: () -> Unit,
+    displayName: String,
+    hideWalletBalance: Boolean,
+    onProfileClick: () -> Unit,
+    onOpenWallets: () -> Unit,
+    onOpenTransactionsByCategory: (Long, TransactionType) -> Unit,
     onAddFirstTransaction: (Rect?) -> Unit,
-    onEditTransaction: (Transaction, Rect?) -> Unit,
-    onTransactionDeleted: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
+    val valryColors = ValryThemeTokens.colors
+    val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 148.dp
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    val filterSlideAnim = remember { Animatable(0f) }
-    val filterAlphaAnim = remember { Animatable(1f) }
-    val currentFilterOrder = when (state.typeFilter) {
-        null -> 0
-        TransactionType.EXPENSE -> 1
-        TransactionType.INCOME -> 2
-    }
-    var lastFilterOrder by remember { mutableIntStateOf(currentFilterOrder) }
-
-    LaunchedEffect(currentFilterOrder, animationsEnabled) {
-        if (currentFilterOrder != lastFilterOrder) {
-            val dir = if (currentFilterOrder > lastFilterOrder) 1f else -1f
-            lastFilterOrder = currentFilterOrder
-            if (animationsEnabled) {
-                filterSlideAnim.snapTo(dir)
-                filterAlphaAnim.snapTo(0.28f)
-                launch {
-                    filterSlideAnim.animateTo(0f, MotionSpecs.TabPagerSpring)
-                }
-                launch {
-                    filterAlphaAnim.animateTo(1f, MotionSpecs.TabEffectsSpring)
-                }
-            } else {
-                filterSlideAnim.snapTo(0f)
-                filterAlphaAnim.snapTo(1f)
-            }
-        }
+    val chartAccentColor = if (state.focusType == TransactionType.EXPENSE) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        valryColors.positive
     }
 
     LazyColumn(
@@ -151,158 +119,155 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "header_bar") {
+        item(key = "header_greeting") {
             HomeTopBar(
-                isDynamicColorEnabled = isDynamicColorEnabled,
-                onToggleDynamicColor = onToggleDynamicColor,
+                displayName = displayName,
+                onProfileClick = onProfileClick,
             )
         }
 
-        item(key = "month_switcher") {
-            HomeMonthSwitcher(
-                selectedMonth = state.selectedMonth,
-                canAdvanceMonth = state.canAdvanceMonth,
-                onPreviousMonth = viewModel::previousMonth,
-                onNextMonth = viewModel::nextMonth,
-            )
-        }
-
-        item(key = "cashflow_summary") {
-            CashflowSummaryHeader(
-                summary = state.summary,
-                monthLabel = state.selectedMonthLabel,
-            )
-        }
-
-        item(key = "filter_controls") {
+        item(key = "period_controls") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilterChipsRow(
-                    selectedFilter = state.typeFilter,
-                    isSearchOpen = state.isSearchOpen,
-                    onSelectFilter = viewModel::selectTypeFilter,
-                    onToggleSearch = viewModel::toggleSearch,
+                ExpressiveSegmentedControl(
+                    items = AnalyticsPeriod.entries,
+                    selectedItem = state.period,
+                    onItemSelected = viewModel::selectPeriod,
+                    label = { it.label },
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
                 )
 
                 AnimatedVisibility(
-                    visible = state.isSearchOpen,
+                    visible = state.period == AnalyticsPeriod.MONTH,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    OutlinedTextField(
-                        value = state.searchQuery,
-                        onValueChange = viewModel::updateSearchQuery,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Cari transaksi") },
-                        placeholder = {
-                            Text("Catatan atau kategori...")
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Search, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            if (state.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Bersihkan pencarian")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(18.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        ),
+                    HomeMonthSwitcher(
+                        selectedMonth = state.anchorMonth,
+                        canAdvanceMonth = state.canAdvanceMonth,
+                        onPreviousMonth = viewModel::previousMonth,
+                        onNextMonth = viewModel::nextMonth,
                     )
                 }
             }
         }
 
+        item(key = "cashflow_summary") {
+            CashflowSummaryHeader(
+                summary = state.summary,
+                monthLabel = state.periodLabel,
+            )
+        }
+
+        item(key = "wallet_balance_strip") {
+            WalletOverviewBanner(
+                totalBalance = state.totalWalletBalance,
+                hideBalance = hideWalletBalance,
+                onClick = onOpenWallets,
+            )
+        }
+
         if (state.isLoading) {
-            item(key = "loading_state") {
-                JournalLoadingState()
+            item(key = "home_loading") {
+                HomeLoadingCard()
             }
-        } else if (state.dailyGroups.isEmpty()) {
-            item(key = "empty_state") {
-                JournalEmptyState(
-                    hasAnyTransactionsInMonth = state.hasAnyTransactionsInMonth,
+        } else if (!state.hasAnyTransactionsInLedger) {
+            item(key = "home_empty_onboarding") {
+                HomeEmptyOnboardingCard(
                     onAddClick = onAddFirstTransaction,
                     onLoadSampleData = viewModel::loadSampleData,
-                    onClearFilters = {
-                        viewModel.selectTypeFilter(null)
-                        if (state.isSearchOpen) viewModel.toggleSearch()
-                    },
-                    modifier = Modifier.graphicsLayer {
-                        if (animationsEnabled) {
-                            translationX = filterSlideAnim.value * 28.dp.toPx()
-                            alpha = filterAlphaAnim.value
-                        }
-                    },
                 )
             }
         } else {
-            items(
-                items = state.dailyGroups,
-                key = { group -> group.epochDay },
-            ) { group ->
-                DailyTransactionSection(
-                    group = group,
-                    onTransactionClick = onEditTransaction,
-                    onDeleteTransaction = { tx ->
-                        viewModel.deleteTransaction(tx)
-                        onTransactionDeleted()
-                    },
+            item(key = "analytics_section_header") {
+                Row(
                     modifier = Modifier
-                        .animateItem(
-                            fadeInSpec = tween(220),
-                            placementSpec = MotionSpecs.PlacementSpring,
-                            fadeOutSpec = tween(180),
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Analitik Arus Kas",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
-                        .graphicsLayer {
-                            if (animationsEnabled) {
-                                translationX = filterSlideAnim.value * 28.dp.toPx()
-                                alpha = filterAlphaAnim.value
-                            }
-                        },
+                        Text(
+                            text = "Tren harian dan proporsi kategori",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    ExpressiveSegmentedControl(
+                        items = TransactionType.entries,
+                        selectedItem = state.focusType,
+                        onItemSelected = viewModel::selectFocusType,
+                        label = { type -> if (type == TransactionType.EXPENSE) "Keluar" else "Masuk" },
+                        modifier = Modifier.width(156.dp),
+                        horizontalPaddingDp = 8,
+                    )
+                }
+            }
+
+            item(key = "spending_trend_chart") {
+                SpendingTrendChart(
+                    points = state.analytics.dailySeries,
+                    dailyAverage = state.analytics.dailyAverageFocused,
+                    peakDay = state.analytics.peakDay,
+                    focusType = state.focusType,
+                    accentColor = chartAccentColor,
                 )
+            }
+
+            item(key = "category_breakdown") {
+                CategoryBreakdownCard(
+                    slices = state.analytics.categorySlices,
+                    totalAmount = state.analytics.focusedTotal,
+                    focusType = state.focusType,
+                    selectedCategoryId = state.selectedCategoryId,
+                    onSelectCategory = viewModel::toggleCategorySelection,
+                )
+            }
+
+            val selectedSlice = state.analytics.categorySlices
+                .firstOrNull { it.category.id == state.selectedCategoryId }
+            if (selectedSlice != null) {
+                item(key = "open_category_transactions") {
+                    FilledTonalButton(
+                        onClick = {
+                            onOpenTransactionsByCategory(selectedSlice.category.id, state.focusType)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Text(
+                            text = "Lihat Riwayat ${selectedSlice.category.name} (${selectedSlice.transactionCount})",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun JournalLoadingState() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ContainedLoadingIndicator(modifier = Modifier.size(38.dp))
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "Memuat jurnal transaksi...",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HomeTopBar(
-    isDynamicColorEnabled: Boolean,
-    onToggleDynamicColor: () -> Unit,
+    displayName: String,
+    onProfileClick: () -> Unit,
 ) {
+    val greeting = remember(displayName) { GreetingHelper.greetingWithName(displayName) }
+    val initial = remember(displayName) { GreetingHelper.avatarInitial(displayName) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -312,63 +277,120 @@ private fun HomeTopBar(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Valry",
-                style = MaterialTheme.typography.headlineMedium.copy(
+                text = greeting,
+                style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.Bold,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "Jurnal keuangan harian",
+                text = "Valry · Ringkasan keuangan & analitik",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val containerColor by animateColorAsState(
-                targetValue = if (isDynamicColorEnabled) {
-                    MaterialTheme.colorScheme.tertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                },
-                animationSpec = MotionSpecs.gentleSpring(),
-                label = "dynamic_palette_bg",
-            )
-            val iconColor by animateColorAsState(
-                targetValue = if (isDynamicColorEnabled) {
-                    MaterialTheme.colorScheme.onTertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                animationSpec = MotionSpecs.gentleSpring(),
-                label = "dynamic_palette_fg",
-            )
+        Spacer(modifier = Modifier.width(12.dp))
 
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(MaterialShapes.Cookie9Sided.toShape())
-                    .background(containerColor)
-                    .tactilePress(withHaptic = true, onClick = onToggleDynamicColor)
-                    .semantics {
-                        role = Role.Switch
-                        selected = isDynamicColorEnabled
-                        contentDescription = if (isDynamicColorEnabled) {
-                            "Matikan warna dinamis Material You"
-                        } else {
-                            "Aktifkan warna dinamis Material You"
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Palette,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(20.dp),
-                )
+        // Default local avatar placeholder until account sync is introduced.
+        Surface(
+            modifier = Modifier
+                .size(44.dp)
+                .tactilePress(withHaptic = true, onClick = onProfileClick)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Profil dan Pengaturan"
+                },
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (initial != null) {
+                    Text(
+                        text = initial,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun WalletOverviewBanner(
+    totalBalance: Long,
+    hideBalance: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tactilePress(pressedScale = 0.985f, withHaptic = true, onClick = onClick),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "Total Saldo Dompet",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = if (hideBalance) {
+                            "Rp •••••••"
+                        } else {
+                            CurrencyFormatter.formatRupiah(totalBalance)
+                        },
+                        style = ValryThemeTokens.numeric.titleMetric,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "Buka Dompet",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -458,96 +480,40 @@ private fun HomeMonthSwitcher(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FilterChipsRow(
-    selectedFilter: TransactionType?,
-    isSearchOpen: Boolean,
-    onSelectFilter: (TransactionType?) -> Unit,
-    onToggleSearch: () -> Unit,
-) {
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    val animatedSearchCorner by animateDpAsState(
-        targetValue = if (isSearchOpen) 22.dp else 14.dp,
-        animationSpec = MotionSpecs.ShapeMorphSpring,
-        label = "search_toggle_corner",
-    )
-    val searchCorner = if (animationsEnabled) animatedSearchCorner else if (isSearchOpen) 22.dp else 14.dp
-    val searchBg by animateColorAsState(
-        targetValue = if (isSearchOpen) {
-            MaterialTheme.colorScheme.tertiaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = MotionSpecs.gentleSpring(),
-        label = "search_toggle_bg",
-    )
-    val searchTint by animateColorAsState(
-        targetValue = if (isSearchOpen) {
-            MaterialTheme.colorScheme.onTertiaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = MotionSpecs.gentleSpring(),
-        label = "search_toggle_fg",
-    )
-    val filterItems = remember {
-        listOf<TransactionType?>(null, TransactionType.EXPENSE, TransactionType.INCOME)
-    }
-
-    Row(
+private fun HomeLoadingCard() {
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        ExpressiveSegmentedControl(
-            items = filterItems,
-            selectedItem = selectedFilter,
-            onItemSelected = onSelectFilter,
-            label = { type ->
-                when (type) {
-                    null -> "Semua"
-                    TransactionType.EXPENSE -> "Pengeluaran"
-                    TransactionType.INCOME -> "Pemasukan"
-                }
-            },
-            modifier = Modifier.weight(1f),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-            selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            horizontalPaddingDp = 6,
-        )
-
-        Surface(
+        Row(
             modifier = Modifier
-                .size(44.dp)
-                .tactilePress(withHaptic = true, onClick = onToggleSearch)
-                .semantics { role = Role.Button },
-            shape = RoundedCornerShape(searchCorner),
-            color = searchBg,
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = if (isSearchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
-                    contentDescription = if (isSearchOpen) "Tutup pencarian" else "Cari transaksi",
-                    tint = searchTint,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            ContainedLoadingIndicator(modifier = Modifier.size(38.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "Memuat ringkasan dan analitik...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun JournalEmptyState(
-    hasAnyTransactionsInMonth: Boolean,
+private fun HomeEmptyOnboardingCard(
     onAddClick: (Rect?) -> Unit,
     onLoadSampleData: () -> Unit,
-    onClearFilters: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(top = 4.dp),
         shape = RoundedCornerShape(28.dp),
@@ -584,71 +550,48 @@ private fun JournalEmptyState(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            if (hasAnyTransactionsInMonth) {
+            Text(
+                text = "Mulai catat arus kasmu",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Grafik tren dan proporsi kategori akan muncul otomatis begitu transaksi dicatat.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(22.dp))
+            val ctaBounds = remember { BoundsHolder() }
+            Button(
+                onClick = { onAddClick(ctaBounds.rect) },
+                modifier = Modifier
+                    .heightIn(min = 52.dp)
+                    .onGloballyPositioned { ctaBounds.rect = it.boundsInRoot() },
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+            ) {
                 Text(
-                    text = "Tidak ada transaksi yang cocok",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
+                    text = "Catat Transaksi Pertama",
+                    style = MaterialTheme.typography.labelLarge,
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            FilledTonalButton(
+                onClick = onLoadSampleData,
+                modifier = Modifier.heightIn(min = 44.dp),
+                shape = RoundedCornerShape(20.dp),
+            ) {
                 Text(
-                    text = "Coba ubah filter tipe atau kata kunci pencarian.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+                    text = "Muat Contoh Data",
+                    style = MaterialTheme.typography.labelMedium,
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                TextButton(
-                    onClick = onClearFilters,
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Reset Filter")
-                }
-            } else {
-                Text(
-                    text = "Mulai catat arus kasmu",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Catat pengeluaran atau pemasukan pertamamu dalam hitungan detik.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(22.dp))
-                val ctaBounds = remember { BoundsHolder() }
-                Button(
-                    onClick = { onAddClick(ctaBounds.rect) },
-                    modifier = Modifier
-                        .heightIn(min = 52.dp)
-                        .onGloballyPositioned { ctaBounds.rect = it.boundsInRoot() },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-                ) {
-                    Text(
-                        text = "Catat Transaksi Pertama",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                FilledTonalButton(
-                    onClick = onLoadSampleData,
-                    modifier = Modifier.heightIn(min = 44.dp),
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Text(
-                        text = "Muat Contoh Data",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
             }
         }
     }

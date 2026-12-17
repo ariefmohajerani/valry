@@ -8,6 +8,7 @@ data class Transaction(
     val amount: Long,
     val type: TransactionType,
     val category: Category,
+    val wallet: Wallet? = null,
     val note: String,
     val epochDay: Long,
     val createdAtMillis: Long,

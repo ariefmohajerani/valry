@@ -1,0 +1,544 @@
+package com.valry.app.ui.settings
+
+import android.animation.ValueAnimator
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
+import com.valry.app.core.designsystem.motion.BoundsHolder
+import com.valry.app.core.designsystem.motion.MotionSpecs
+import com.valry.app.core.designsystem.motion.tactilePress
+import com.valry.app.core.designsystem.theme.ValryAccentSeed
+import com.valry.app.core.designsystem.theme.ValryPreferencesController
+import com.valry.app.core.designsystem.theme.ValryThemeMode
+import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.util.GreetingHelper
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    preferencesController: ValryPreferencesController,
+    onOpenProfileEditor: (Rect?) -> Unit,
+    onOpenCategories: (Rect?) -> Unit,
+    onOpenChangelog: (Rect?) -> Unit,
+    onShowMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val prefs = preferencesController.preferences
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val systemDark = isSystemInDarkTheme()
+    val isDark = when (prefs.themeMode) {
+        ValryThemeMode.SYSTEM -> systemDark
+        ValryThemeMode.LIGHT -> false
+        ValryThemeMode.DARK -> true
+    }
+    val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
+
+    val csvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val csv = viewModel.exportTransactionsCsv()
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                            stream.write(csv.toByteArray(Charsets.UTF_8))
+                        } ?: error("OutputStream null")
+                    }.isSuccess
+                }
+                onShowMessage(
+                    if (ok) {
+                        "Transaksi berhasil diekspor ke CSV"
+                    } else {
+                        "Gagal menyimpan berkas CSV"
+                    },
+                )
+            }
+        }
+    }
+
+    val profileBounds = remember { BoundsHolder() }
+    val categoryBounds = remember { BoundsHolder() }
+    val changelogBounds = remember { BoundsHolder() }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(
+            start = 18.dp,
+            end = 18.dp,
+            top = 12.dp,
+            bottom = bottomNavReserve,
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item(key = "settings_header") {
+            Text(
+                text = "Pengaturan",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+
+        item(key = "section_account") {
+            val initial = remember(prefs.displayName) { GreetingHelper.avatarInitial(prefs.displayName) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SettingsSectionHeader("Akun")
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { profileBounds.rect = it.boundsInRoot() }
+                        .tactilePress(pressedScale = 0.985f, withHaptic = true) {
+                            onOpenProfileEditor(profileBounds.rect)
+                        },
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (initial != null) {
+                                Text(
+                                    text = initial,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = prefs.displayName.ifBlank { "Pengguna Valry" },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Profil lokal · Sinkronisasi akun segera hadir",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = "Ubah nama tampilan",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "section_appearance") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SettingsSectionHeader("Tampilan dan tema")
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                SettingsIconBadge(
+                                    icon = Icons.Rounded.Brightness6,
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = "Mode Aplikasi",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = prefs.themeMode.label,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+
+                            ExpressiveSegmentedControl(
+                                items = ValryThemeMode.entries,
+                                selectedItem = prefs.themeMode,
+                                onItemSelected = preferencesController.onSelectThemeMode,
+                                label = { it.label },
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SettingsIconBadge(
+                                    icon = Icons.Rounded.Palette,
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Dynamic Color",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "Ambil warna dari wallpaper (Android 12+)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Switch(
+                                    checked = prefs.dynamicColorEnabled,
+                                    onCheckedChange = { next ->
+                                        preferencesController.onToggleDynamicColor(next)
+                                        onShowMessage(
+                                            if (next) {
+                                                "Dynamic Color diaktifkan"
+                                            } else {
+                                                "Menggunakan palet ${prefs.accentSeed.label}"
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                SettingsIconBadge(
+                                    icon = Icons.Rounded.ColorLens,
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = "Accent Color",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = if (prefs.dynamicColorEnabled) {
+                                            "Ketuk warna untuk memakai palet Valry"
+                                        } else {
+                                            "Aktif: ${prefs.accentSeed.label}"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+
+                            AccentSeedPickerRow(
+                                selectedSeed = prefs.accentSeed,
+                                dynamicColorActive = prefs.dynamicColorEnabled,
+                                isDark = isDark,
+                                onSelectSeed = { seed ->
+                                    if (prefs.dynamicColorEnabled) {
+                                        preferencesController.onToggleDynamicColor(false)
+                                    }
+                                    preferencesController.onSelectAccentSeed(seed)
+                                    onShowMessage("Palet ${seed.label} diterapkan")
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "section_data_management") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SettingsSectionHeader("Manajemen data")
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Category,
+                        title = "Kelola Kategori",
+                        subtitle = "Tambah, ubah, atau arsipkan kategori transaksi",
+                        containerShape = RoundedCornerShape(
+                            topStart = 24.dp,
+                            topEnd = 24.dp,
+                            bottomStart = 6.dp,
+                            bottomEnd = 6.dp,
+                        ),
+                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = { onOpenCategories(categoryBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { categoryBounds.rect = it.boundsInRoot() },
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Rounded.FileDownload,
+                        title = "Ekspor Transaksi ke CSV",
+                        subtitle = "Simpan seluruh catatan ke berkas spreadsheet",
+                        containerShape = RoundedCornerShape(
+                            topStart = 6.dp,
+                            topEnd = 6.dp,
+                            bottomStart = 24.dp,
+                            bottomEnd = 24.dp,
+                        ),
+                        iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        onClick = {
+                            val fileName = "valry-transaksi-${LocalDate.now()}.csv"
+                            csvLauncher.launch(fileName)
+                        },
+                    )
+                }
+            }
+        }
+
+        item(key = "section_about") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SettingsSectionHeader("Tentang")
+                SettingsActionRow(
+                    icon = Icons.Rounded.Description,
+                    title = "Catatan Rilis",
+                    subtitle = "Valry v1.4.0 (Build 6) · Offline-first",
+                    containerShape = RoundedCornerShape(24.dp),
+                    iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    onClick = { onOpenChangelog(changelogBounds.rect) },
+                    modifier = Modifier.onGloballyPositioned { changelogBounds.rect = it.boundsInRoot() },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun SettingsIconBadge(
+    icon: ImageVector,
+    containerColor: Color,
+    iconColor: Color,
+) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(containerColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconColor,
+            modifier = Modifier.size(19.dp),
+        )
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    containerShape: RoundedCornerShape,
+    iconContainerColor: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .tactilePress(pressedScale = 0.985f, withHaptic = true, onClick = onClick),
+        shape = containerShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsIconBadge(
+                icon = icon,
+                containerColor = iconContainerColor,
+                iconColor = iconTint,
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccentSeedPickerRow(
+    selectedSeed: ValryAccentSeed,
+    dynamicColorActive: Boolean,
+    isDark: Boolean,
+    onSelectSeed: (ValryAccentSeed) -> Unit,
+) {
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ValryAccentSeed.entries.forEach { seed ->
+            val isSelected = !dynamicColorActive && seed == selectedSeed
+            val swatchColor = if (isDark) seed.previewDark else seed.previewLight
+            val corner by animateDpAsState(
+                targetValue = if (isSelected) 24.dp else 14.dp,
+                animationSpec = MotionSpecs.ShapeMorphSpring,
+                label = "accent_seed_corner",
+            )
+            val borderColor by animateColorAsState(
+                targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                animationSpec = MotionSpecs.gentleSpring(),
+                label = "accent_seed_border",
+            )
+
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .tactilePress(withHaptic = true, onClick = { onSelectSeed(seed) })
+                    .semantics {
+                        role = Role.RadioButton
+                        selected = isSelected
+                        contentDescription = "Aksen ${seed.label}"
+                    },
+                shape = RoundedCornerShape(if (animationsEnabled) corner else 14.dp),
+                color = swatchColor,
+                border = if (isSelected) BorderStroke(2.dp, borderColor) else null,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = if (isDark) Color(0xFF121318) else Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

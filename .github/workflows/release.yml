@@ -80,11 +80,24 @@ jobs:
           RELEASE_TAG: ${{ steps.apk.outputs.tag }}
           APK_FILE: ${{ steps.apk.outputs.apk_name }}
         run: |
+          CHANGELOG_SECTION=""
+          if [ -f CHANGELOG.md ]; then
+            CHANGELOG_SECTION=$(awk -v tag="$RELEASE_TAG" '
+              index($0, "## [" tag "]") == 1 { capture=1; next }
+              capture && /^## \[/ { exit }
+              capture { print }
+            ' CHANGELOG.md)
+          fi
           {
             echo "## Valry ${RELEASE_TAG}"
             echo ""
-            echo "Modern Native Android daily personal finance tracker built with **Kotlin**, **Jetpack Compose**, **Material Design 3**, and **Liquid Glass**."
-            echo ""
+            if [ -n "$CHANGELOG_SECTION" ]; then
+              echo "$CHANGELOG_SECTION"
+              echo ""
+            else
+              echo "Modern Native Android daily personal finance tracker built with **Kotlin**, **Jetpack Compose**, **Material Design 3**, and **Liquid Glass**."
+              echo ""
+            fi
             echo "### Direct APK Installation (Android 8.0+ / API 26+)"
             echo "1. Download **\`${APK_FILE}\`** from **Assets** below on your Android phone."
             echo "2. If upgrading from an older debug APK build, uninstall the old app first if Android asks for a signature match."
@@ -92,6 +105,7 @@ jobs:
             echo "4. Open **Valry**, which works 100% offline with local Room storage."
           } > release-notes.md
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --notes-file release-notes.md
             gh release upload "$RELEASE_TAG" "${APK_FILE}#Valry ${RELEASE_TAG} (Optimized Release APK)" --clobber
           else
             gh release create "$RELEASE_TAG" "${APK_FILE}#Valry ${RELEASE_TAG} (Optimized Release APK)" \

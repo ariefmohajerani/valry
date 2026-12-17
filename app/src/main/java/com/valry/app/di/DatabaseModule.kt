@@ -3,8 +3,11 @@ package com.valry.app.di
 import android.content.Context
 import androidx.room.Room
 import com.valry.app.data.local.ValryDatabase
+import com.valry.app.data.local.ValryMigrations
 import com.valry.app.data.local.dao.CategoryDao
+import com.valry.app.data.local.dao.PlanningDao
 import com.valry.app.data.local.dao.TransactionDao
+import com.valry.app.data.local.dao.WalletDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,12 +28,20 @@ object DatabaseModule {
             context,
             ValryDatabase::class.java,
             "valry_finance.db",
-        ).build()
+        )
+            .addMigrations(ValryMigrations.MIGRATION_1_2)
+            .build()
     }
 
     @Provides
     fun provideCategoryDao(database: ValryDatabase): CategoryDao = database.categoryDao()
 
     @Provides
+    fun provideWalletDao(database: ValryDatabase): WalletDao = database.walletDao()
+
+    @Provides
     fun provideTransactionDao(database: ValryDatabase): TransactionDao = database.transactionDao()
+
+    @Provides
+    fun providePlanningDao(database: ValryDatabase): PlanningDao = database.planningDao()
 }

@@ -3,20 +3,25 @@ package com.valry.app.core.designsystem.icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Checkroom
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.School
@@ -75,7 +80,38 @@ object CategoryCatalog {
         CategoryIconOption("gaming", "Game", Icons.Rounded.SportsEsports),
         CategoryIconOption("tools", "Perbaikan", Icons.Rounded.Build),
         CategoryIconOption("other", "Lainnya", Icons.Rounded.Category),
+        CategoryIconOption("wallet", "Dompet", Icons.Rounded.AccountBalanceWallet),
+        CategoryIconOption("bank", "Bank", Icons.Rounded.AccountBalance),
+        CategoryIconOption("card", "Kartu", Icons.Rounded.CreditCard),
+        CategoryIconOption("ewallet", "E-Wallet", Icons.Rounded.QrCode2),
+        CategoryIconOption("flag", "Target", Icons.Rounded.Flag),
     )
+
+    private val walletKeys = setOf(
+        "wallet",
+        "bank",
+        "card",
+        "ewallet",
+        "savings",
+        "payments",
+        "trending",
+        "home",
+        "shopping",
+        "work",
+        "flight",
+        "other",
+    )
+
+    val walletIcons: List<CategoryIconOption> by lazy {
+        val byKey = icons.associateBy { it.key }
+        walletKeys.mapNotNull { byKey[it] }
+    }
+
+    val goalIcons: List<CategoryIconOption> by lazy {
+        val keys = listOf("flag", "savings", "home", "flight", "car", "school", "heart", "gift", "shopping", "payments", "trending", "other")
+        val byKey = icons.associateBy { it.key }
+        keys.mapNotNull { byKey[it] }
+    }
 
     val colors: List<ValryColorToken> = listOf(
         ValryColorToken(

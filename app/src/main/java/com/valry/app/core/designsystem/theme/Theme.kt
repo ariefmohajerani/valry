@@ -26,28 +26,72 @@ import com.valry.app.core.designsystem.motion.MotionSpecs
 
 private const val PREFS_NAME = "valry_ui_prefs"
 private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+private const val KEY_THEME_MODE = "theme_mode"
+private const val KEY_ACCENT_SEED = "accent_seed"
+private const val KEY_DISPLAY_NAME = "display_name"
+private const val KEY_HIDE_WALLET_BALANCE = "hide_wallet_balance"
 
 @Immutable
-data class DynamicColorController(
-    val enabled: Boolean,
-    val onToggle: (Boolean) -> Unit,
+data class ValryUiPreferences(
+    val dynamicColorEnabled: Boolean = false,
+    val themeMode: ValryThemeMode = ValryThemeMode.SYSTEM,
+    val accentSeed: ValryAccentSeed = ValryAccentSeed.INDIGO,
+    val displayName: String = "",
+    val hideWalletBalance: Boolean = false,
+)
+
+@Immutable
+data class ValryPreferencesController(
+    val preferences: ValryUiPreferences,
+    val onToggleDynamicColor: (Boolean) -> Unit,
+    val onSelectThemeMode: (ValryThemeMode) -> Unit,
+    val onSelectAccentSeed: (ValryAccentSeed) -> Unit,
+    val onUpdateDisplayName: (String) -> Unit,
+    val onToggleHideWalletBalance: (Boolean) -> Unit,
 )
 
 @Composable
-fun rememberDynamicColorController(): DynamicColorController {
+fun rememberValryPreferencesController(): ValryPreferencesController {
     val context = LocalContext.current
     val prefs = remember(context) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
-    var enabled by remember(prefs) {
-        mutableStateOf(prefs.getBoolean(KEY_DYNAMIC_COLOR, false))
+    var state by remember(prefs) {
+        mutableStateOf(
+            ValryUiPreferences(
+                dynamicColorEnabled = prefs.getBoolean(KEY_DYNAMIC_COLOR, false),
+                themeMode = ValryThemeMode.entries.firstOrNull {
+                    it.name == prefs.getString(KEY_THEME_MODE, null)
+                } ?: ValryThemeMode.SYSTEM,
+                accentSeed = ValryAccentSeed.fromKey(prefs.getString(KEY_ACCENT_SEED, null)),
+                displayName = prefs.getString(KEY_DISPLAY_NAME, "").orEmpty(),
+                hideWalletBalance = prefs.getBoolean(KEY_HIDE_WALLET_BALANCE, false),
+            ),
+        )
     }
-    return remember(enabled, prefs) {
-        DynamicColorController(
-            enabled = enabled,
-            onToggle = { next ->
-                enabled = next
+    return remember(state, prefs) {
+        ValryPreferencesController(
+            preferences = state,
+            onToggleDynamicColor = { next ->
+                state = state.copy(dynamicColorEnabled = next)
                 prefs.edit { putBoolean(KEY_DYNAMIC_COLOR, next) }
+            },
+            onSelectThemeMode = { next ->
+                state = state.copy(themeMode = next)
+                prefs.edit { putString(KEY_THEME_MODE, next.name) }
+            },
+            onSelectAccentSeed = { next ->
+                state = state.copy(accentSeed = next)
+                prefs.edit { putString(KEY_ACCENT_SEED, next.key) }
+            },
+            onUpdateDisplayName = { next ->
+                val sanitized = next.trim().take(40)
+                state = state.copy(displayName = sanitized)
+                prefs.edit { putString(KEY_DISPLAY_NAME, sanitized) }
+            },
+            onToggleHideWalletBalance = { next ->
+                state = state.copy(hideWalletBalance = next)
+                prefs.edit { putBoolean(KEY_HIDE_WALLET_BALANCE, next) }
             },
         )
     }
@@ -56,17 +100,23 @@ fun rememberDynamicColorController(): DynamicColorController {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ValryTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: ValryThemeMode = ValryThemeMode.SYSTEM,
+    accentSeed: ValryAccentSeed = ValryAccentSeed.INDIGO,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val systemDark = isSystemInDarkTheme()
+    val darkTheme = when (themeMode) {
+        ValryThemeMode.SYSTEM -> systemDark
+        ValryThemeMode.LIGHT -> false
+        ValryThemeMode.DARK -> true
+    }
     val context = LocalContext.current
     val rawColorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> ValryDarkColorScheme
-        else -> ValryLightColorScheme
+        else -> valryColorSchemeFor(accentSeed = accentSeed, isDark = darkTheme)
     }
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val animatedColorScheme = if (animationsEnabled) {

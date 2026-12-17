@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.data.repository.CategoryRepository
 import com.valry.app.data.repository.TransactionRepository
-import com.valry.app.domain.model.DailyTransactionGroup
-import com.valry.app.domain.model.Transaction
+import com.valry.app.data.repository.WalletRepository
+import com.valry.app.domain.analytics.SpendingAnalyticsCalculator
+import com.valry.app.domain.model.AnalyticsPeriod
+import com.valry.app.domain.model.SpendingAnalytics
 import com.valry.app.domain.model.TransactionType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -32,17 +35,32 @@ data class CashflowSummary(
     val expenseRatio: Float = 0f,
 )
 
+private data class HomePeriodQuery(
+    val period: AnalyticsPeriod,
+    val anchorMonth: YearMonth,
+    val startEpochDay: Long,
+    val endEpochDay: Long,
+    val label: String,
+)
+
 @Immutable
 data class HomeUiState(
-    val selectedMonth: YearMonth = YearMonth.now(),
-    val selectedMonthLabel: String = DateRangeHelper.formatMonthYear(YearMonth.now()),
+    val period: AnalyticsPeriod = AnalyticsPeriod.MONTH,
+    val anchorMonth: YearMonth = YearMonth.now(),
+    val periodLabel: String = DateRangeHelper.formatMonthYear(YearMonth.now()),
     val canAdvanceMonth: Boolean = false,
-    val typeFilter: TransactionType? = null,
-    val searchQuery: String = "",
-    val isSearchOpen: Boolean = false,
+    val focusType: TransactionType = TransactionType.EXPENSE,
+    val selectedCategoryId: Long? = null,
+    val totalWalletBalance: Long = 0L,
     val summary: CashflowSummary = CashflowSummary(),
-    val dailyGroups: List<DailyTransactionGroup> = emptyList(),
-    val hasAnyTransactionsInMonth: Boolean = false,
+    val analytics: SpendingAnalytics = SpendingAnalyticsCalculator.calculate(
+        transactions = emptyList(),
+        period = AnalyticsPeriod.MONTH,
+        focusType = TransactionType.EXPENSE,
+        startEpochDay = DateRangeHelper.monthBounds(YearMonth.now()).start,
+        endEpochDay = DateRangeHelper.monthBounds(YearMonth.now()).endInclusive,
+    ),
+    val hasAnyTransactionsInLedger: Boolean = false,
     val isLoading: Boolean = true,
 )
 
@@ -51,43 +69,85 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val categoryRepository: CategoryRepository,
+    private val walletRepository: WalletRepository,
 ) : ViewModel() {
 
-    private val selectedMonth = MutableStateFlow(YearMonth.now())
-    private val typeFilter = MutableStateFlow<TransactionType?>(null)
-    private val searchQuery = MutableStateFlow("")
-    private val isSearchOpen = MutableStateFlow(false)
-
-    private var lastDeletedTransaction: Transaction? = null
+    private val selectedPeriod = MutableStateFlow(AnalyticsPeriod.MONTH)
+    private val anchorMonth = MutableStateFlow(YearMonth.now())
+    private val focusType = MutableStateFlow(TransactionType.EXPENSE)
+    private val selectedCategoryId = MutableStateFlow<Long?>(null)
 
     init {
         viewModelScope.launch {
             categoryRepository.ensureSeeded()
+            walletRepository.ensureSeeded()
         }
     }
 
-    private val monthTransactionsFlow = selectedMonth.flatMapLatest { month ->
-        val bounds = DateRangeHelper.monthBounds(month)
-        transactionRepository.observeTransactionsInRange(bounds.start, bounds.endInclusive)
+    private val periodQueryFlow = combine(selectedPeriod, anchorMonth) { period, month ->
+        val today = LocalDate.now()
+        val bounds = when (period) {
+            AnalyticsPeriod.SEVEN_DAYS -> DateRangeHelper.lastDaysBounds(7L, today)
+            AnalyticsPeriod.MONTH -> DateRangeHelper.monthBounds(month)
+            AnalyticsPeriod.THREE_MONTHS -> DateRangeHelper.lastThreeMonthsBounds(YearMonth.now())
+        }
+        val label = when (period) {
+            AnalyticsPeriod.SEVEN_DAYS -> "7 Hari Terakhir"
+            AnalyticsPeriod.MONTH -> DateRangeHelper.formatMonthYear(month)
+            AnalyticsPeriod.THREE_MONTHS -> "3 Bulan Terakhir"
+        }
+        HomePeriodQuery(
+            period = period,
+            anchorMonth = month,
+            startEpochDay = bounds.start,
+            endEpochDay = bounds.endInclusive,
+            label = label,
+        )
     }
 
+    private val periodTransactionsFlow = periodQueryFlow.flatMapLatest { query ->
+        transactionRepository.observeTransactionsInRange(
+            startEpochDay = query.startEpochDay,
+            endEpochDay = query.endEpochDay,
+        )
+    }
+
+    private val hasAnyTransactionsFlow = transactionRepository.observeAllTransactions()
+        .map { it.isNotEmpty() }
+
+    private val totalWalletBalanceFlow = walletRepository.observeWalletSummaries()
+        .map { summaries -> summaries.sumOf { it.currentBalance } }
+
     val uiState: StateFlow<HomeUiState> = combine(
-        selectedMonth,
-        typeFilter,
-        searchQuery,
-        isSearchOpen,
-        monthTransactionsFlow,
-    ) { month, filter, query, searchVisible, transactions ->
+        periodQueryFlow,
+        focusType,
+        selectedCategoryId,
+        periodTransactionsFlow,
+        totalWalletBalanceFlow,
+        hasAnyTransactionsFlow,
+    ) { values ->
+        val query = values[0] as HomePeriodQuery
+        val type = values[1] as TransactionType
+        val catId = values[2] as Long?
+        @Suppress("UNCHECKED_CAST")
+        val transactions = values[3] as List<com.valry.app.domain.model.Transaction>
+        val totalBalance = values[4] as Long
+        val hasAny = values[5] as Boolean
+
         val today = LocalDate.now()
         val currentMonth = YearMonth.now()
         val totalExpense = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
         val totalIncome = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
         val netBalance = totalIncome - totalExpense
 
-        val elapsedDays = when {
-            month == currentMonth -> today.dayOfMonth.toLong()
-            month.isBefore(currentMonth) -> month.lengthOfMonth().toLong()
-            else -> 1L
+        val elapsedDays = when (query.period) {
+            AnalyticsPeriod.SEVEN_DAYS -> 7L
+            AnalyticsPeriod.MONTH -> when {
+                query.anchorMonth == currentMonth -> today.dayOfMonth.toLong()
+                query.anchorMonth.isBefore(currentMonth) -> query.anchorMonth.lengthOfMonth().toLong()
+                else -> 1L
+            }
+            AnalyticsPeriod.THREE_MONTHS -> (query.endEpochDay - query.startEpochDay + 1L)
         }.coerceAtLeast(1L)
 
         val dailyAverage = if (totalExpense == 0L) {
@@ -102,36 +162,26 @@ class HomeViewModel @Inject constructor(
             else -> 0f
         }
 
-        val normalizedQuery = query.trim()
-        val filtered = transactions.filter { tx ->
-            val matchesType = filter == null || tx.type == filter
-            val matchesQuery = normalizedQuery.isEmpty() ||
-                tx.category.name.contains(normalizedQuery, ignoreCase = true) ||
-                tx.note.contains(normalizedQuery, ignoreCase = true)
-            matchesType && matchesQuery
+        val analytics = SpendingAnalyticsCalculator.calculate(
+            transactions = transactions,
+            period = query.period,
+            focusType = type,
+            startEpochDay = query.startEpochDay,
+            endEpochDay = query.endEpochDay,
+        )
+
+        val validSelectedCategoryId = catId?.takeIf { id ->
+            analytics.categorySlices.any { it.category.id == id }
         }
 
-        val groups = filtered
-            .groupBy { it.epochDay }
-            .entries
-            .sortedByDescending { it.key }
-            .map { (epochDay, dayItems) ->
-                DailyTransactionGroup(
-                    epochDay = epochDay,
-                    headerLabel = DateRangeHelper.formatRelativeDayHeader(epochDay, today),
-                    dailyExpenseTotal = dayItems.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount },
-                    dailyIncomeTotal = dayItems.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
-                    transactions = dayItems,
-                )
-            }
-
         HomeUiState(
-            selectedMonth = month,
-            selectedMonthLabel = DateRangeHelper.formatMonthYear(month),
-            canAdvanceMonth = month.isBefore(currentMonth),
-            typeFilter = filter,
-            searchQuery = query,
-            isSearchOpen = searchVisible,
+            period = query.period,
+            anchorMonth = query.anchorMonth,
+            periodLabel = query.label,
+            canAdvanceMonth = query.anchorMonth.isBefore(currentMonth),
+            focusType = type,
+            selectedCategoryId = validSelectedCategoryId,
+            totalWalletBalance = totalBalance,
             summary = CashflowSummary(
                 totalExpense = totalExpense,
                 totalIncome = totalIncome,
@@ -139,8 +189,8 @@ class HomeViewModel @Inject constructor(
                 dailyAverageExpense = dailyAverage,
                 expenseRatio = ratio,
             ),
-            dailyGroups = groups,
-            hasAnyTransactionsInMonth = transactions.isNotEmpty(),
+            analytics = analytics,
+            hasAnyTransactionsInLedger = hasAny,
             isLoading = false,
         )
     }.stateIn(
@@ -149,55 +199,39 @@ class HomeViewModel @Inject constructor(
         initialValue = HomeUiState(),
     )
 
+    fun selectPeriod(period: AnalyticsPeriod) {
+        selectedPeriod.value = period
+        selectedCategoryId.value = null
+    }
+
+    fun selectFocusType(type: TransactionType) {
+        if (focusType.value != type) {
+            focusType.value = type
+            selectedCategoryId.value = null
+        }
+    }
+
     fun previousMonth() {
-        selectedMonth.value = selectedMonth.value.minusMonths(1)
+        anchorMonth.value = anchorMonth.value.minusMonths(1)
+        selectedCategoryId.value = null
     }
 
     fun nextMonth() {
         val currentMonth = YearMonth.now()
-        if (selectedMonth.value.isBefore(currentMonth)) {
-            selectedMonth.value = selectedMonth.value.plusMonths(1)
+        if (anchorMonth.value.isBefore(currentMonth)) {
+            anchorMonth.value = anchorMonth.value.plusMonths(1)
+            selectedCategoryId.value = null
         }
     }
 
-    fun selectTypeFilter(filter: TransactionType?) {
-        typeFilter.value = filter
-    }
-
-    fun toggleSearch() {
-        val next = !isSearchOpen.value
-        isSearchOpen.value = next
-        if (!next) {
-            searchQuery.value = ""
-        }
-    }
-
-    fun updateSearchQuery(query: String) {
-        searchQuery.value = query
-    }
-
-    fun deleteTransaction(transaction: Transaction) {
-        lastDeletedTransaction = transaction
-        viewModelScope.launch {
-            transactionRepository.deleteTransaction(transaction.id)
-        }
-    }
-
-    fun registerDeletedForUndo(transaction: Transaction) {
-        lastDeletedTransaction = transaction
-    }
-
-    fun undoDelete() {
-        val pending = lastDeletedTransaction ?: return
-        lastDeletedTransaction = null
-        viewModelScope.launch {
-            transactionRepository.restoreTransaction(pending)
-        }
+    fun toggleCategorySelection(categoryId: Long?) {
+        selectedCategoryId.value = if (selectedCategoryId.value == categoryId) null else categoryId
     }
 
     fun loadSampleData() {
         viewModelScope.launch {
-            selectedMonth.value = YearMonth.now()
+            anchorMonth.value = YearMonth.now()
+            selectedPeriod.value = AnalyticsPeriod.MONTH
             transactionRepository.seedSampleTransactionsIfEmpty()
         }
     }

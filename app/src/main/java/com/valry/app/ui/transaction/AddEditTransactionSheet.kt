@@ -79,6 +79,7 @@ import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
+import com.valry.app.domain.model.Wallet
 import com.valry.app.ui.transaction.components.TactileAmountKeypad
 import java.time.Instant
 import java.time.LocalDate
@@ -282,6 +283,30 @@ fun AddEditTransactionSheet(
             }
         }
 
+        if (state.wallets.isNotEmpty()) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp),
+            ) {
+                items(
+                    items = state.wallets,
+                    key = { it.id },
+                ) { wallet ->
+                    WalletChipItem(
+                        wallet = wallet,
+                        selected = wallet.id == state.selectedWalletId,
+                        onClick = { viewModel.selectWallet(wallet.id) },
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = tween(220),
+                            placementSpec = MotionSpecs.PlacementSpring,
+                            fadeOutSpec = tween(180),
+                        ),
+                    )
+                }
+            }
+        }
+
         OutlinedTextField(
             value = state.note,
             onValueChange = viewModel::updateNote,
@@ -433,6 +458,77 @@ private fun CategoryChipItem(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = category.name,
+                style = MaterialTheme.typography.labelMedium,
+                color = chipFg,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WalletChipItem(
+    wallet: Wallet,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = ValryThemeTokens.colors.isDark
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val colorToken = CategoryCatalog.colorFor(wallet.colorKey)
+    val accentColor = colorToken.accent(isDark)
+    val containerColor = colorToken.container(isDark)
+
+    val animatedCorner by animateDpAsState(
+        targetValue = if (selected) 22.dp else 12.dp,
+        animationSpec = MotionSpecs.ShapeMorphSpring,
+        label = "tx_wallet_chip_corner",
+    )
+    val cornerRadius = if (animationsEnabled) animatedCorner else if (selected) 22.dp else 12.dp
+    val chipBg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "tx_wallet_chip_bg",
+    )
+    val chipFg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "tx_wallet_chip_fg",
+    )
+
+    Surface(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .tactilePress(withHaptic = true, onClick = onClick)
+            .semantics {
+                role = Role.RadioButton
+                this.selected = selected
+            },
+        shape = RoundedCornerShape(cornerRadius),
+        color = chipBg,
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(containerColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CategoryCatalog.iconFor(wallet.iconKey),
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = wallet.name,
                 style = MaterialTheme.typography.labelMedium,
                 color = chipFg,
             )

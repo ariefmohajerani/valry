@@ -2,6 +2,7 @@ package com.valry.app.data.repository
 
 import com.valry.app.data.local.dao.CategoryDao
 import com.valry.app.data.local.dao.TransactionDao
+import com.valry.app.data.local.dao.WalletDao
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -16,7 +17,9 @@ import javax.inject.Singleton
 class TransactionRepository @Inject constructor(
     private val transactionDao: TransactionDao,
     private val categoryDao: CategoryDao,
+    private val walletDao: WalletDao,
     private val categoryRepository: CategoryRepository,
+    private val walletRepository: WalletRepository,
 ) {
 
     fun observeTransactionsInRange(
@@ -29,6 +32,9 @@ class TransactionRepository @Inject constructor(
             .map { rows -> rows.map { it.toDomain() } }
     }
 
+    fun observeAllTransactions(): Flow<List<Transaction>> =
+        transactionDao.observeAllTransactions().map { rows -> rows.map { it.toDomain() } }
+
     suspend fun getTransactionById(id: Long): Transaction? =
         transactionDao.getTransactionById(id)?.toDomain()
 
@@ -37,15 +43,19 @@ class TransactionRepository @Inject constructor(
         amount: Long,
         type: TransactionType,
         categoryId: Long,
+        walletId: Long? = null,
         note: String,
         epochDay: Long,
         createdAtMillis: Long = System.currentTimeMillis(),
     ): Long {
+        walletRepository.ensureSeeded()
+        val resolvedWalletId = walletId ?: walletDao.observeActiveWallets().first().firstOrNull()?.id
         val entity = TransactionEntity(
             id = id,
             amount = amount,
             type = type,
             categoryId = categoryId,
+            walletId = resolvedWalletId,
             note = note.trim(),
             epochDay = epochDay,
             createdAtMillis = createdAtMillis,
@@ -65,6 +75,7 @@ class TransactionRepository @Inject constructor(
                 amount = transaction.amount,
                 type = transaction.type,
                 categoryId = transaction.category.id,
+                walletId = transaction.wallet?.id,
                 note = transaction.note,
                 epochDay = transaction.epochDay,
                 createdAtMillis = transaction.createdAtMillis,
@@ -76,11 +87,35 @@ class TransactionRepository @Inject constructor(
         transactionDao.deleteTransactionById(transactionId)
     }
 
+    suspend fun exportCsvContent(): String {
+        val transactions = observeAllTransactions().first()
+        val sb = StringBuilder()
+        sb.appendLine("Tanggal,Tipe,Kategori,Dompet,Nominal,Catatan")
+        transactions.forEach { tx ->
+            val date = LocalDate.ofEpochDay(tx.epochDay).toString()
+            val type = tx.type.label
+            val category = csvEscape(tx.category.name)
+            val wallet = csvEscape(tx.wallet?.name.orEmpty().ifBlank { "Umum" })
+            val note = csvEscape(tx.note)
+            sb.appendLine("$date,$type,$category,$wallet,${tx.amount},$note")
+        }
+        return sb.toString()
+    }
+
+    private fun csvEscape(raw: String): String {
+        if (!raw.contains(',') && !raw.contains('"') && !raw.contains('\n')) {
+            return raw
+        }
+        return "\"${raw.replace("\"", "\"\"")}\""
+    }
+
     suspend fun seedSampleTransactionsIfEmpty(today: LocalDate = LocalDate.now()): Boolean {
         categoryRepository.ensureSeeded()
+        walletRepository.ensureSeeded()
         if (transactionDao.countAll() > 0) return false
 
         val categories = categoryDao.observeActiveCategories().first()
+        val wallets = walletDao.observeActiveWallets().first()
         val expenseCats = categories.filter { it.type == TransactionType.EXPENSE }
         val incomeCats = categories.filter { it.type == TransactionType.INCOME }
         if (expenseCats.isEmpty() || incomeCats.isEmpty()) return false
@@ -91,6 +126,15 @@ class TransactionRepository @Inject constructor(
                 ?: pool.first().id
         }
 
+        fun walletId(namePrefix: String): Long? {
+            return wallets.firstOrNull { it.name.contains(namePrefix, ignoreCase = true) }?.id
+                ?: wallets.firstOrNull()?.id
+        }
+
+        val cashId = walletId("Tunai")
+        val bankId = walletId("Bank")
+        val ewalletId = walletId("E-Wallet")
+
         val now = System.currentTimeMillis()
         val todayEpoch = today.toEpochDay()
         val firstOfMonth = today.withDayOfMonth(1).toEpochDay()
@@ -100,6 +144,7 @@ class TransactionRepository @Inject constructor(
                 amount = 8_500_000L,
                 type = TransactionType.INCOME,
                 categoryId = catId("Gaji", TransactionType.INCOME),
+                walletId = bankId,
                 note = "Gaji bulanan",
                 epochDay = firstOfMonth,
                 createdAtMillis = now - 800_000L,
@@ -108,6 +153,7 @@ class TransactionRepository @Inject constructor(
                 amount = 42_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Makan", TransactionType.EXPENSE),
+                walletId = ewalletId,
                 note = "Makan siang kantor",
                 epochDay = todayEpoch,
                 createdAtMillis = now - 10_000L,
@@ -116,6 +162,7 @@ class TransactionRepository @Inject constructor(
                 amount = 28_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Kopi", TransactionType.EXPENSE),
+                walletId = ewalletId,
                 note = "Es kopi susu",
                 epochDay = todayEpoch,
                 createdAtMillis = now - 20_000L,
@@ -124,6 +171,7 @@ class TransactionRepository @Inject constructor(
                 amount = 34_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Transport", TransactionType.EXPENSE),
+                walletId = cashId,
                 note = "Ojek & KRL",
                 epochDay = (todayEpoch - 1L).coerceAtLeast(firstOfMonth),
                 createdAtMillis = now - 100_000L,
@@ -132,6 +180,7 @@ class TransactionRepository @Inject constructor(
                 amount = 165_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Belanja", TransactionType.EXPENSE),
+                walletId = bankId,
                 note = "Kebutuhan dapur mingguan",
                 epochDay = (todayEpoch - 1L).coerceAtLeast(firstOfMonth),
                 createdAtMillis = now - 110_000L,
@@ -140,6 +189,7 @@ class TransactionRepository @Inject constructor(
                 amount = 350_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Tagihan", TransactionType.EXPENSE),
+                walletId = bankId,
                 note = "Internet & listrik",
                 epochDay = (todayEpoch - 2L).coerceAtLeast(firstOfMonth),
                 createdAtMillis = now - 200_000L,
@@ -148,6 +198,7 @@ class TransactionRepository @Inject constructor(
                 amount = 75_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Hiburan", TransactionType.EXPENSE),
+                walletId = ewalletId,
                 note = "Tiket bioskop",
                 epochDay = (todayEpoch - 3L).coerceAtLeast(firstOfMonth),
                 createdAtMillis = now - 300_000L,
@@ -156,6 +207,7 @@ class TransactionRepository @Inject constructor(
                 amount = 1_250_000L,
                 type = TransactionType.INCOME,
                 categoryId = catId("Proyek", TransactionType.INCOME),
+                walletId = bankId,
                 note = "Desain UI lepas",
                 epochDay = (todayEpoch - 4L).coerceAtLeast(firstOfMonth),
                 createdAtMillis = now - 400_000L,
@@ -164,6 +216,7 @@ class TransactionRepository @Inject constructor(
                 amount = 95_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Kesehatan", TransactionType.EXPENSE),
+                walletId = cashId,
                 note = "Vitamin & apotek",
                 epochDay = (todayEpoch - 5L).coerceAtLeast(firstOfMonth),
                 createdAtMillis = now - 500_000L,
@@ -172,6 +225,7 @@ class TransactionRepository @Inject constructor(
                 amount = 58_000L,
                 type = TransactionType.EXPENSE,
                 categoryId = catId("Makan", TransactionType.EXPENSE),
+                walletId = cashId,
                 note = "Makan malam",
                 epochDay = (todayEpoch - 6L).coerceAtLeast(firstOfMonth),
                 createdAtMillis = now - 600_000L,

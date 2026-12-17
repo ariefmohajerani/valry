@@ -1,0 +1,231 @@
+package com.valry.app.ui.wallet
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.valry.app.core.designsystem.component.FluidCurrencyDisplay
+import com.valry.app.core.designsystem.motion.tactilePress
+import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.util.CurrencyFormatter
+import com.valry.app.core.util.KeypadInputReducer
+import com.valry.app.domain.model.Wallet
+import com.valry.app.ui.transaction.components.TactileAmountKeypad
+import java.time.LocalDate
+
+@Composable
+fun WalletTransferSheet(
+    wallets: List<Wallet>,
+    initialFromWallet: Wallet?,
+    onConfirmTransfer: (fromWallet: Wallet, toWallet: Wallet, amount: Long, note: String, epochDay: Long) -> Unit,
+) {
+    if (wallets.size < 2) return
+    val defaultFrom = initialFromWallet?.id ?: wallets.first().id
+    var fromId by remember(wallets, defaultFrom) { mutableLongStateOf(defaultFrom) }
+    var toId by remember(wallets, defaultFrom) {
+        mutableLongStateOf(wallets.first { it.id != defaultFrom }.id)
+    }
+    var amount by remember { mutableLongStateOf(0L) }
+    var note by remember { mutableStateOf("") }
+
+    val fromWallet = wallets.firstOrNull { it.id == fromId } ?: wallets.first()
+    val toWallet = wallets.firstOrNull { it.id == toId } ?: wallets.first { it.id != fromWallet.id }
+    val canConfirm = fromWallet.id != toWallet.id && amount > 0L
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "Transfer Antar Dompet",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Dari Dompet",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp),
+            ) {
+                items(wallets, key = { "from_${it.id}" }) { wallet ->
+                    TransferWalletChip(
+                        wallet = wallet,
+                        selected = wallet.id == fromWallet.id,
+                        onClick = {
+                            fromId = wallet.id
+                            if (toId == wallet.id) {
+                                toId = wallets.first { it.id != wallet.id }.id
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Ke Dompet",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp),
+            ) {
+                items(wallets.filter { it.id != fromWallet.id }, key = { "to_${it.id}" }) { wallet ->
+                    TransferWalletChip(
+                        wallet = wallet,
+                        selected = wallet.id == toWallet.id,
+                        onClick = { toId = wallet.id },
+                    )
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                FluidCurrencyDisplay(
+                    amount = amount,
+                    formattedText = CurrencyFormatter.formatRupiah(amount),
+                    style = ValryThemeTokens.numeric.displayHero,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlignCenter = true,
+                )
+            }
+        }
+
+        OutlinedTextField(
+            value = note,
+            onValueChange = { if (it.length <= 60) note = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Catatan transfer (opsional)") },
+            placeholder = { Text("Misal: Top up e-wallet") },
+            singleLine = true,
+            shape = RoundedCornerShape(18.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        )
+
+        TactileAmountKeypad(
+            onDigitTap = { digit -> amount = KeypadInputReducer.appendDigit(amount, digit) },
+            onTripleZeroTap = { amount = KeypadInputReducer.appendTripleZero(amount) },
+            onBackspaceTap = { amount = KeypadInputReducer.backspace(amount) },
+            onClearAmount = { amount = 0L },
+            onQuickIncrementTap = { inc -> amount = KeypadInputReducer.addIncrement(amount, inc) },
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        Button(
+            onClick = {
+                if (canConfirm) {
+                    onConfirmTransfer(fromWallet, toWallet, amount, note, LocalDate.now().toEpochDay())
+                }
+            },
+            enabled = canConfirm,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(22.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        ) {
+            Text(
+                text = "Transfer Dana",
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TransferWalletChip(
+    wallet: Wallet,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .tactilePress(withHaptic = true, onClick = onClick)
+            .semantics {
+                role = Role.RadioButton
+                this.selected = selected
+            },
+        shape = RoundedCornerShape(if (selected) 22.dp else 14.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = wallet.name,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+    }
+}

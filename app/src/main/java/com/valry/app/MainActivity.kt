@@ -2,10 +2,14 @@ package com.valry.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import com.valry.app.core.designsystem.theme.ValryTheme
-import com.valry.app.core.designsystem.theme.rememberDynamicColorController
+import com.valry.app.core.designsystem.theme.ValryThemeMode
+import com.valry.app.core.designsystem.theme.rememberValryPreferencesController
 import com.valry.app.ui.ValryRootScreen
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -15,11 +19,32 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val dynamicColorController = rememberDynamicColorController()
-            ValryTheme(dynamicColor = dynamicColorController.enabled) {
+            val prefsController = rememberValryPreferencesController()
+            val prefs = prefsController.preferences
+            val systemDark = isSystemInDarkTheme()
+            val isDark = when (prefs.themeMode) {
+                ValryThemeMode.SYSTEM -> systemDark
+                ValryThemeMode.LIGHT -> false
+                ValryThemeMode.DARK -> true
+            }
+            LaunchedEffect(isDark) {
+                val style = if (isDark) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                    )
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            ValryTheme(
+                themeMode = prefs.themeMode,
+                accentSeed = prefs.accentSeed,
+                dynamicColor = prefs.dynamicColorEnabled,
+            ) {
                 ValryRootScreen(
-                    isDynamicColorEnabled = dynamicColorController.enabled,
-                    onToggleDynamicColor = dynamicColorController.onToggle,
+                    preferencesController = prefsController,
                 )
             }
         }

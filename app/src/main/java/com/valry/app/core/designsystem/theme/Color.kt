@@ -149,6 +149,166 @@ val ValryDarkColorScheme = darkColorScheme(
     onErrorContainer = ValryDarkOnErrorContainer,
 )
 
+enum class ValryThemeMode(val label: String) {
+    SYSTEM("Sistem"),
+    LIGHT("Terang"),
+    DARK("Gelap"),
+}
+
+enum class ValryAccentSeed(
+    val key: String,
+    val label: String,
+    val previewLight: Color,
+    val previewDark: Color,
+) {
+    INDIGO("indigo", "Slate Indigo", Color(0xFF44538F), Color(0xFFB8C4FF)),
+    SAGE("sage", "Eucalyptus", Color(0xFF236A4B), Color(0xFF93D5B2)),
+    COBALT("cobalt", "Cobalt", Color(0xFF265B96), Color(0xFF9EC4F8)),
+    TERRACOTTA("terracotta", "Terracotta", Color(0xFF8F4836), Color(0xFFFFB4A2)),
+    PLUM("plum", "Rose Plum", Color(0xFF7A466B), Color(0xFFE7B2D5)),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): ValryAccentSeed =
+            entries.firstOrNull { it.key == key } ?: INDIGO
+    }
+}
+
+fun valryColorSchemeFor(
+    accentSeed: ValryAccentSeed,
+    isDark: Boolean,
+): ColorScheme {
+    if (!isDark) {
+        return when (accentSeed) {
+            ValryAccentSeed.INDIGO -> ValryLightColorScheme
+            ValryAccentSeed.SAGE -> ValryLightColorScheme.copy(
+                primary = Color(0xFF236A4B),
+                onPrimary = Color(0xFFFFFFFF),
+                primaryContainer = Color(0xFFBEEAD0),
+                onPrimaryContainer = Color(0xFF062115),
+                inversePrimary = Color(0xFF93D5B2),
+                secondary = Color(0xFF4D6357),
+                onSecondary = Color(0xFFFFFFFF),
+                secondaryContainer = Color(0xFFD0E8D9),
+                onSecondaryContainer = Color(0xFF0B1F16),
+                tertiary = Color(0xFF3E6374),
+                onTertiary = Color(0xFFFFFFFF),
+                tertiaryContainer = Color(0xFFC2E8FC),
+                onTertiaryContainer = Color(0xFF001F2A),
+            )
+            ValryAccentSeed.COBALT -> ValryLightColorScheme.copy(
+                primary = Color(0xFF265B96),
+                onPrimary = Color(0xFFFFFFFF),
+                primaryContainer = Color(0xFFD7E3FF),
+                onPrimaryContainer = Color(0xFF0A203F),
+                inversePrimary = Color(0xFF9EC4F8),
+                secondary = Color(0xFF535E73),
+                onSecondary = Color(0xFFFFFFFF),
+                secondaryContainer = Color(0xFFD6E2F9),
+                onSecondaryContainer = Color(0xFF101B2D),
+                tertiary = Color(0xFF6B5578),
+                onTertiary = Color(0xFFFFFFFF),
+                tertiaryContainer = Color(0xFFF3DAFF),
+                onTertiaryContainer = Color(0xFF251431),
+            )
+            ValryAccentSeed.TERRACOTTA -> ValryLightColorScheme.copy(
+                primary = Color(0xFF8F4836),
+                onPrimary = Color(0xFFFFFFFF),
+                primaryContainer = Color(0xFFFFDBD1),
+                onPrimaryContainer = Color(0xFF380D04),
+                inversePrimary = Color(0xFFFFB4A2),
+                secondary = Color(0xFF76564E),
+                onSecondary = Color(0xFFFFFFFF),
+                secondaryContainer = Color(0xFFFFDAD1),
+                onSecondaryContainer = Color(0xFF2C150F),
+                tertiary = Color(0xFF6C5D2F),
+                onTertiary = Color(0xFFFFFFFF),
+                tertiaryContainer = Color(0xFFF6E1A7),
+                onTertiaryContainer = Color(0xFF231A00),
+            )
+            ValryAccentSeed.PLUM -> ValryLightColorScheme.copy(
+                primary = Color(0xFF7A466B),
+                onPrimary = Color(0xFFFFFFFF),
+                primaryContainer = Color(0xFFFFD7F0),
+                onPrimaryContainer = Color(0xFF2E0C24),
+                inversePrimary = Color(0xFFE7B2D5),
+                secondary = Color(0xFF6C5866),
+                onSecondary = Color(0xFFFFFFFF),
+                secondaryContainer = Color(0xFFF5DBEB),
+                onSecondaryContainer = Color(0xFF251621),
+                tertiary = Color(0xFF7F5243),
+                onTertiary = Color(0xFFFFFFFF),
+                tertiaryContainer = Color(0xFFFFDBD0),
+                onTertiaryContainer = Color(0xFF311108),
+            )
+        }
+    }
+
+    return when (accentSeed) {
+        ValryAccentSeed.INDIGO -> ValryDarkColorScheme
+        ValryAccentSeed.SAGE -> ValryDarkColorScheme.copy(
+            primary = Color(0xFF93D5B2),
+            onPrimary = Color(0xFF073822),
+            primaryContainer = Color(0xFF1B5138),
+            onPrimaryContainer = Color(0xFFD4F5E1),
+            inversePrimary = Color(0xFF236A4B),
+            secondary = Color(0xFFB5CCBE),
+            onSecondary = Color(0xFF20352A),
+            secondaryContainer = Color(0xFF364B40),
+            onSecondaryContainer = Color(0xFFD0E8D9),
+            tertiary = Color(0xFFA6CCE0),
+            onTertiary = Color(0xFF083544),
+            tertiaryContainer = Color(0xFF254B5B),
+            onTertiaryContainer = Color(0xFFC2E8FC),
+        )
+        ValryAccentSeed.COBALT -> ValryDarkColorScheme.copy(
+            primary = Color(0xFF9EC4F8),
+            onPrimary = Color(0xFF0F2F58),
+            primaryContainer = Color(0xFF204777),
+            onPrimaryContainer = Color(0xFFDAE6FF),
+            inversePrimary = Color(0xFF265B96),
+            secondary = Color(0xFFBAC6DC),
+            onSecondary = Color(0xFF253043),
+            secondaryContainer = Color(0xFF3C475A),
+            onSecondaryContainer = Color(0xFFD6E2F9),
+            tertiary = Color(0xFFD7BEE4),
+            onTertiary = Color(0xFF3B2848),
+            tertiaryContainer = Color(0xFF533E60),
+            onTertiaryContainer = Color(0xFFF3DAFF),
+        )
+        ValryAccentSeed.TERRACOTTA -> ValryDarkColorScheme.copy(
+            primary = Color(0xFFFFB4A2),
+            onPrimary = Color(0xFF561F12),
+            primaryContainer = Color(0xFF733324),
+            onPrimaryContainer = Color(0xFFFFE0D7),
+            inversePrimary = Color(0xFF8F4836),
+            secondary = Color(0xFFE6BDB3),
+            onSecondary = Color(0xFF442A23),
+            secondaryContainer = Color(0xFF5D3F38),
+            onSecondaryContainer = Color(0xFFFFDAD1),
+            tertiary = Color(0xFFD9C58D),
+            onTertiary = Color(0xFF3B2F06),
+            tertiaryContainer = Color(0xFF53451A),
+            onTertiaryContainer = Color(0xFFF6E1A7),
+        )
+        ValryAccentSeed.PLUM -> ValryDarkColorScheme.copy(
+            primary = Color(0xFFE7B2D5),
+            onPrimary = Color(0xFF481B3B),
+            primaryContainer = Color(0xFF623053),
+            onPrimaryContainer = Color(0xFFFFE0F4),
+            inversePrimary = Color(0xFF7A466B),
+            secondary = Color(0xFFD8BFCE),
+            onSecondary = Color(0xFF3B2B36),
+            secondaryContainer = Color(0xFF53414D),
+            onSecondaryContainer = Color(0xFFF5DBEB),
+            tertiary = Color(0xFFF2B8A6),
+            onTertiary = Color(0xFF4A251A),
+            tertiaryContainer = Color(0xFF643B2E),
+            onTertiaryContainer = Color(0xFFFFDBD0),
+        )
+    }
+}
+
 @Immutable
 data class ValryExtendedColors(
     val isDark: Boolean,
@@ -156,6 +316,8 @@ data class ValryExtendedColors(
     val positiveContainer: Color,
     val negative: Color,
     val negativeContainer: Color,
+    val warning: Color,
+    val warningContainer: Color,
     val glassTint: Color,
     val chartGrid: Color,
     val chartBarMuted: Color,
@@ -172,6 +334,8 @@ fun valryExtendedColorsFor(
             positiveContainer = Color(0xFF1E3E2B),
             negative = Color(0xFFF2B2AA),
             negativeContainer = Color(0xFF4E201B),
+            warning = Color(0xFFE6C27A),
+            warningContainer = Color(0xFF443514),
             glassTint = colorScheme.surfaceContainerHigh.copy(alpha = 0.24f),
             chartGrid = colorScheme.outlineVariant.copy(alpha = 0.55f),
             chartBarMuted = colorScheme.surfaceContainerHighest,
@@ -183,6 +347,8 @@ fun valryExtendedColorsFor(
             positiveContainer = Color(0xFFDAF3E4),
             negative = Color(0xFFAE362C),
             negativeContainer = Color(0xFFFCE3DF),
+            warning = Color(0xFF7D560E),
+            warningContainer = Color(0xFFF8E8C7),
             glassTint = colorScheme.surfaceContainerHigh.copy(alpha = 0.32f),
             chartGrid = colorScheme.outlineVariant.copy(alpha = 0.6f),
             chartBarMuted = colorScheme.surfaceContainerHighest,

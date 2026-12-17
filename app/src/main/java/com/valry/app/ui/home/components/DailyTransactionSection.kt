@@ -204,10 +204,14 @@ private fun TransactionRowContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (transaction.note.isNotBlank()) {
+                val subtitle = listOfNotNull(
+                    transaction.wallet?.name?.takeIf { it.isNotBlank() },
+                    transaction.note.takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
+                if (subtitle.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = transaction.note,
+                        text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

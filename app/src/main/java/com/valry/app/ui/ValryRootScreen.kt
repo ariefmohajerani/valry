@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -32,14 +33,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.FluidMorphSheet
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
+import com.valry.app.core.designsystem.theme.ValryPreferencesController
 import com.valry.app.domain.model.Category
+import com.valry.app.domain.model.PlannedBill
+import com.valry.app.domain.model.PlanningSection
+import com.valry.app.domain.model.SavingGoal
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
-import com.valry.app.ui.analytics.AnalyticsScreen
-import com.valry.app.ui.analytics.AnalyticsViewModel
+import com.valry.app.domain.model.Wallet
 import com.valry.app.ui.category.CategoryEditorSheet
 import com.valry.app.ui.category.CategoryManageScreen
 import com.valry.app.ui.category.CategoryViewModel
@@ -47,8 +52,25 @@ import com.valry.app.ui.home.HomeScreen
 import com.valry.app.ui.home.HomeViewModel
 import com.valry.app.ui.navigation.GlassBottomDock
 import com.valry.app.ui.navigation.ValryTab
+import com.valry.app.ui.navigation.rememberDockFabConfig
+import com.valry.app.ui.planning.BillEditorSheet
+import com.valry.app.ui.planning.BudgetEditorSheet
+import com.valry.app.ui.planning.GoalDepositSheet
+import com.valry.app.ui.planning.GoalEditorSheet
+import com.valry.app.ui.planning.PlanningScreen
+import com.valry.app.ui.planning.PlanningViewModel
+import com.valry.app.ui.settings.ChangelogSheet
+import com.valry.app.ui.settings.ProfileEditorSheet
+import com.valry.app.ui.settings.SettingsScreen
+import com.valry.app.ui.settings.SettingsViewModel
 import com.valry.app.ui.transaction.AddEditTransactionSheet
 import com.valry.app.ui.transaction.TransactionSheetViewModel
+import com.valry.app.ui.transactions.TransactionsScreen
+import com.valry.app.ui.transactions.TransactionsViewModel
+import com.valry.app.ui.wallet.WalletEditorSheet
+import com.valry.app.ui.wallet.WalletScreen
+import com.valry.app.ui.wallet.WalletTransferSheet
+import com.valry.app.ui.wallet.WalletViewModel
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.abs
@@ -60,25 +82,51 @@ private data class CategoryEditorRequest(
     val linkToTransactionSheet: Boolean,
 )
 
+private sealed interface PlanningSheetRequest {
+    data class Budget(
+        val categoryId: Long?,
+        val initialAmount: Long,
+        val existingBudgetId: Long?,
+    ) : PlanningSheetRequest
+
+    data class Bill(val editingBill: PlannedBill?) : PlanningSheetRequest
+    data class Goal(val editingGoal: SavingGoal?) : PlanningSheetRequest
+    data class Deposit(val goal: SavingGoal) : PlanningSheetRequest
+}
+
+private data class WalletEditorRequest(
+    val editingWallet: Wallet?,
+)
+
+private data class WalletTransferRequest(
+    val initialFromWallet: Wallet?,
+)
+
 @Composable
 fun ValryRootScreen(
+    preferencesController: ValryPreferencesController,
     modifier: Modifier = Modifier,
-    isDynamicColorEnabled: Boolean = false,
-    onToggleDynamicColor: (Boolean) -> Unit = {},
 ) {
+    val prefs = preferencesController.preferences
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val hazeState = rememberHazeState()
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     val homeViewModel: HomeViewModel = hiltViewModel()
-    val analyticsViewModel: AnalyticsViewModel = hiltViewModel()
+    val transactionsViewModel: TransactionsViewModel = hiltViewModel()
+    val walletViewModel: WalletViewModel = hiltViewModel()
+    val planningViewModel: PlanningViewModel = hiltViewModel()
+    val settingsViewModel: SettingsViewModel = hiltViewModel()
     val categoryViewModel: CategoryViewModel = hiltViewModel()
     val transactionSheetViewModel: TransactionSheetViewModel = hiltViewModel()
 
+    val walletState by walletViewModel.uiState.collectAsStateWithLifecycle()
+    val planningState by planningViewModel.uiState.collectAsStateWithLifecycle()
+
     val tabs = ValryTab.entries
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
-    var selectedTab by remember { mutableStateOf(ValryTab.JOURNAL) }
+    var selectedTab by remember { mutableStateOf(ValryTab.HOME) }
 
     LaunchedEffect(selectedTab, animationsEnabled) {
         val targetIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
@@ -101,27 +149,65 @@ fun ValryRootScreen(
         lastCategoryEditorRequest = categoryEditorRequest
     }
 
-    val quickAddOrbBounds = remember { BoundsHolder() }
+    var walletEditorRequest by remember { mutableStateOf<WalletEditorRequest?>(null) }
+    var lastWalletEditorRequest by remember { mutableStateOf<WalletEditorRequest?>(null) }
+    if (walletEditorRequest != null) {
+        lastWalletEditorRequest = walletEditorRequest
+    }
+
+    var walletTransferRequest by remember { mutableStateOf<WalletTransferRequest?>(null) }
+    var lastWalletTransferRequest by remember { mutableStateOf<WalletTransferRequest?>(null) }
+    if (walletTransferRequest != null) {
+        lastWalletTransferRequest = walletTransferRequest
+    }
+
+    var planningSheetRequest by remember { mutableStateOf<PlanningSheetRequest?>(null) }
+    var lastPlanningSheetRequest by remember { mutableStateOf<PlanningSheetRequest?>(null) }
+    if (planningSheetRequest != null) {
+        lastPlanningSheetRequest = planningSheetRequest
+    }
+
+    var showCategoryManagerSheet by remember { mutableStateOf(false) }
+    var showProfileSheet by remember { mutableStateOf(false) }
+    var showChangelogSheet by remember { mutableStateOf(false) }
+
+    val contextualFabBounds = remember { BoundsHolder() }
+
     var transactionOriginBounds by remember { mutableStateOf<Rect?>(null) }
     var transactionOriginColor by remember { mutableStateOf(Color.Unspecified) }
-    var transactionOriginCorner by remember { mutableStateOf(32.dp) }
-    var transactionOriginIsOrb by remember { mutableStateOf(true) }
+    var transactionOriginCorner by remember { mutableStateOf(22.dp) }
+    var transactionOriginIsFab by remember { mutableStateOf(true) }
 
     var categoryOriginBounds by remember { mutableStateOf<Rect?>(null) }
     var categoryOriginColor by remember { mutableStateOf(Color.Unspecified) }
     var categoryOriginCorner by remember { mutableStateOf(22.dp) }
 
+    var secondaryOriginBounds by remember { mutableStateOf<Rect?>(null) }
+    var secondaryOriginColor by remember { mutableStateOf(Color.Unspecified) }
+    var secondaryOriginCorner by remember { mutableStateOf(22.dp) }
+
     var transactionSheetProgress by remember { mutableFloatStateOf(0f) }
     var categorySheetProgress by remember { mutableFloatStateOf(0f) }
+    var secondarySheetProgress by remember { mutableFloatStateOf(0f) }
+    var tertiarySheetProgress by remember { mutableFloatStateOf(0f) }
 
     val sheetSurfaceColor = MaterialTheme.colorScheme.surfaceContainerLow
-    val orbOriginColor = MaterialTheme.colorScheme.primaryContainer
     val primaryCtaColor = MaterialTheme.colorScheme.primary
+    val tonalCtaColor = MaterialTheme.colorScheme.secondaryContainer
     val rowOriginColor = MaterialTheme.colorScheme.surfaceContainerLow
     val chipOriginColor = MaterialTheme.colorScheme.secondaryContainer
 
-    BackHandler(enabled = !showTransactionSheet && categoryEditorRequest == null && selectedTab != ValryTab.JOURNAL) {
-        selectedTab = ValryTab.JOURNAL
+    val anySheetOpen = showTransactionSheet ||
+        categoryEditorRequest != null ||
+        walletEditorRequest != null ||
+        walletTransferRequest != null ||
+        planningSheetRequest != null ||
+        showCategoryManagerSheet ||
+        showProfileSheet ||
+        showChangelogSheet
+
+    BackHandler(enabled = !anySheetOpen && selectedTab != ValryTab.HOME) {
+        selectedTab = ValryTab.HOME
     }
 
     fun showUndoDeleteSnackbar() {
@@ -133,7 +219,7 @@ fun ValryRootScreen(
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) {
-                homeViewModel.undoDelete()
+                transactionsViewModel.undoDelete()
             }
         }
     }
@@ -148,32 +234,79 @@ fun ValryRootScreen(
         }
     }
 
-    fun openQuickAddFromOrb() {
+    fun openQuickAddFromFab() {
         transactionSheetViewModel.startNew()
-        transactionOriginBounds = quickAddOrbBounds.rect
-        transactionOriginColor = orbOriginColor
-        transactionOriginCorner = 32.dp
-        transactionOriginIsOrb = true
+        transactionOriginBounds = contextualFabBounds.rect
+        transactionOriginColor = primaryCtaColor
+        transactionOriginCorner = 22.dp
+        transactionOriginIsFab = true
         showTransactionSheet = true
     }
 
     fun openQuickAddFromCta(originBounds: Rect?) {
         transactionSheetViewModel.startNew()
-        transactionOriginBounds = originBounds ?: quickAddOrbBounds.rect
-        transactionOriginColor = if (originBounds != null) primaryCtaColor else orbOriginColor
-        transactionOriginCorner = if (originBounds != null) 20.dp else 32.dp
-        transactionOriginIsOrb = (originBounds == null)
+        transactionOriginBounds = originBounds ?: contextualFabBounds.rect
+        transactionOriginColor = primaryCtaColor
+        transactionOriginCorner = 22.dp
+        transactionOriginIsFab = (originBounds == null)
         showTransactionSheet = true
     }
 
     fun openEditTransaction(transaction: Transaction, originBounds: Rect?) {
         transactionSheetViewModel.startEdit(transaction)
-        transactionOriginBounds = originBounds ?: quickAddOrbBounds.rect
-        transactionOriginColor = if (originBounds != null) rowOriginColor else orbOriginColor
-        transactionOriginCorner = if (originBounds != null) 22.dp else 32.dp
-        transactionOriginIsOrb = false
+        transactionOriginBounds = originBounds ?: contextualFabBounds.rect
+        transactionOriginColor = if (originBounds != null) rowOriginColor else primaryCtaColor
+        transactionOriginCorner = 22.dp
+        transactionOriginIsFab = false
         showTransactionSheet = true
     }
+
+    fun openWalletEditor(wallet: Wallet?, originBounds: Rect?, fromFab: Boolean = false) {
+        secondaryOriginBounds = originBounds ?: contextualFabBounds.rect
+        secondaryOriginColor = if (fromFab) primaryCtaColor else rowOriginColor
+        secondaryOriginCorner = 22.dp
+        walletEditorRequest = WalletEditorRequest(editingWallet = wallet)
+    }
+
+    fun openWalletTransfer(initialFrom: Wallet?, originBounds: Rect?) {
+        secondaryOriginBounds = originBounds ?: contextualFabBounds.rect
+        secondaryOriginColor = tonalCtaColor
+        secondaryOriginCorner = 22.dp
+        walletTransferRequest = WalletTransferRequest(initialFromWallet = initialFrom)
+    }
+
+    fun openPlanningSheet(request: PlanningSheetRequest, originBounds: Rect?, fromFab: Boolean = false) {
+        secondaryOriginBounds = originBounds ?: contextualFabBounds.rect
+        secondaryOriginColor = if (fromFab) primaryCtaColor else rowOriginColor
+        secondaryOriginCorner = 22.dp
+        planningSheetRequest = request
+    }
+
+    fun handleContextualFabClick() {
+        when (selectedTab) {
+            ValryTab.HOME, ValryTab.TRANSACTIONS -> openQuickAddFromFab()
+            ValryTab.WALLETS -> openWalletEditor(wallet = null, originBounds = contextualFabBounds.rect, fromFab = true)
+            ValryTab.PLANNING -> {
+                val request = when (planningState.selectedSection) {
+                    PlanningSection.BUDGET -> PlanningSheetRequest.Budget(
+                        categoryId = null,
+                        initialAmount = planningState.budgetOverview.overallLimitAmount ?: 0L,
+                        existingBudgetId = planningState.budgetOverview.overallLimitId,
+                    )
+                    PlanningSection.BILLS -> PlanningSheetRequest.Bill(editingBill = null)
+                    PlanningSection.GOALS -> PlanningSheetRequest.Goal(editingGoal = null)
+                }
+                openPlanningSheet(request = request, originBounds = contextualFabBounds.rect, fromFab = true)
+            }
+            ValryTab.SETTINGS -> Unit
+        }
+    }
+
+    val fabConfig = rememberDockFabConfig(
+        selectedTab = selectedTab,
+        planningActionLabel = planningState.activeActionLabel,
+        isSheetExpanded = showTransactionSheet || walletEditorRequest != null || planningSheetRequest != null,
+    )
 
     Box(modifier = modifier.fillMaxSize()) {
         Box(
@@ -182,7 +315,12 @@ fun ValryRootScreen(
                 .hazeSource(state = hazeState)
                 .graphicsLayer {
                     if (animationsEnabled) {
-                        val topSheetProgress = maxOf(transactionSheetProgress, categorySheetProgress).coerceIn(0f, 1f)
+                        val topSheetProgress = maxOf(
+                            transactionSheetProgress,
+                            categorySheetProgress,
+                            secondarySheetProgress,
+                            tertiarySheetProgress,
+                        ).coerceIn(0f, 1f)
                         val stageScale = lerp(1f, 0.968f, topSheetProgress)
                         scaleX = stageScale
                         scaleY = stageScale
@@ -222,53 +360,96 @@ fun ValryRootScreen(
                     }
 
                 when (tabs[page]) {
-                    ValryTab.JOURNAL -> HomeScreen(
+                    ValryTab.HOME -> HomeScreen(
                         viewModel = homeViewModel,
-                        isDynamicColorEnabled = isDynamicColorEnabled,
-                        onToggleDynamicColor = {
-                            val next = !isDynamicColorEnabled
-                            onToggleDynamicColor(next)
-                            showInfoSnackbar(
-                                if (next) {
-                                    "Warna mengikuti tema Android (Material You)"
-                                } else {
-                                    "Menggunakan palet M3 Expressive Valry"
-                                },
-                            )
+                        displayName = prefs.displayName,
+                        hideWalletBalance = prefs.hideWalletBalance,
+                        onProfileClick = { selectedTab = ValryTab.SETTINGS },
+                        onOpenWallets = { selectedTab = ValryTab.WALLETS },
+                        onOpenTransactionsByCategory = { categoryId, type ->
+                            transactionsViewModel.openWithCategoryFilter(categoryId, type)
+                            selectedTab = ValryTab.TRANSACTIONS
                         },
+                        onAddFirstTransaction = ::openQuickAddFromCta,
+                        modifier = pageModifier,
+                    )
+
+                    ValryTab.TRANSACTIONS -> TransactionsScreen(
+                        viewModel = transactionsViewModel,
                         onAddFirstTransaction = ::openQuickAddFromCta,
                         onEditTransaction = ::openEditTransaction,
                         onTransactionDeleted = ::showUndoDeleteSnackbar,
                         modifier = pageModifier,
                     )
 
-                    ValryTab.INSIGHTS -> AnalyticsScreen(
-                        viewModel = analyticsViewModel,
-                        onEditTransaction = ::openEditTransaction,
+                    ValryTab.WALLETS -> WalletScreen(
+                        viewModel = walletViewModel,
+                        hideBalance = prefs.hideWalletBalance,
+                        onToggleHideBalance = preferencesController.onToggleHideWalletBalance,
+                        onEditWallet = { wallet, bounds -> openWalletEditor(wallet, bounds, fromFab = false) },
+                        onTransferClick = ::openWalletTransfer,
+                        onViewWalletTransactions = { walletId ->
+                            transactionsViewModel.openWithWalletFilter(walletId)
+                            selectedTab = ValryTab.TRANSACTIONS
+                        },
+                        onShowMessage = ::showInfoSnackbar,
                         modifier = pageModifier,
                     )
 
-                    ValryTab.CATEGORIES -> CategoryManageScreen(
-                        viewModel = categoryViewModel,
-                        onCreateCategoryClick = { type, originBounds ->
-                            categoryOriginBounds = originBounds
-                            categoryOriginColor = primaryCtaColor
-                            categoryOriginCorner = 22.dp
-                            categoryEditorRequest = CategoryEditorRequest(
-                                editingCategory = null,
-                                initialType = type,
-                                linkToTransactionSheet = false,
+                    ValryTab.PLANNING -> PlanningScreen(
+                        viewModel = planningViewModel,
+                        onEditBudget = { categoryId, initialAmount, existingBudgetId, bounds ->
+                            openPlanningSheet(
+                                request = PlanningSheetRequest.Budget(
+                                    categoryId = categoryId,
+                                    initialAmount = initialAmount,
+                                    existingBudgetId = existingBudgetId,
+                                ),
+                                originBounds = bounds,
                             )
                         },
-                        onEditCategoryClick = { cat, originBounds ->
-                            categoryOriginBounds = originBounds
-                            categoryOriginColor = rowOriginColor
-                            categoryOriginCorner = 22.dp
-                            categoryEditorRequest = CategoryEditorRequest(
-                                editingCategory = cat,
-                                initialType = cat.type,
-                                linkToTransactionSheet = false,
+                        onEditBill = { bill, bounds ->
+                            openPlanningSheet(
+                                request = PlanningSheetRequest.Bill(editingBill = bill),
+                                originBounds = bounds,
                             )
+                        },
+                        onEditGoal = { goal, bounds ->
+                            openPlanningSheet(
+                                request = PlanningSheetRequest.Goal(editingGoal = goal),
+                                originBounds = bounds,
+                            )
+                        },
+                        onDepositGoal = { goal, bounds ->
+                            openPlanningSheet(
+                                request = PlanningSheetRequest.Deposit(goal = goal),
+                                originBounds = bounds,
+                            )
+                        },
+                        onShowMessage = ::showInfoSnackbar,
+                        modifier = pageModifier,
+                    )
+
+                    ValryTab.SETTINGS -> SettingsScreen(
+                        viewModel = settingsViewModel,
+                        preferencesController = preferencesController,
+                        onOpenProfileEditor = { bounds ->
+                            secondaryOriginBounds = bounds
+                            secondaryOriginColor = rowOriginColor
+                            secondaryOriginCorner = 24.dp
+                            showProfileSheet = true
+                        },
+                        onOpenCategories = { bounds ->
+                            secondaryOriginBounds = bounds
+                            secondaryOriginColor = rowOriginColor
+                            secondaryOriginCorner = 24.dp
+                            showCategoryManagerSheet = true
+                        },
+                        onOpenChangelog = { bounds ->
+                            secondaryOriginBounds = bounds
+                            secondaryOriginColor = rowOriginColor
+                            secondaryOriginCorner = 24.dp
+                            showChangelogSheet = true
                         },
                         onShowMessage = ::showInfoSnackbar,
                         modifier = pageModifier,
@@ -282,7 +463,11 @@ fun ValryRootScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 92.dp, start = 18.dp, end = 18.dp),
+                .padding(
+                    bottom = if (fabConfig.visible) 152.dp else 92.dp,
+                    start = 18.dp,
+                    end = 18.dp,
+                ),
         ) { data ->
             Snackbar(
                 snackbarData = data,
@@ -296,24 +481,29 @@ fun ValryRootScreen(
         GlassBottomDock(
             hazeState = hazeState,
             selectedTab = selectedTab,
-            isQuickAddExpanded = showTransactionSheet,
+            fabConfig = fabConfig,
             onSelectTab = { tab -> selectedTab = tab },
-            onQuickAddClick = ::openQuickAddFromOrb,
-            orbMorphProgress = { if (transactionOriginIsOrb) transactionSheetProgress else 0f },
-            onQuickAddBoundsChanged = { bounds -> quickAddOrbBounds.rect = bounds },
+            onFabClick = ::handleContextualFabClick,
+            fabMorphProgress = {
+                maxOf(
+                    if (transactionOriginIsFab) transactionSheetProgress else 0f,
+                    secondarySheetProgress,
+                )
+            },
+            onFabBoundsChanged = { bounds -> contextualFabBounds.rect = bounds },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
         FluidMorphSheet(
             visible = showTransactionSheet,
-            originBoundsInRoot = transactionOriginBounds ?: quickAddOrbBounds.rect,
+            originBoundsInRoot = transactionOriginBounds ?: contextualFabBounds.rect,
             originContainerColor = if (transactionOriginColor == Color.Unspecified) {
-                orbOriginColor
+                primaryCtaColor
             } else {
                 transactionOriginColor
             },
             sheetContainerColor = sheetSurfaceColor,
-            showOriginPlusIcon = transactionOriginIsOrb,
+            showOriginPlusIcon = transactionOriginIsFab,
             originCornerRadius = transactionOriginCorner,
             onDismissRequest = { showTransactionSheet = false },
             onProgressChanged = { transactionSheetProgress = it },
@@ -332,10 +522,246 @@ fun ValryRootScreen(
                     )
                 },
                 onTransactionDeleted = { deleted ->
-                    homeViewModel.registerDeletedForUndo(deleted)
+                    transactionsViewModel.registerDeletedForUndo(deleted)
                     showUndoDeleteSnackbar()
                 },
             )
+        }
+
+        FluidMorphSheet(
+            visible = walletEditorRequest != null,
+            originBoundsInRoot = secondaryOriginBounds ?: contextualFabBounds.rect,
+            originContainerColor = if (secondaryOriginColor == Color.Unspecified) {
+                primaryCtaColor
+            } else {
+                secondaryOriginColor
+            },
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = secondaryOriginCorner,
+            onDismissRequest = { walletEditorRequest = null },
+            onProgressChanged = { secondarySheetProgress = it },
+        ) {
+            lastWalletEditorRequest?.let { req ->
+                WalletEditorSheet(
+                    editingWallet = req.editingWallet,
+                    onSave = { name, iconKey, colorKey, initialBalance ->
+                        walletViewModel.saveWallet(
+                            editingWallet = req.editingWallet,
+                            name = name,
+                            iconKey = iconKey,
+                            colorKey = colorKey,
+                            initialBalance = initialBalance,
+                            onSaved = {
+                                walletEditorRequest = null
+                                showInfoSnackbar(
+                                    if (req.editingWallet == null) {
+                                        "Dompet \"$name\" ditambahkan"
+                                    } else {
+                                        "Dompet \"$name\" diperbarui"
+                                    },
+                                )
+                            },
+                        )
+                    },
+                )
+            }
+        }
+
+        FluidMorphSheet(
+            visible = walletTransferRequest != null,
+            originBoundsInRoot = secondaryOriginBounds,
+            originContainerColor = if (secondaryOriginColor == Color.Unspecified) tonalCtaColor else secondaryOriginColor,
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = secondaryOriginCorner,
+            onDismissRequest = { walletTransferRequest = null },
+            onProgressChanged = { secondarySheetProgress = it },
+        ) {
+            val activeWallets = walletState.walletSummaries.map { it.wallet }
+            lastWalletTransferRequest?.let { req ->
+                WalletTransferSheet(
+                    wallets = activeWallets,
+                    initialFromWallet = req.initialFromWallet,
+                    onConfirmTransfer = { fromWallet, toWallet, amount, note, epochDay ->
+                        walletViewModel.transferBetweenWallets(
+                            fromWallet = fromWallet,
+                            toWallet = toWallet,
+                            amount = amount,
+                            note = note,
+                            epochDay = epochDay,
+                            onSuccess = {
+                                walletTransferRequest = null
+                                showInfoSnackbar("Transfer dari ${fromWallet.name} ke ${toWallet.name} dicatat")
+                            },
+                        )
+                    },
+                )
+            }
+        }
+
+        FluidMorphSheet(
+            visible = planningSheetRequest != null,
+            originBoundsInRoot = secondaryOriginBounds ?: contextualFabBounds.rect,
+            originContainerColor = if (secondaryOriginColor == Color.Unspecified) {
+                primaryCtaColor
+            } else {
+                secondaryOriginColor
+            },
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = secondaryOriginCorner,
+            onDismissRequest = { planningSheetRequest = null },
+            onProgressChanged = { secondarySheetProgress = it },
+        ) {
+            when (val req = lastPlanningSheetRequest) {
+                is PlanningSheetRequest.Budget -> BudgetEditorSheet(
+                    monthLabel = planningState.selectedMonthLabel,
+                    expenseCategories = planningState.expenseCategories,
+                    initialCategoryId = req.categoryId,
+                    initialAmount = req.initialAmount,
+                    existingBudgetId = req.existingBudgetId,
+                    onSave = { categoryId, limit ->
+                        planningViewModel.saveBudget(
+                            categoryId = categoryId,
+                            limitAmount = limit,
+                            onSaved = {
+                                planningSheetRequest = null
+                                showInfoSnackbar("Anggaran disimpan")
+                            },
+                        )
+                    },
+                    onDelete = { budgetId ->
+                        planningViewModel.deleteBudget(budgetId)
+                        planningSheetRequest = null
+                        showInfoSnackbar("Anggaran dihapus")
+                    },
+                )
+                is PlanningSheetRequest.Bill -> BillEditorSheet(
+                    editingBill = req.editingBill,
+                    expenseCategories = planningState.expenseCategories,
+                    onSave = { title, amount, categoryId, dueEpochDay ->
+                        planningViewModel.saveBill(
+                            editingBill = req.editingBill,
+                            title = title,
+                            amount = amount,
+                            categoryId = categoryId,
+                            dueEpochDay = dueEpochDay,
+                            onSaved = {
+                                planningSheetRequest = null
+                                showInfoSnackbar("Tagihan disimpan")
+                            },
+                        )
+                    },
+                    onDelete = { billId ->
+                        planningViewModel.deleteBill(billId)
+                        planningSheetRequest = null
+                        showInfoSnackbar("Tagihan dihapus")
+                    },
+                )
+                is PlanningSheetRequest.Goal -> GoalEditorSheet(
+                    editingGoal = req.editingGoal,
+                    onSave = { title, target, current, iconKey, colorKey ->
+                        planningViewModel.saveGoal(
+                            editingGoal = req.editingGoal,
+                            title = title,
+                            targetAmount = target,
+                            currentAmount = current,
+                            iconKey = iconKey,
+                            colorKey = colorKey,
+                            targetEpochDay = null,
+                            onSaved = {
+                                planningSheetRequest = null
+                                showInfoSnackbar("Tujuan tabungan disimpan")
+                            },
+                        )
+                    },
+                    onDelete = { goalId ->
+                        planningViewModel.deleteGoal(goalId)
+                        planningSheetRequest = null
+                        showInfoSnackbar("Tujuan dihapus")
+                    },
+                )
+                is PlanningSheetRequest.Deposit -> GoalDepositSheet(
+                    goal = req.goal,
+                    onConfirmDeposit = { added ->
+                        planningViewModel.addGoalDeposit(
+                            goalId = req.goal.id,
+                            amount = added,
+                            onSuccess = {
+                                planningSheetRequest = null
+                                showInfoSnackbar("Dana ditambahkan ke \"${req.goal.title}\"")
+                            },
+                        )
+                    },
+                )
+                null -> Unit
+            }
+        }
+
+        FluidMorphSheet(
+            visible = showCategoryManagerSheet,
+            originBoundsInRoot = secondaryOriginBounds,
+            originContainerColor = if (secondaryOriginColor == Color.Unspecified) rowOriginColor else secondaryOriginColor,
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = secondaryOriginCorner,
+            onDismissRequest = { showCategoryManagerSheet = false },
+            onProgressChanged = { tertiarySheetProgress = it },
+        ) {
+            CategoryManageScreen(
+                viewModel = categoryViewModel,
+                onCreateCategoryClick = { type, originBounds ->
+                    categoryOriginBounds = originBounds
+                    categoryOriginColor = primaryCtaColor
+                    categoryOriginCorner = 22.dp
+                    categoryEditorRequest = CategoryEditorRequest(
+                        editingCategory = null,
+                        initialType = type,
+                        linkToTransactionSheet = false,
+                    )
+                },
+                onEditCategoryClick = { cat, originBounds ->
+                    categoryOriginBounds = originBounds
+                    categoryOriginColor = rowOriginColor
+                    categoryOriginCorner = 22.dp
+                    categoryEditorRequest = CategoryEditorRequest(
+                        editingCategory = cat,
+                        initialType = cat.type,
+                        linkToTransactionSheet = false,
+                    )
+                },
+                onShowMessage = ::showInfoSnackbar,
+                onClose = { showCategoryManagerSheet = false },
+                modifier = Modifier.heightIn(max = 640.dp),
+            )
+        }
+
+        FluidMorphSheet(
+            visible = showProfileSheet,
+            originBoundsInRoot = secondaryOriginBounds,
+            originContainerColor = if (secondaryOriginColor == Color.Unspecified) rowOriginColor else secondaryOriginColor,
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = secondaryOriginCorner,
+            onDismissRequest = { showProfileSheet = false },
+            onProgressChanged = { secondarySheetProgress = it },
+        ) {
+            ProfileEditorSheet(
+                currentDisplayName = prefs.displayName,
+                onSaveDisplayName = { newName ->
+                    preferencesController.onUpdateDisplayName(newName)
+                    showProfileSheet = false
+                    showInfoSnackbar("Profil lokal diperbarui")
+                },
+            )
+        }
+
+        FluidMorphSheet(
+            visible = showChangelogSheet,
+            originBoundsInRoot = secondaryOriginBounds,
+            originContainerColor = if (secondaryOriginColor == Color.Unspecified) rowOriginColor else secondaryOriginColor,
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = secondaryOriginCorner,
+            onDismissRequest = { showChangelogSheet = false },
+            onProgressChanged = { secondarySheetProgress = it },
+        ) {
+            ChangelogSheet(onClose = { showChangelogSheet = false })
         }
 
         FluidMorphSheet(

@@ -1,0 +1,46 @@
+package com.valry.app.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.valry.app.data.local.entity.WalletEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface WalletDao {
+
+    @Query("SELECT * FROM wallets WHERE isArchived = 0 ORDER BY sortOrder ASC, id ASC")
+    fun observeActiveWallets(): Flow<List<WalletEntity>>
+
+    @Query("SELECT * FROM wallets ORDER BY isArchived ASC, sortOrder ASC, id ASC")
+    fun observeAllWallets(): Flow<List<WalletEntity>>
+
+    @Query("SELECT * FROM wallets WHERE id = :id LIMIT 1")
+    suspend fun getWalletById(id: Long): WalletEntity?
+
+    @Query("SELECT COUNT(*) FROM wallets")
+    suspend fun countAll(): Int
+
+    @Query("SELECT COALESCE(MAX(sortOrder), 0) FROM wallets")
+    suspend fun getMaxSortOrder(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWallet(wallet: WalletEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(wallets: List<WalletEntity>)
+
+    @Update
+    suspend fun updateWallet(wallet: WalletEntity)
+
+    @Update
+    suspend fun updateWallets(wallets: List<WalletEntity>)
+
+    @Query("UPDATE wallets SET isArchived = :archived WHERE id = :id")
+    suspend fun setArchived(id: Long, archived: Boolean)
+
+    @Query("DELETE FROM wallets WHERE id = :id")
+    suspend fun deleteWalletById(id: Long)
+}

@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.valry.app.core.util.KeypadInputReducer
 import com.valry.app.data.repository.CategoryRepository
 import com.valry.app.data.repository.TransactionRepository
+import com.valry.app.data.repository.WalletRepository
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
+import com.valry.app.domain.model.Wallet
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +26,7 @@ private data class TransactionDraft(
     val amount: Long = 0L,
     val type: TransactionType = TransactionType.EXPENSE,
     val selectedCategoryId: Long? = null,
+    val selectedWalletId: Long? = null,
     val note: String = "",
     val epochDay: Long = LocalDate.now().toEpochDay(),
     val isSaving: Boolean = false,
@@ -37,6 +40,8 @@ data class TransactionSheetUiState(
     val type: TransactionType = TransactionType.EXPENSE,
     val categories: List<Category> = emptyList(),
     val selectedCategoryId: Long? = null,
+    val wallets: List<Wallet> = emptyList(),
+    val selectedWalletId: Long? = null,
     val note: String = "",
     val epochDay: Long = LocalDate.now().toEpochDay(),
     val isSaving: Boolean = false,
@@ -48,6 +53,7 @@ data class TransactionSheetUiState(
 class TransactionSheetViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val categoryRepository: CategoryRepository,
+    private val walletRepository: WalletRepository,
 ) : ViewModel() {
 
     private val draft = MutableStateFlow(TransactionDraft())
@@ -55,20 +61,30 @@ class TransactionSheetViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             categoryRepository.ensureSeeded()
+            walletRepository.ensureSeeded()
         }
     }
 
     val uiState: StateFlow<TransactionSheetUiState> = combine(
         draft,
         categoryRepository.observeAllCategories(),
-    ) { currentDraft, allCategories ->
+        walletRepository.observeAllWallets(),
+    ) { currentDraft, allCategories, allWallets ->
         val filteredCategories = allCategories.filter { category ->
             category.type == currentDraft.type &&
                 (!category.isArchived || category.id == currentDraft.selectedCategoryId)
         }
-        val resolvedSelectedId = when {
+        val resolvedSelectedCategoryId = when {
             filteredCategories.any { it.id == currentDraft.selectedCategoryId } -> currentDraft.selectedCategoryId
             else -> filteredCategories.firstOrNull()?.id
+        }
+
+        val availableWallets = allWallets.filter { wallet ->
+            !wallet.isArchived || wallet.id == currentDraft.selectedWalletId
+        }
+        val resolvedWalletId = when {
+            availableWallets.any { it.id == currentDraft.selectedWalletId } -> currentDraft.selectedWalletId
+            else -> availableWallets.firstOrNull()?.id
         }
 
         TransactionSheetUiState(
@@ -77,7 +93,9 @@ class TransactionSheetViewModel @Inject constructor(
             amount = currentDraft.amount,
             type = currentDraft.type,
             categories = filteredCategories,
-            selectedCategoryId = resolvedSelectedId,
+            selectedCategoryId = resolvedSelectedCategoryId,
+            wallets = availableWallets,
+            selectedWalletId = resolvedWalletId,
             note = currentDraft.note,
             epochDay = currentDraft.epochDay,
             isSaving = currentDraft.isSaving,
@@ -88,12 +106,16 @@ class TransactionSheetViewModel @Inject constructor(
         initialValue = TransactionSheetUiState(),
     )
 
-    fun startNew(defaultType: TransactionType = TransactionType.EXPENSE) {
+    fun startNew(
+        defaultType: TransactionType = TransactionType.EXPENSE,
+        defaultWalletId: Long? = null,
+    ) {
         draft.value = TransactionDraft(
             editingTransaction = null,
             amount = 0L,
             type = defaultType,
             selectedCategoryId = null,
+            selectedWalletId = defaultWalletId,
             note = "",
             epochDay = LocalDate.now().toEpochDay(),
             isSaving = false,
@@ -106,6 +128,7 @@ class TransactionSheetViewModel @Inject constructor(
             amount = transaction.amount,
             type = transaction.type,
             selectedCategoryId = transaction.category.id,
+            selectedWalletId = transaction.wallet?.id,
             note = transaction.note,
             epochDay = transaction.epochDay,
             isSaving = false,
@@ -122,6 +145,10 @@ class TransactionSheetViewModel @Inject constructor(
 
     fun selectCategory(categoryId: Long) {
         draft.value = draft.value.copy(selectedCategoryId = categoryId)
+    }
+
+    fun selectWallet(walletId: Long) {
+        draft.value = draft.value.copy(selectedWalletId = walletId)
     }
 
     fun onCategoryCreatedInline(categoryId: Long, type: TransactionType) {
@@ -182,6 +209,7 @@ class TransactionSheetViewModel @Inject constructor(
                 amount = currentState.amount,
                 type = currentState.type,
                 categoryId = categoryId,
+                walletId = currentState.selectedWalletId,
                 note = currentState.note,
                 epochDay = currentState.epochDay,
                 createdAtMillis = editing?.createdAtMillis ?: System.currentTimeMillis(),

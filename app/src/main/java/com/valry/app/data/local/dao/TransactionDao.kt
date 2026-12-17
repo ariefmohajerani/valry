@@ -27,11 +27,18 @@ interface TransactionDao {
     ): Flow<List<TransactionWithCategory>>
 
     @Transaction
+    @Query("SELECT * FROM transactions ORDER BY epochDay DESC, createdAtMillis DESC")
+    fun observeAllTransactions(): Flow<List<TransactionWithCategory>>
+
+    @Transaction
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getTransactionById(id: Long): TransactionWithCategory?
 
     @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :categoryId")
     suspend fun countByCategoryId(categoryId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE walletId = :walletId")
+    suspend fun countByWalletId(walletId: Long): Int
 
     @Query("SELECT COUNT(*) FROM transactions")
     suspend fun countAll(): Int

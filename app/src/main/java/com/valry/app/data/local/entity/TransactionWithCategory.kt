@@ -12,12 +12,18 @@ data class TransactionWithCategory(
         entityColumn = "id",
     )
     val category: CategoryEntity,
+    @Relation(
+        parentColumn = "walletId",
+        entityColumn = "id",
+    )
+    val wallet: WalletEntity? = null,
 ) {
     fun toDomain(): Transaction = Transaction(
         id = transaction.id,
         amount = transaction.amount,
         type = transaction.type,
         category = category.toDomain(),
+        wallet = wallet?.toDomain(),
         note = transaction.note,
         epochDay = transaction.epochDay,
         createdAtMillis = transaction.createdAtMillis,
