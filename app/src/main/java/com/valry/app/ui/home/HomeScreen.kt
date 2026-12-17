@@ -8,6 +8,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -61,14 +62,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
@@ -81,6 +84,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
+import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.util.DateRangeHelper
@@ -89,6 +94,7 @@ import com.valry.app.domain.model.TransactionType
 import com.valry.app.ui.home.components.CashflowSummaryHeader
 import com.valry.app.ui.home.components.DailyTransactionSection
 import java.time.YearMonth
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -102,6 +108,35 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val filterSlideAnim = remember { Animatable(0f) }
+    val filterAlphaAnim = remember { Animatable(1f) }
+    val currentFilterOrder = when (state.typeFilter) {
+        null -> 0
+        TransactionType.EXPENSE -> 1
+        TransactionType.INCOME -> 2
+    }
+    var lastFilterOrder by remember { mutableIntStateOf(currentFilterOrder) }
+
+    LaunchedEffect(currentFilterOrder, animationsEnabled) {
+        if (currentFilterOrder != lastFilterOrder) {
+            val dir = if (currentFilterOrder > lastFilterOrder) 1f else -1f
+            lastFilterOrder = currentFilterOrder
+            if (animationsEnabled) {
+                filterSlideAnim.snapTo(dir)
+                filterAlphaAnim.snapTo(0.28f)
+                launch {
+                    filterSlideAnim.animateTo(0f, MotionSpecs.TabPagerSpring)
+                }
+                launch {
+                    filterAlphaAnim.animateTo(1f, MotionSpecs.TabEffectsSpring)
+                }
+            } else {
+                filterSlideAnim.snapTo(0f)
+                filterAlphaAnim.snapTo(1f)
+            }
+        }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -198,6 +233,12 @@ fun HomeScreen(
                         viewModel.selectTypeFilter(null)
                         if (state.isSearchOpen) viewModel.toggleSearch()
                     },
+                    modifier = Modifier.graphicsLayer {
+                        if (animationsEnabled) {
+                            translationX = filterSlideAnim.value * 28.dp.toPx()
+                            alpha = filterAlphaAnim.value
+                        }
+                    },
                 )
             }
         } else {
@@ -212,11 +253,18 @@ fun HomeScreen(
                         viewModel.deleteTransaction(tx)
                         onTransactionDeleted()
                     },
-                    modifier = Modifier.animateItem(
-                        fadeInSpec = tween(220),
-                        placementSpec = MotionSpecs.PlacementSpring,
-                        fadeOutSpec = tween(180),
-                    ),
+                    modifier = Modifier
+                        .animateItem(
+                            fadeInSpec = tween(220),
+                            placementSpec = MotionSpecs.PlacementSpring,
+                            fadeOutSpec = tween(180),
+                        )
+                        .graphicsLayer {
+                            if (animationsEnabled) {
+                                translationX = filterSlideAnim.value * 28.dp.toPx()
+                                alpha = filterAlphaAnim.value
+                            }
+                        },
                 )
             }
         }
@@ -442,29 +490,32 @@ private fun FilterChipsRow(
         animationSpec = MotionSpecs.gentleSpring(),
         label = "search_toggle_fg",
     )
+    val filterItems = remember {
+        listOf<TransactionType?>(null, TransactionType.EXPENSE, TransactionType.INCOME)
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilterPillChip(
-            label = "Semua",
-            selected = selectedFilter == null,
-            onClick = { onSelectFilter(null) },
+        ExpressiveSegmentedControl(
+            items = filterItems,
+            selectedItem = selectedFilter,
+            onItemSelected = onSelectFilter,
+            label = { type ->
+                when (type) {
+                    null -> "Semua"
+                    TransactionType.EXPENSE -> "Pengeluaran"
+                    TransactionType.INCOME -> "Pemasukan"
+                }
+            },
+            modifier = Modifier.weight(1f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            horizontalPaddingDp = 6,
         )
-        FilterPillChip(
-            label = "Pengeluaran",
-            selected = selectedFilter == TransactionType.EXPENSE,
-            onClick = { onSelectFilter(TransactionType.EXPENSE) },
-        )
-        FilterPillChip(
-            label = "Pemasukan",
-            selected = selectedFilter == TransactionType.INCOME,
-            onClick = { onSelectFilter(TransactionType.INCOME) },
-        )
-
-        Spacer(modifier = Modifier.weight(1f))
 
         Surface(
             modifier = Modifier
@@ -486,66 +537,6 @@ private fun FilterChipsRow(
     }
 }
 
-@Composable
-private fun FilterPillChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    val animatedCorner by animateDpAsState(
-        targetValue = if (selected) 24.dp else 12.dp,
-        animationSpec = MotionSpecs.ShapeMorphSpring,
-        label = "filter_chip_corner",
-    )
-    val cornerRadius = if (animationsEnabled) animatedCorner else if (selected) 24.dp else 12.dp
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = MotionSpecs.gentleSpring(),
-        label = "filter_chip_bg",
-    )
-    val labelColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = MotionSpecs.gentleSpring(),
-        label = "filter_chip_fg",
-    )
-
-    Surface(
-        modifier = Modifier
-            .heightIn(min = 44.dp)
-            .tactilePress(withHaptic = true, onClick = onClick)
-            .semantics {
-                role = Role.Tab
-                this.selected = selected
-            },
-        shape = RoundedCornerShape(cornerRadius),
-        color = containerColor,
-    ) {
-        Box(
-            modifier = Modifier
-                .heightIn(min = 44.dp)
-                .padding(horizontal = 13.dp, vertical = 9.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = labelColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun JournalEmptyState(
@@ -553,9 +544,10 @@ private fun JournalEmptyState(
     onAddClick: (Rect?) -> Unit,
     onLoadSampleData: () -> Unit,
     onClearFilters: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(top = 4.dp),
         shape = RoundedCornerShape(28.dp),
@@ -628,12 +620,12 @@ private fun JournalEmptyState(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(22.dp))
-                var ctaBounds by remember { mutableStateOf<Rect?>(null) }
+                val ctaBounds = remember { BoundsHolder() }
                 Button(
-                    onClick = { onAddClick(ctaBounds) },
+                    onClick = { onAddClick(ctaBounds.rect) },
                     modifier = Modifier
                         .heightIn(min = 52.dp)
-                        .onGloballyPositioned { ctaBounds = it.boundsInRoot() },
+                        .onGloballyPositioned { ctaBounds.rect = it.boundsInRoot() },
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,

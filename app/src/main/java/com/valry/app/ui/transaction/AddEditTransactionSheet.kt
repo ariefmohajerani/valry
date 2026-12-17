@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.component.FluidCurrencyDisplay
 import com.valry.app.core.designsystem.icon.CategoryCatalog
+import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
@@ -247,12 +248,12 @@ fun AddEditTransactionSheet(
                 }
 
                 item(key = "add_new_category_chip") {
-                    var chipBounds by remember { mutableStateOf<Rect?>(null) }
+                    val chipBounds = remember { BoundsHolder() }
                     Surface(
                         modifier = Modifier
                             .heightIn(min = 44.dp)
-                            .onGloballyPositioned { chipBounds = it.boundsInRoot() }
-                            .tactilePress(withHaptic = true, onClick = { onOpenCreateCategory(targetType, chipBounds) })
+                            .onGloballyPositioned { chipBounds.rect = it.boundsInRoot() }
+                            .tactilePress(withHaptic = true, onClick = { onOpenCreateCategory(targetType, chipBounds.rect) })
                             .semantics { role = Role.Button },
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.tertiaryContainer,

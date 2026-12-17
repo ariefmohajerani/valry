@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.valry.app.core.designsystem.component.FluidMorphSheet
+import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
@@ -99,7 +101,7 @@ fun ValryRootScreen(
         lastCategoryEditorRequest = categoryEditorRequest
     }
 
-    var quickAddOrbBounds by remember { mutableStateOf<Rect?>(null) }
+    val quickAddOrbBounds = remember { BoundsHolder() }
     var transactionOriginBounds by remember { mutableStateOf<Rect?>(null) }
     var transactionOriginColor by remember { mutableStateOf(Color.Unspecified) }
     var transactionOriginCorner by remember { mutableStateOf(32.dp) }
@@ -148,7 +150,7 @@ fun ValryRootScreen(
 
     fun openQuickAddFromOrb() {
         transactionSheetViewModel.startNew()
-        transactionOriginBounds = quickAddOrbBounds
+        transactionOriginBounds = quickAddOrbBounds.rect
         transactionOriginColor = orbOriginColor
         transactionOriginCorner = 32.dp
         transactionOriginIsOrb = true
@@ -157,7 +159,7 @@ fun ValryRootScreen(
 
     fun openQuickAddFromCta(originBounds: Rect?) {
         transactionSheetViewModel.startNew()
-        transactionOriginBounds = originBounds ?: quickAddOrbBounds
+        transactionOriginBounds = originBounds ?: quickAddOrbBounds.rect
         transactionOriginColor = if (originBounds != null) primaryCtaColor else orbOriginColor
         transactionOriginCorner = if (originBounds != null) 20.dp else 32.dp
         transactionOriginIsOrb = (originBounds == null)
@@ -166,7 +168,7 @@ fun ValryRootScreen(
 
     fun openEditTransaction(transaction: Transaction, originBounds: Rect?) {
         transactionSheetViewModel.startEdit(transaction)
-        transactionOriginBounds = originBounds ?: quickAddOrbBounds
+        transactionOriginBounds = originBounds ?: quickAddOrbBounds.rect
         transactionOriginColor = if (originBounds != null) rowOriginColor else orbOriginColor
         transactionOriginCorner = if (originBounds != null) 22.dp else 32.dp
         transactionOriginIsOrb = false
@@ -189,23 +191,33 @@ fun ValryRootScreen(
         ) {
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 2,
+                beyondViewportPageCount = 1,
                 userScrollEnabled = false,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 val pageModifier = Modifier
                     .fillMaxSize()
+                    .clipToBounds()
                     .graphicsLayer {
-                        if (animationsEnabled) {
-                            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                            val absOffset = abs(pageOffset).coerceIn(0f, 1f)
-                            if (absOffset > 0.001f) {
-                                val scale = lerp(1f, 0.95f, absOffset)
-                                scaleX = scale
-                                scaleY = scale
-                                alpha = lerp(1f, 0.72f, absOffset)
-                                translationX = pageOffset * size.width * 0.14f
-                            }
+                        val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                        val absOffset = abs(pageOffset)
+                        if (absOffset >= 0.999f) {
+                            alpha = 0f
+                            scaleX = 1f
+                            scaleY = 1f
+                            translationX = 0f
+                        } else if (animationsEnabled) {
+                            val clamped = absOffset.coerceIn(0f, 1f)
+                            alpha = lerp(1f, 0.2f, clamped)
+                            val scale = lerp(1f, 0.965f, clamped)
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = 0f
+                        } else {
+                            alpha = 1f
+                            scaleX = 1f
+                            scaleY = 1f
+                            translationX = 0f
                         }
                     }
 
@@ -288,13 +300,13 @@ fun ValryRootScreen(
             onSelectTab = { tab -> selectedTab = tab },
             onQuickAddClick = ::openQuickAddFromOrb,
             orbMorphProgress = { if (transactionOriginIsOrb) transactionSheetProgress else 0f },
-            onQuickAddBoundsChanged = { bounds -> quickAddOrbBounds = bounds },
+            onQuickAddBoundsChanged = { bounds -> quickAddOrbBounds.rect = bounds },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
         FluidMorphSheet(
             visible = showTransactionSheet,
-            originBoundsInRoot = transactionOriginBounds ?: quickAddOrbBounds,
+            originBoundsInRoot = transactionOriginBounds ?: quickAddOrbBounds.rect,
             originContainerColor = if (transactionOriginColor == Color.Unspecified) {
                 orbOriginColor
             } else {

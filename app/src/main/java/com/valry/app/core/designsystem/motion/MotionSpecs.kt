@@ -9,15 +9,20 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+
+@Stable
+class BoundsHolder(var rect: Rect? = null)
 
 object MotionSpecs {
     val SpatialSpring = spring<Float>(
@@ -63,6 +68,16 @@ object MotionSpecs {
     val LiquidPillTrailSpring: SpringSpec<Dp> = spring(
         dampingRatio = 0.82f,
         stiffness = 300f,
+    )
+
+    val LiquidPillLeadFloatSpring: SpringSpec<Float> = spring(
+        dampingRatio = 0.78f,
+        stiffness = 520f,
+    )
+
+    val LiquidPillTrailFloatSpring: SpringSpec<Float> = spring(
+        dampingRatio = 0.86f,
+        stiffness = 340f,
     )
 
     val ShapeMorphSpring: SpringSpec<Dp> = spring(

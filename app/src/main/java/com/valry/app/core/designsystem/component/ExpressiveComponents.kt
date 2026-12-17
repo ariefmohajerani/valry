@@ -2,34 +2,42 @@ package com.valry.app.core.designsystem.component
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -37,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.motion.MotionSpecs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 fun <T> ExpressiveSegmentedControl(
@@ -55,48 +65,124 @@ fun <T> ExpressiveSegmentedControl(
     val haptic = LocalHapticFeedback.current
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val selectedIndex = items.indexOf(selectedItem).coerceAtLeast(0)
+    val currentItems by rememberUpdatedState(items)
+    val currentSelectedItem by rememberUpdatedState(selectedItem)
+    val currentOnItemSelected by rememberUpdatedState(onItemSelected)
+    val scope = rememberCoroutineScope()
 
-    BoxWithConstraints(
+    val leadAnim = remember { Animatable(selectedIndex.toFloat()) }
+    val trailAnim = remember { Animatable(selectedIndex.toFloat()) }
+    var isDraggingPill by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedIndex, isDraggingPill, animationsEnabled) {
+        if (!isDraggingPill) {
+            val target = selectedIndex.toFloat()
+            if (animationsEnabled) {
+                launch {
+                    leadAnim.animateTo(target, MotionSpecs.LiquidPillLeadFloatSpring)
+                }
+                launch {
+                    trailAnim.animateTo(target, MotionSpecs.LiquidPillTrailFloatSpring)
+                }
+            } else {
+                leadAnim.snapTo(target)
+                trailAnim.snapTo(target)
+            }
+        }
+    }
+
+    Box(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
             .background(containerColor)
             .padding(4.dp)
             .selectableGroup(),
     ) {
-        val segmentWidth = maxWidth / items.size
-        val targetOffset = segmentWidth * selectedIndex
-        val leadX by animateDpAsState(
-            targetValue = targetOffset,
-            animationSpec = MotionSpecs.LiquidPillLeadSpring,
-            label = "segmented_lead_x",
-        )
-        val trailX by animateDpAsState(
-            targetValue = targetOffset,
-            animationSpec = MotionSpecs.LiquidPillTrailSpring,
-            label = "segmented_trail_x",
-        )
-        val pillLeft = if (animationsEnabled) minOf(leadX, trailX) else targetOffset
-        val pillWidth = if (animationsEnabled) {
-            (maxOf(leadX, trailX) - pillLeft + segmentWidth).coerceAtLeast(segmentWidth)
-        } else {
-            segmentWidth
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min),
         ) {
-            Box(
+            Spacer(
                 modifier = Modifier
-                    .offset(x = pillLeft)
-                    .width(pillWidth)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(indicatorColor),
+                    .matchParentSize()
+                    .drawBehind {
+                        val segmentWidthPx = size.width / items.size.toFloat()
+                        val leftIdx = minOf(leadAnim.value, trailAnim.value)
+                            .coerceIn(0f, (items.size - 1).toFloat())
+                        val rightIdx = maxOf(leadAnim.value, trailAnim.value)
+                            .coerceIn(leftIdx, (items.size - 1).toFloat())
+                        val leftPx = leftIdx * segmentWidthPx
+                        val widthPx = ((rightIdx - leftIdx) + 1f) * segmentWidthPx
+                        val pillRadiusPx = 18.dp.toPx()
+                        drawRoundRect(
+                            color = indicatorColor,
+                            topLeft = Offset(leftPx, 0f),
+                            size = Size(widthPx, size.height),
+                            cornerRadius = CornerRadius(pillRadiusPx, pillRadiusPx),
+                        )
+                    },
             )
 
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(items.size) {
+                        var lastEmittedIdx = currentItems.indexOf(currentSelectedItem).coerceAtLeast(0)
+                        var latestRaw = lastEmittedIdx.toFloat()
+                        try {
+                            detectHorizontalDragGestures(
+                                onDragStart = { offset ->
+                                    isDraggingPill = true
+                                    lastEmittedIdx = currentItems.indexOf(currentSelectedItem).coerceAtLeast(0)
+                                    val raw = ((offset.x / size.width.coerceAtLeast(1).toFloat()) * currentItems.size - 0.5f)
+                                        .coerceIn(0f, (currentItems.size - 1).toFloat())
+                                    latestRaw = raw
+                                    scope.launch {
+                                        leadAnim.snapTo(raw)
+                                    }
+                                    scope.launch {
+                                        trailAnim.animateTo(raw, MotionSpecs.LiquidPillTrailFloatSpring)
+                                    }
+                                    val snapped = raw.roundToInt().coerceIn(0, currentItems.lastIndex)
+                                    if (snapped != lastEmittedIdx) {
+                                        lastEmittedIdx = snapped
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        currentOnItemSelected(currentItems[snapped])
+                                    }
+                                },
+                                onHorizontalDrag = { change, _ ->
+                                    change.consume()
+                                    val raw = ((change.position.x / size.width.coerceAtLeast(1).toFloat()) * currentItems.size - 0.5f)
+                                        .coerceIn(0f, (currentItems.size - 1).toFloat())
+                                    latestRaw = raw
+                                    scope.launch {
+                                        leadAnim.snapTo(raw)
+                                    }
+                                    scope.launch {
+                                        trailAnim.animateTo(raw, MotionSpecs.LiquidPillTrailFloatSpring)
+                                    }
+                                    val snapped = raw.roundToInt().coerceIn(0, currentItems.lastIndex)
+                                    if (snapped != lastEmittedIdx) {
+                                        lastEmittedIdx = snapped
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        currentOnItemSelected(currentItems[snapped])
+                                    }
+                                },
+                                onDragEnd = {
+                                    isDraggingPill = false
+                                    val snapped = latestRaw.roundToInt().coerceIn(0, currentItems.lastIndex)
+                                    currentOnItemSelected(currentItems[snapped])
+                                },
+                                onDragCancel = {
+                                    isDraggingPill = false
+                                },
+                            )
+                        } finally {
+                            isDraggingPill = false
+                        }
+                    },
+            ) {
                 items.forEach { item ->
                     val isSelected = item == selectedItem
                     val textColor by animateColorAsState(

@@ -2,17 +2,15 @@ package com.valry.app.ui.navigation
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,14 +32,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -71,6 +75,7 @@ import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.glass.hazeGlassContainer
 import dev.chrisbanes.haze.glass.material3.material3
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 fun GlassBottomDock(
@@ -88,6 +93,7 @@ fun GlassBottomDock(
     val haptic = LocalHapticFeedback.current
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val backdropInput = remember(hazeState) { HazeInput.Backdrop(hazeState) }
+    val scope = rememberCoroutineScope()
 
     val dockShape = remember {
         ContinuousRoundedCornerShape(
@@ -114,7 +120,6 @@ fun GlassBottomDock(
             shape(dockShape)
             surfaceProfile(SurfaceProfile.Squircle)
             optics(sharedOptics)
-            chromaticAberrationStrength(0.10f)
             pressed {
                 lightingIntensity(0.72f)
                 refractionMultiplier(1.05f)
@@ -133,7 +138,6 @@ fun GlassBottomDock(
             shape(CircleShape)
             surfaceProfile(SurfaceProfile.Squircle)
             optics(sharedOptics)
-            chromaticAberrationStrength(0.10f)
             hovered {
                 lightingIntensity(0.40f)
                 refractionMultiplier(1.03f)
@@ -157,20 +161,19 @@ fun GlassBottomDock(
         label = "quick_add_rotation",
     )
 
-    // Identical optics + 20dp mergeDistance lets the capsule and CTA orb bridge on press growth.
     Row(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .hazeGlassContainer(
-                mergeDistance = 20.dp,
+                mergeDistance = 0.dp,
                 memberReducedMotionPolicy = GlassReducedMotionPolicy.System,
             ),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .height(64.dp)
@@ -185,75 +188,109 @@ fun GlassBottomDock(
                 .selectableGroup(),
         ) {
             val tabs = ValryTab.entries
-            val tabWidth = maxWidth / tabs.size
             val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
-            var dragFraction by remember { mutableStateOf<Float?>(null) }
-            val activeFraction = dragFraction
-            val targetOffset = if (activeFraction != null) {
-                tabWidth * activeFraction
-            } else {
-                tabWidth * selectedIndex
-            }
-            val leadOffset by animateDpAsState(
-                targetValue = targetOffset,
-                animationSpec = MotionSpecs.LiquidPillLeadSpring,
-                label = "dock_pill_lead",
-            )
-            val trailOffset by animateDpAsState(
-                targetValue = targetOffset,
-                animationSpec = MotionSpecs.LiquidPillTrailSpring,
-                label = "dock_pill_trail",
-            )
-            val indicatorLeft = if (animationsEnabled) minOf(leadOffset, trailOffset) else targetOffset
-            val indicatorWidth = if (animationsEnabled) {
-                (maxOf(leadOffset, trailOffset) - indicatorLeft + tabWidth).coerceAtLeast(tabWidth)
-            } else {
-                tabWidth
+            val currentSelectedTab by rememberUpdatedState(selectedTab)
+            val currentOnSelectTab by rememberUpdatedState(onSelectTab)
+            val leadAnim = remember { Animatable(selectedIndex.toFloat()) }
+            val trailAnim = remember { Animatable(selectedIndex.toFloat()) }
+            var isDraggingDock by remember { mutableStateOf(false) }
+
+            LaunchedEffect(selectedIndex, isDraggingDock, animationsEnabled) {
+                if (!isDraggingDock) {
+                    val target = selectedIndex.toFloat()
+                    if (animationsEnabled) {
+                        launch {
+                            leadAnim.animateTo(target, MotionSpecs.LiquidPillLeadFloatSpring)
+                        }
+                        launch {
+                            trailAnim.animateTo(target, MotionSpecs.LiquidPillTrailFloatSpring)
+                        }
+                    } else {
+                        leadAnim.snapTo(target)
+                        trailAnim.snapTo(target)
+                    }
+                }
             }
 
-            Box(
+            val pillColor = colorScheme.secondaryContainer.copy(alpha = if (valryColors.isDark) 0.88f else 0.92f)
+            Spacer(
                 modifier = Modifier
-                    .offset(x = indicatorLeft)
-                    .width(indicatorWidth)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(27.dp))
-                    .background(
-                        colorScheme.secondaryContainer.copy(alpha = if (valryColors.isDark) 0.88f else 0.92f),
-                    ),
+                    .matchParentSize()
+                    .drawBehind {
+                        val tabWidthPx = size.width / tabs.size.toFloat()
+                        val leftIdx = minOf(leadAnim.value, trailAnim.value)
+                            .coerceIn(0f, (tabs.size - 1).toFloat())
+                        val rightIdx = maxOf(leadAnim.value, trailAnim.value)
+                            .coerceIn(leftIdx, (tabs.size - 1).toFloat())
+                        val leftPx = leftIdx * tabWidthPx
+                        val widthPx = ((rightIdx - leftIdx) + 1f) * tabWidthPx
+                        val pillRadiusPx = 27.dp.toPx()
+                        drawRoundRect(
+                            color = pillColor,
+                            topLeft = Offset(leftPx, 0f),
+                            size = Size(widthPx, size.height),
+                            cornerRadius = CornerRadius(pillRadiusPx, pillRadiusPx),
+                        )
+                    },
             )
 
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(tabs, selectedTab) {
-                        var lastEmittedIdx = tabs.indexOf(selectedTab).coerceAtLeast(0)
-                        detectHorizontalDragGestures(
-                            onDragStart = { offset ->
-                                val raw = ((offset.x / size.width.coerceAtLeast(1)) * tabs.size - 0.5f)
-                                    .coerceIn(0f, (tabs.size - 1).toFloat())
-                                dragFraction = raw
-                                val snapped = raw.roundToInt().coerceIn(0, tabs.lastIndex)
-                                if (snapped != lastEmittedIdx) {
-                                    lastEmittedIdx = snapped
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectTab(tabs[snapped])
-                                }
-                            },
-                            onHorizontalDrag = { change, _ ->
-                                change.consume()
-                                val raw = ((change.position.x / size.width.coerceAtLeast(1)) * tabs.size - 0.5f)
-                                    .coerceIn(0f, (tabs.size - 1).toFloat())
-                                dragFraction = raw
-                                val snapped = raw.roundToInt().coerceIn(0, tabs.lastIndex)
-                                if (snapped != lastEmittedIdx) {
-                                    lastEmittedIdx = snapped
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectTab(tabs[snapped])
-                                }
-                            },
-                            onDragEnd = { dragFraction = null },
-                            onDragCancel = { dragFraction = null },
-                        )
+                    .pointerInput(tabs.size) {
+                        var lastEmittedIdx = tabs.indexOf(currentSelectedTab).coerceAtLeast(0)
+                        var latestRaw = lastEmittedIdx.toFloat()
+                        try {
+                            detectHorizontalDragGestures(
+                                onDragStart = { offset ->
+                                    isDraggingDock = true
+                                    lastEmittedIdx = tabs.indexOf(currentSelectedTab).coerceAtLeast(0)
+                                    val raw = ((offset.x / size.width.coerceAtLeast(1).toFloat()) * tabs.size - 0.5f)
+                                        .coerceIn(0f, (tabs.size - 1).toFloat())
+                                    latestRaw = raw
+                                    scope.launch {
+                                        leadAnim.snapTo(raw)
+                                    }
+                                    scope.launch {
+                                        trailAnim.animateTo(raw, MotionSpecs.LiquidPillTrailFloatSpring)
+                                    }
+                                    val snapped = raw.roundToInt().coerceIn(0, tabs.lastIndex)
+                                    if (snapped != lastEmittedIdx) {
+                                        lastEmittedIdx = snapped
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        currentOnSelectTab(tabs[snapped])
+                                    }
+                                },
+                                onHorizontalDrag = { change, _ ->
+                                    change.consume()
+                                    val raw = ((change.position.x / size.width.coerceAtLeast(1).toFloat()) * tabs.size - 0.5f)
+                                        .coerceIn(0f, (tabs.size - 1).toFloat())
+                                    latestRaw = raw
+                                    scope.launch {
+                                        leadAnim.snapTo(raw)
+                                    }
+                                    scope.launch {
+                                        trailAnim.animateTo(raw, MotionSpecs.LiquidPillTrailFloatSpring)
+                                    }
+                                    val snapped = raw.roundToInt().coerceIn(0, tabs.lastIndex)
+                                    if (snapped != lastEmittedIdx) {
+                                        lastEmittedIdx = snapped
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        currentOnSelectTab(tabs[snapped])
+                                    }
+                                },
+                                onDragEnd = {
+                                    isDraggingDock = false
+                                    val snapped = latestRaw.roundToInt().coerceIn(0, tabs.lastIndex)
+                                    currentOnSelectTab(tabs[snapped])
+                                },
+                                onDragCancel = {
+                                    isDraggingDock = false
+                                },
+                            )
+                        } finally {
+                            isDraggingDock = false
+                        }
                     },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -327,9 +364,6 @@ fun GlassBottomDock(
                 .onGloballyPositioned { coords ->
                     onQuickAddBoundsChanged(coords.boundsInRoot())
                 }
-                .graphicsLayer {
-                    alpha = (1f - orbMorphProgress() * 22f).coerceIn(0f, 1f)
-                }
                 .hazeGlass(
                     input = backdropInput,
                     style = orbStyle,
@@ -359,7 +393,10 @@ fun GlassBottomDock(
                 tint = colorScheme.onPrimaryContainer,
                 modifier = Modifier
                     .size(28.dp)
-                    .graphicsLayer { rotationZ = addIconRotation },
+                    .graphicsLayer {
+                        rotationZ = addIconRotation
+                        alpha = (1f - orbMorphProgress() * 20f).coerceIn(0f, 1f)
+                    },
             )
         }
     }

@@ -40,9 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.icon.CategoryCatalog
+import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
@@ -77,7 +76,7 @@ fun CategoryManageScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
-    var addBtnBounds by remember { mutableStateOf<Rect?>(null) }
+    val addBtnBounds = remember { BoundsHolder() }
 
     LazyColumn(
         modifier = modifier
@@ -122,10 +121,10 @@ fun CategoryManageScreen(
                     Surface(
                         modifier = Modifier
                             .heightIn(min = 44.dp)
-                            .onGloballyPositioned { addBtnBounds = it.boundsInRoot() }
+                            .onGloballyPositioned { addBtnBounds.rect = it.boundsInRoot() }
                             .tactilePress(
                                 withHaptic = true,
-                                onClick = { onCreateCategoryClick(state.selectedType, addBtnBounds) },
+                                onClick = { onCreateCategoryClick(state.selectedType, addBtnBounds.rect) },
                             )
                             .semantics { role = Role.Button },
                         shape = RoundedCornerShape(22.dp),
@@ -228,12 +227,12 @@ fun CategoryManageScreen(
                     outerRadius = 26.dp,
                     innerRadius = 6.dp,
                 )
-                var rowBounds by remember { mutableStateOf<Rect?>(null) }
+                val rowBounds = remember { BoundsHolder() }
                 CategoryRowCard(
                     category = category,
                     shape = rowShape,
                     canDelete = canDelete,
-                    onEditClick = { onEditCategoryClick(category, rowBounds) },
+                    onEditClick = { onEditCategoryClick(category, rowBounds.rect) },
                     onDeleteClick = {
                         viewModel.deleteOrArchiveCategory(
                             category = category,
@@ -241,7 +240,7 @@ fun CategoryManageScreen(
                         )
                     },
                     modifier = Modifier
-                        .onGloballyPositioned { rowBounds = it.boundsInRoot() }
+                        .onGloballyPositioned { rowBounds.rect = it.boundsInRoot() }
                         .animateItem(
                             fadeInSpec = tween(220),
                             placementSpec = MotionSpecs.PlacementSpring,

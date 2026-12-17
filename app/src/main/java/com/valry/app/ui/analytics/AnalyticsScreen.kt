@@ -42,9 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.AnimatedHeroAmount
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.icon.CategoryCatalog
+import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
@@ -344,18 +343,18 @@ fun AnalyticsScreen(
                         innerRadius = 6.dp,
                     )
                     val badgeShape = categoryExpressiveShape(tx.category.iconKey)
-                    var rowBounds by remember { mutableStateOf<Rect?>(null) }
+                    val rowBounds = remember { BoundsHolder() }
 
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onGloballyPositioned { rowBounds = it.boundsInRoot() }
+                            .onGloballyPositioned { rowBounds.rect = it.boundsInRoot() }
                             .animateItem(
                                 fadeInSpec = tween(220),
                                 placementSpec = MotionSpecs.PlacementSpring,
                                 fadeOutSpec = tween(180),
                             )
-                            .tactilePress(onClick = { onEditTransaction(tx, rowBounds) }),
+                            .tactilePress(onClick = { onEditTransaction(tx, rowBounds.rect) }),
                         shape = itemShape,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {

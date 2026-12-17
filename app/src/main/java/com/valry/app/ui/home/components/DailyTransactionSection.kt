@@ -24,10 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +34,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.icon.CategoryCatalog
+import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
@@ -165,13 +163,13 @@ private fun TransactionRowContent(
     val colorToken = CategoryCatalog.colorFor(transaction.category.colorKey)
     val iconVector = CategoryCatalog.iconFor(transaction.category.iconKey)
     val badgeShape = categoryExpressiveShape(transaction.category.iconKey)
-    var rowBounds by remember { mutableStateOf<Rect?>(null) }
+    val rowBounds = remember { BoundsHolder() }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { rowBounds = it.boundsInRoot() }
-            .tactilePress(pressedScale = 0.985f, onClick = { onClick(rowBounds) }),
+            .onGloballyPositioned { rowBounds.rect = it.boundsInRoot() }
+            .tactilePress(pressedScale = 0.985f, onClick = { onClick(rowBounds.rect) }),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {

@@ -41,10 +41,10 @@ jobs:
             fi
           fi
 
-      - name: Run Unit Tests & Assemble Debug APK
+      - name: Run Unit Tests & Assemble Release APK
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon
 
       - name: Stage APK artifact
         id: apk
@@ -59,11 +59,11 @@ jobs:
             TAG=""
           fi
           if [[ -n "$TAG" ]]; then
-            APK_NAME="valry-${TAG}-debug.apk"
+            APK_NAME="valry-${TAG}.apk"
           else
-            APK_NAME="valry-debug.apk"
+            APK_NAME="valry-release.apk"
           fi
-          cp app/build/outputs/apk/debug/app-debug.apk "$APK_NAME"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_NAME"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
 
@@ -87,13 +87,14 @@ jobs:
             echo ""
             echo "### Direct APK Installation (Android 8.0+ / API 26+)"
             echo "1. Download **\`${APK_FILE}\`** from **Assets** below on your Android phone."
-            echo "2. Tap the downloaded APK file (allow *Install unknown apps* if prompted by your browser or file manager)."
-            echo "3. Open **Valry**, which works 100% offline with local Room storage."
+            echo "2. If upgrading from an older debug APK build, uninstall the old app first if Android asks for a signature match."
+            echo "3. Tap the downloaded APK file (allow *Install unknown apps* if prompted by your browser or file manager)."
+            echo "4. Open **Valry**, which works 100% offline with local Room storage."
           } > release-notes.md
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "${APK_FILE}#Valry ${RELEASE_TAG} (Android Debug APK)" --clobber
+            gh release upload "$RELEASE_TAG" "${APK_FILE}#Valry ${RELEASE_TAG} (Optimized Release APK)" --clobber
           else
-            gh release create "$RELEASE_TAG" "${APK_FILE}#Valry ${RELEASE_TAG} (Android Debug APK)" \
+            gh release create "$RELEASE_TAG" "${APK_FILE}#Valry ${RELEASE_TAG} (Optimized Release APK)" \
               --target "${GITHUB_SHA}" \
               --title "Valry ${RELEASE_TAG}" \
               --notes-file release-notes.md

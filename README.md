@@ -34,7 +34,7 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 - `MaterialExpressiveTheme` powered by `MotionScheme.expressive()` paired with pre-composed spatial `HorizontalPager` tab navigation (`ValryRootScreen`) and eager state flows (`SharingStarted.Eagerly`).
 - Borderless tonal surface layering (`surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`), Connected Group Geometry (`groupedItemShape`), and press/selection corner morphing (`Shape.kt`, `MotionSpecs.kt`).
-- Floating `GlassBottomDock` inside `hazeGlassContainer(mergeDistance = 20.dp)` over `hazeSource(hazeState)`, featuring shared optical refraction, horizontal thumb-scrubbing across tabs, proximity drop merging between the dock and `+` orb, and a two-spring velocity-stretching tab indicator.
+- Floating `GlassBottomDock` inside `hazeGlassContainer(mergeDistance = 0.dp)` over `hazeSource(hazeState)`, featuring shared optical refraction, horizontal thumb-scrubbing across tabs, and a draw-phase two-spring velocity-stretching tab indicator.
 
 ---
 
@@ -95,8 +95,9 @@ app/src/main/java/com/valry/app/
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release).
-2. Download **`valry-v1.3.0-debug.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
-3. Tap the downloaded APK and allow **Install unknown apps** if prompted.
+2. Download **`valry-v1.3.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+3. If upgrading from an older debug APK, uninstall the previous debug app if Android prompts a signature mismatch.
+4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 
 ### Option 2: Build from Source
 1. Clone this repository:
@@ -104,8 +105,8 @@ app/src/main/java/com/valry/app/
    git clone https://github.com/ariefmohajerani/valry.git
    ```
 2. Ensure Android SDK Platform 37.2 (`platforms;android-37.2`) and JDK 21 are installed in **Android Studio**, wait for Gradle Sync, then click **Run (`app`)**.
-3. Or build and run unit tests from the command line:
+3. Or build the R8-optimized release APK and run tests from the command line:
    ```bash
-   ./gradlew testDebugUnitTest assembleDebug lintDebug
+   ./gradlew testDebugUnitTest assembleRelease lintDebug
    ```
-   The compiled debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+   The compiled APK is written to `app/build/outputs/apk/release/app-release.apk`.
