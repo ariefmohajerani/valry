@@ -30,13 +30,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -134,19 +134,6 @@ fun SmartInsightAndGeminiCard(
     val currentInsight = insights[safeIndex]
     val ctaBounds = remember { BoundsHolder() }
 
-    val topShape = RoundedCornerShape(
-        topStart = 28.dp,
-        topEnd = 28.dp,
-        bottomStart = 8.dp,
-        bottomEnd = 8.dp,
-    )
-    val bottomShape = RoundedCornerShape(
-        topStart = 8.dp,
-        topEnd = 8.dp,
-        bottomStart = 28.dp,
-        bottomEnd = 28.dp,
-    )
-
     val (badgeBg, badgeFg) = when (currentInsight.tone) {
         SmartInsightTone.POSITIVE -> valryColors.positiveContainer to valryColors.positive
         SmartInsightTone.NEUTRAL -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
@@ -154,214 +141,210 @@ fun SmartInsightAndGeminiCard(
         SmartInsightTone.ALERT -> valryColors.negativeContainer to valryColors.negative
     }
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(animationSpec = MotionSpecs.gentleSpring()),
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Surface(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(animationSpec = MotionSpecs.gentleSpring()),
-            shape = topShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(MaterialShapes.Cookie6Sided.toShape())
+                            .background(badgeBg),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(MaterialShapes.Cookie6Sided.toShape())
-                                .background(badgeBg),
-                            contentAlignment = Alignment.Center,
+                        Icon(
+                            imageVector = Icons.Rounded.Insights,
+                            contentDescription = null,
+                            tint = badgeFg,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+
+                    Text(
+                        text = "Smart Insight",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = badgeBg,
+                    ) {
+                        Text(
+                            text = currentInsight.badgeLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = badgeFg,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+
+                if (insights.size > 1) {
+                    val nextDesc = lang.pick("Lihat insight berikutnya", "Show next insight")
+                    Surface(
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .tactilePress(withHaptic = true) {
+                                activeIndex = (safeIndex + 1) % insights.size
+                            }
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = nextDesc
+                            },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
+                            Text(
+                                text = "${safeIndex + 1}/${insights.size}",
+                                style = ValryThemeTokens.numeric.labelMetric,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             Icon(
-                                imageVector = Icons.Rounded.Insights,
+                                imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = null,
-                                tint = badgeFg,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
-
-                        Text(
-                            text = "Smart Insight",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                        )
-
-                        Surface(
-                            shape = RoundedCornerShape(100.dp),
-                            color = badgeBg,
-                        ) {
-                            Text(
-                                text = currentInsight.badgeLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = badgeFg,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
-                        }
                     }
-
-                    if (insights.size > 1) {
-                        val nextDesc = lang.pick("Lihat insight berikutnya", "Show next insight")
-                        Surface(
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .tactilePress(withHaptic = true) {
-                                    activeIndex = (safeIndex + 1) % insights.size
-                                }
-                                .semantics {
-                                    role = Role.Button
-                                    contentDescription = nextDesc
-                                },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = "${safeIndex + 1}/${insights.size}",
-                                    style = ValryThemeTokens.numeric.labelMetric,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                AnimatedContent(
-                    targetState = currentInsight,
-                    transitionSpec = {
-                        if (!animationsEnabled) {
-                            EnterTransition.None togetherWith ExitTransition.None
-                        } else {
-                            (fadeIn(MotionSpecs.TabEffectsSpring) +
-                                slideInHorizontally(MotionSpecs.PlacementSpring) { it / 8 })
-                                .togetherWith(
-                                    fadeOut(MotionSpecs.TabEffectsSpring) +
-                                        slideOutHorizontally(MotionSpecs.PlacementSpring) { -it / 8 },
-                                )
-                                .using(SizeTransform(clip = false))
-                        }
-                    },
-                    label = "smart_insight_cycle",
-                ) { insight ->
-                    val figureHighlightColor = MaterialTheme.colorScheme.primary
-                    val highlighted = remember(insight.message, hideAmounts, figureHighlightColor) {
-                        highlightFinancialFigures(
-                            rawText = insight.message,
-                            hideAmounts = hideAmounts,
-                            figureColor = figureHighlightColor,
-                        )
-                    }
-                    Text(
-                        text = highlighted,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            lineHeight = 20.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
-        }
 
-        val ctaDesc = tr("Buka Deep Gemini Analysis", "Open Deep Gemini Analysis")
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 58.dp)
-                .onGloballyPositioned { coords ->
-                    ctaBounds.rect = coords.boundsInRoot()
-                }
-                .tactilePress(pressedScale = 0.985f, withHaptic = true) {
-                    onOpenDeepAnalysis(ctaBounds.rect)
-                }
-                .semantics {
-                    role = Role.Button
-                    contentDescription = ctaDesc
+            AnimatedContent(
+                targetState = currentInsight,
+                transitionSpec = {
+                    if (!animationsEnabled) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        (fadeIn(MotionSpecs.TabEffectsSpring) +
+                            slideInHorizontally(MotionSpecs.PlacementSpring) { it / 8 })
+                            .togetherWith(
+                                fadeOut(MotionSpecs.TabEffectsSpring) +
+                                    slideOutHorizontally(MotionSpecs.PlacementSpring) { -it / 8 },
+                            )
+                            .using(SizeTransform(clip = false))
+                    }
                 },
-            shape = bottomShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-        ) {
+                label = "smart_insight_cycle",
+            ) { insight ->
+                val figureHighlightColor = MaterialTheme.colorScheme.primary
+                val highlighted = remember(insight.message, hideAmounts, figureHighlightColor) {
+                    highlightFinancialFigures(
+                        rawText = insight.message,
+                        hideAmounts = hideAmounts,
+                        figureColor = figureHighlightColor,
+                    )
+                }
+                Text(
+                    text = highlighted,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        lineHeight = 20.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
+            )
+
+            val ctaDesc = tr("Buka Deep Gemini Analysis", "Open Deep Gemini Analysis")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .onGloballyPositioned { coords ->
+                        ctaBounds.rect = coords.boundsInRoot()
+                    }
+                    .tactilePress(pressedScale = 0.985f, withHaptic = true) {
+                        onOpenDeepAnalysis(ctaBounds.rect)
+                    }
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = ctaDesc
+                    }
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(MaterialShapes.Cookie9Sided.toShape())
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(MaterialShapes.Cookie9Sided.toShape())
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.QueryStats,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                    Text(
+                        text = tr("Bedah dengan Gemini", "Analyze with Gemini"),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = tr("Analisis 3 lensa", "3-lens diagnosis"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
                     Icon(
-                        imageVector = Icons.Rounded.QueryStats,
+                        imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Deep Gemini Analysis",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = tr(
-                            "Bedah arus kas & langkah konkret",
-                            "Cashflow diagnosis & concrete next step",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowUp,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp),
-                )
             }
         }
     }

@@ -183,6 +183,11 @@ private data class AdvisorContextBundle(
     val goals: List<SavingGoal>,
 )
 
+enum class HomeAnalyticsTab {
+    TREND,
+    CATEGORY,
+}
+
 @Immutable
 data class HomeUiState(
     val period: AnalyticsPeriod = AnalyticsPeriod.MONTH,
@@ -225,10 +230,16 @@ class HomeViewModel @Inject constructor(
     private val focusMode = MutableStateFlow(AnalyticsFocusMode.EXPENSE)
     private val selectedCategoryId = MutableStateFlow<Long?>(null)
     private val selectedTotalSliceType = MutableStateFlow<TransactionType?>(null)
+    private val _analyticsTab = MutableStateFlow(HomeAnalyticsTab.TREND)
+    val analyticsTab: StateFlow<HomeAnalyticsTab> = _analyticsTab.asStateFlow()
 
     private val _geminiAnalysisState = MutableStateFlow(GeminiAnalysisUiState())
     val geminiAnalysisState: StateFlow<GeminiAnalysisUiState> = _geminiAnalysisState.asStateFlow()
     private var geminiJob: Job? = null
+
+    fun selectAnalyticsTab(tab: HomeAnalyticsTab) {
+        _analyticsTab.value = tab
+    }
 
     init {
         viewModelScope.launch {

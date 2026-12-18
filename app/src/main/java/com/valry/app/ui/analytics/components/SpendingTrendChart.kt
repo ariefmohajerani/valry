@@ -81,6 +81,7 @@ fun SpendingTrendChart(
     hideAmounts: Boolean = false,
     focusMode: AnalyticsFocusMode = AnalyticsFocusMode.fromTransactionType(focusType),
     isIntraday: Boolean = false,
+    embedded: Boolean = false,
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
@@ -156,15 +157,11 @@ fun SpendingTrendChart(
     val surfaceBgColor = MaterialTheme.colorScheme.surfaceContainerLow
     val outlineGuideColor = MaterialTheme.colorScheme.outline
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = surfaceBgColor,
-    ) {
+    val chartBody: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 18.dp),
+                .then(if (embedded) Modifier else Modifier.padding(horizontal = 18.dp, vertical = 18.dp)),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -751,6 +748,20 @@ fun SpendingTrendChart(
                     )
                 }
             }
+        }
+    }
+
+    if (embedded) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            chartBody()
+        }
+    } else {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = surfaceBgColor,
+        ) {
+            chartBody()
         }
     }
 }

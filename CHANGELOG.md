@@ -2,6 +2,15 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.3] - 2026-12-18
+
+### Changed
+- **4-Block Consolidated `Beranda` Layout (`HomeScreen`, `HomeViewModel`, `CashflowSummaryHeader`, `GeminiInsightsComponents`, `SpendingTrendChart`, `CategoryBreakdownCard`)**: Eliminated nested container clutter across the home feed while retaining every control and metric:
+  - Replaced the outer box around `HomeGreetingCard` and the duplicate `+ Catat` / `Hari ini Aktif` pills with an open, unboxed `HomeGreetingHeader` carrying avatar, greeting, date, privacy eye toggle, 2-line display name, and an inline clickable **Total Saldo Dompet** pill.
+  - Merged period tabs (`Hari Ini | 7 Hari | Bulan Ini | 3 Bulan`), monthly navigator (`< Bulan >`), hero expense amount, net pill, Today Spending Brake bar, and the 2-column `Pemasukan | Sisa Aman` hairline footer into a single `CashflowSummaryHeader` card (`summaryItemIndex = 1` for sticky header collapse).
+  - Compacted `SmartInsightAndGeminiCard` into a single card combining the rotating insight message and an inline `Bedah dengan Gemini` 3-lens launch row.
+  - Added `HomeAnalyticsTab` (`TREND`, `CATEGORY`) and `embedded` surface mode on `SpendingTrendChart` and `CategoryBreakdownCard` so trend lines and category donut + breakdown share one tabbed `UnifiedAnalyticsCard`.
+
 ## [v1.9.2] - 2026-12-18
 
 ### Added

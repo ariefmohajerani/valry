@@ -1,5 +1,6 @@
 package com.valry.app
 
+import com.valry.app.ui.home.HomeAnalyticsTab
 import com.valry.app.ui.home.components.computeCashflowHeaderCollapseProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -82,5 +83,10 @@ class HomeHeaderCollapseTest {
             summaryItemSizePx = 0,
         )
         assertTrue(progress.isFinite() && progress in 0f..1f)
+    }
+
+    @Test
+    fun `consolidated analytics switcher lists Trend before Category`() {
+        assertEquals(listOf(HomeAnalyticsTab.TREND, HomeAnalyticsTab.CATEGORY), HomeAnalyticsTab.entries)
     }
 }

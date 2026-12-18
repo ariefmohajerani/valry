@@ -111,6 +111,7 @@ fun CategoryBreakdownCard(
     totalExpenseAmount: Long = 0L,
     selectedTotalSliceType: TransactionType? = null,
     onSelectTotalSlice: (TransactionType?) -> Unit = {},
+    embedded: Boolean = false,
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
@@ -195,15 +196,11 @@ fun CategoryBreakdownCard(
     }
     val selectedTotalSlice = totalSlices.firstOrNull { it.type == selectedTotalSliceType }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    val breakdownBody: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 18.dp),
+                .then(if (embedded) Modifier else Modifier.padding(horizontal = 18.dp, vertical = 18.dp)),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -687,6 +684,20 @@ fun CategoryBreakdownCard(
                     }
                 }
             }
+        }
+    }
+
+    if (embedded) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            breakdownBody()
+        }
+    } else {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            breakdownBody()
         }
     }
 }

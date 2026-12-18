@@ -2,15 +2,12 @@ package com.valry.app.ui.home
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -39,14 +36,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
@@ -83,9 +80,9 @@ import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.localizedName
-import com.valry.app.core.i18n.shortFocusLabel
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
@@ -102,9 +99,7 @@ import com.valry.app.ui.home.components.SmartInsightAndGeminiCard
 import com.valry.app.ui.home.components.computeCashflowHeaderCollapseProgress
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.YearMonth
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
@@ -122,6 +117,7 @@ fun HomeScreen(
     onOpenDeepAnalysis: (Rect?) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val analyticsTab by viewModel.analyticsTab.collectAsStateWithLifecycle()
     val valryColors = ValryThemeTokens.colors
     val lang = ValryThemeTokens.language
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
@@ -139,7 +135,7 @@ fun HomeScreen(
         AnalyticsPeriod.THREE_MONTHS -> tr("3 Bulan Terakhir", "Last 3 Months")
     }
 
-    val summaryItemIndex = 2
+    val summaryItemIndex = 1
     val rawCollapseProgress by remember {
         derivedStateOf {
             val layoutInfo = listState.layoutInfo
@@ -175,56 +171,18 @@ fun HomeScreen(
                 top = 12.dp,
                 bottom = bottomNavReserve,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "header_greeting") {
-                HomeGreetingCard(
+                HomeGreetingHeader(
                     displayName = displayName,
                     photoUrl = photoUrl,
+                    totalWalletBalance = state.totalWalletBalance,
                     hideBalance = hideWalletBalance,
-                    todayExpense = state.todaySummaryExpense,
-                    isTodayActive = state.period == AnalyticsPeriod.TODAY,
                     onToggleHideBalance = { onToggleHideBalance(!hideWalletBalance) },
                     onProfileClick = onProfileClick,
-                    onTodayChipClick = {
-                        viewModel.selectPeriod(
-                            if (state.period == AnalyticsPeriod.TODAY) {
-                                AnalyticsPeriod.MONTH
-                            } else {
-                                AnalyticsPeriod.TODAY
-                            },
-                        )
-                    },
-                    onLogTodayClick = onAddFirstTransaction,
+                    onOpenWallets = onOpenWallets,
                 )
-            }
-
-            item(key = "period_controls") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ExpressiveSegmentedControl(
-                        items = AnalyticsPeriod.entries,
-                        selectedItem = state.period,
-                        onItemSelected = viewModel::selectPeriod,
-                        label = { it.localizedLabel(lang) },
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalPaddingDp = 4,
-                    )
-
-                    AnimatedVisibility(
-                        visible = state.period == AnalyticsPeriod.MONTH,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        HomeMonthSwitcher(
-                            selectedMonth = state.anchorMonth,
-                            canAdvanceMonth = state.canAdvanceMonth,
-                            onPreviousMonth = viewModel::previousMonth,
-                            onNextMonth = viewModel::nextMonth,
-                        )
-                    }
-                }
             }
 
             item(key = "cashflow_summary") {
@@ -234,6 +192,12 @@ fun HomeScreen(
                     hideAmounts = hideWalletBalance,
                     isTodayPeriod = state.period == AnalyticsPeriod.TODAY,
                     todayGuardrail = state.todayGuardrail,
+                    selectedPeriod = state.period,
+                    onSelectPeriod = viewModel::selectPeriod,
+                    selectedMonth = state.anchorMonth,
+                    canAdvanceMonth = state.canAdvanceMonth,
+                    onPreviousMonth = viewModel::previousMonth,
+                    onNextMonth = viewModel::nextMonth,
                     modifier = Modifier.graphicsLayer {
                         val p = collapseProgress
                         transformOrigin = TransformOrigin(0.5f, 0f)
@@ -242,14 +206,6 @@ fun HomeScreen(
                         alpha = (1f - p * 1.15f).coerceIn(0f, 1f)
                         translationY = -p * 14.dp.toPx()
                     },
-                )
-            }
-
-            item(key = "wallet_balance_strip") {
-                WalletOverviewBanner(
-                    totalBalance = state.totalWalletBalance,
-                    hideBalance = hideWalletBalance,
-                    onClick = onOpenWallets,
                 )
             }
 
@@ -298,119 +254,19 @@ fun HomeScreen(
                     )
                 }
 
-                item(key = "analytics_section_header") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = tr("Analitik Arus Kas", "Cashflow Analytics"),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = if (state.focusMode == AnalyticsFocusMode.TOTAL) {
-                                    tr("Pemasukan dikurangi pengeluaran & tren", "Income vs expenses trend and net flow")
-                                } else if (state.period == AnalyticsPeriod.TODAY) {
-                                    tr("Aktivitas hari ini dan proporsi kategori", "Today's activity and category share")
-                                } else {
-                                    tr("Tren harian dan proporsi kategori", "Daily trend and category share")
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        ExpressiveSegmentedControl(
-                            items = AnalyticsFocusMode.entries,
-                            selectedItem = state.focusMode,
-                            onItemSelected = viewModel::selectFocusMode,
-                            label = { mode -> mode.localizedLabel(lang) },
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalPaddingDp = 8,
-                        )
-                    }
-                }
-
-                item(key = "spending_trend_chart") {
-                    SpendingTrendChart(
-                        points = state.analytics.dailySeries,
-                        dailyAverage = state.analytics.dailyAverageFocused,
-                        peakDay = state.analytics.peakDay,
-                        focusType = state.focusType,
-                        accentColor = chartAccentColor,
+                item(key = "unified_analytics") {
+                    UnifiedAnalyticsCard(
+                        state = state,
+                        analyticsTab = analyticsTab,
+                        chartAccentColor = chartAccentColor,
                         hideAmounts = hideWalletBalance,
-                        focusMode = state.focusMode,
-                        isIntraday = state.period == AnalyticsPeriod.TODAY,
+                        onSelectAnalyticsTab = viewModel::selectAnalyticsTab,
+                        onSelectFocusMode = viewModel::selectFocusMode,
+                        onToggleCategorySelection = viewModel::toggleCategorySelection,
+                        onToggleTotalSliceSelection = viewModel::toggleTotalSliceSelection,
+                        onOpenTransactionsByCategory = onOpenTransactionsByCategory,
+                        onOpenTransactionsByType = onOpenTransactionsByType,
                     )
-                }
-
-                item(key = "category_breakdown") {
-                    CategoryBreakdownCard(
-                        slices = state.analytics.categorySlices,
-                        totalAmount = state.analytics.focusedTotal,
-                        focusType = state.focusType,
-                        selectedCategoryId = state.selectedCategoryId,
-                        onSelectCategory = viewModel::toggleCategorySelection,
-                        hideAmounts = hideWalletBalance,
-                        focusMode = state.focusMode,
-                        totalIncomeAmount = state.summary.totalIncome,
-                        totalExpenseAmount = state.summary.totalExpense,
-                        selectedTotalSliceType = state.selectedTotalSliceType,
-                        onSelectTotalSlice = viewModel::toggleTotalSliceSelection,
-                    )
-                }
-
-                val selectedSlice = state.analytics.categorySlices
-                    .firstOrNull { it.category.id == state.selectedCategoryId }
-                if (state.focusMode != AnalyticsFocusMode.TOTAL && selectedSlice != null) {
-                    item(key = "open_category_transactions") {
-                        FilledTonalButton(
-                            onClick = {
-                                onOpenTransactionsByCategory(selectedSlice.category.id, state.focusType)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(20.dp),
-                        ) {
-                            val catName = selectedSlice.category.localizedName(lang)
-                            Text(
-                                text = tr(
-                                    "Lihat Riwayat $catName (${selectedSlice.transactionCount})",
-                                    "View $catName History (${selectedSlice.transactionCount})",
-                                ),
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-                    }
-                } else if (state.focusMode == AnalyticsFocusMode.TOTAL && state.selectedTotalSliceType != null) {
-                    val selectedType = state.selectedTotalSliceType!!
-                    item(key = "open_total_type_transactions") {
-                        FilledTonalButton(
-                            onClick = {
-                                onOpenTransactionsByType(selectedType)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(20.dp),
-                        ) {
-                            val typeName = selectedType.localizedLabel(lang)
-                            Text(
-                                text = tr(
-                                    "Lihat Riwayat $typeName",
-                                    "View $typeName History",
-                                ),
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -436,16 +292,14 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeGreetingCard(
+private fun HomeGreetingHeader(
     displayName: String,
     photoUrl: String,
+    totalWalletBalance: Long,
     hideBalance: Boolean,
-    todayExpense: Long,
-    isTodayActive: Boolean,
     onToggleHideBalance: () -> Unit,
     onProfileClick: () -> Unit,
-    onTodayChipClick: () -> Unit,
-    onLogTodayClick: (Rect?) -> Unit,
+    onOpenWallets: () -> Unit,
 ) {
     val lang = ValryThemeTokens.language
     val numericType = ValryThemeTokens.numeric
@@ -459,10 +313,176 @@ private fun HomeGreetingCard(
     }
     val resolvedName = remember(displayName, lang) {
         displayName.trim().ifEmpty {
-            if (lang == com.valry.app.core.i18n.ValryLanguage.ENGLISH) "Valry Friend" else "Teman Valry"
+            if (lang == ValryLanguage.ENGLISH) "Valry Friend" else "Teman Valry"
         }
     }
-    val logButtonBounds = remember { BoundsHolder() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val profileDesc = tr("Tab Me dan Profil", "Tab Me and Profile")
+                Surface(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .tactilePress(withHaptic = true, onClick = onProfileClick)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = profileDesc
+                        },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    UserProfileAvatar(
+                        photoUrl = photoUrl,
+                        displayName = resolvedName,
+                        size = 48.dp,
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = "$timeGreeting,",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = formattedDate,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            PrivacyEyeToggleButton(
+                isHidden = hideBalance,
+                onToggle = onToggleHideBalance,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+
+        Text(
+            text = resolvedName,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.Bold,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        val walletsDesc = tr("Buka Dompet", "Open Wallets")
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 46.dp)
+                .tactilePress(pressedScale = 0.985f, withHaptic = true, onClick = onOpenWallets)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = walletsDesc
+                },
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                    Text(
+                        text = tr("Total Saldo Dompet", "Total Wallet Balance"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    PrivacyAnimatedText(
+                        visibleText = CurrencyFormatter.formatRupiah(totalWalletBalance),
+                        hiddenText = "Rp ••••••",
+                        isHidden = hideBalance,
+                        style = numericType.bodyMetric.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnifiedAnalyticsCard(
+    state: HomeUiState,
+    analyticsTab: HomeAnalyticsTab,
+    chartAccentColor: Color,
+    hideAmounts: Boolean,
+    onSelectAnalyticsTab: (HomeAnalyticsTab) -> Unit,
+    onSelectFocusMode: (AnalyticsFocusMode) -> Unit,
+    onToggleCategorySelection: (Long?) -> Unit,
+    onToggleTotalSliceSelection: (TransactionType?) -> Unit,
+    onOpenTransactionsByCategory: (Long, TransactionType) -> Unit,
+    onOpenTransactionsByType: (TransactionType) -> Unit,
+) {
+    val lang = ValryThemeTokens.language
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -472,362 +492,158 @@ private fun HomeGreetingCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
+                Text(
+                    text = tr("Analitik", "Analytics"),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val profileDesc = tr("Tab Me dan Profil", "Tab Me and Profile")
-                    Surface(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .tactilePress(withHaptic = true, onClick = onProfileClick)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = profileDesc
-                            },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                    ) {
-                        UserProfileAvatar(
-                            photoUrl = photoUrl,
-                            displayName = resolvedName,
-                            size = 52.dp,
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "$timeGreeting,",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = formattedDate,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                PrivacyEyeToggleButton(
-                    isHidden = hideBalance,
-                    onToggle = onToggleHideBalance,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            }
 
-            Text(
-                text = resolvedName,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 44.dp)
-                        .tactilePress(withHaptic = true, onClick = onTodayChipClick)
-                        .semantics { role = Role.Button },
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (isTodayActive) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isTodayActive) {
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.primary
-                                        },
-                                    ),
-                            )
-                            Text(
-                                text = tr("Hari ini", "Today"),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = if (isTodayActive) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                            )
-                            if (todayExpense > 0L) {
-                                PrivacyAnimatedText(
-                                    visibleText = CurrencyFormatter.formatRupiah(todayExpense),
-                                    hiddenText = "Rp ••••••",
-                                    isHidden = hideBalance,
-                                    style = numericType.labelMetric,
-                                    color = if (isTodayActive) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                )
-                            } else {
-                                Text(
-                                    text = tr("Belum ada keluar", "No spend yet"),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isTodayActive) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(6.dp))
-
-                        Text(
-                            text = if (isTodayActive) tr("Aktif", "Active") else tr("Lihat", "View"),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = if (isTodayActive) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                        )
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier
-                        .heightIn(min = 44.dp)
-                        .onGloballyPositioned { coords ->
-                            logButtonBounds.rect = coords.boundsInRoot()
-                        }
-                        .tactilePress(withHaptic = true) {
-                            onLogTodayClick(logButtonBounds.rect)
-                        }
-                        .semantics { role = Role.Button },
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = tr("Catat", "Log"),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WalletOverviewBanner(
-    totalBalance: Long,
-    hideBalance: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .tactilePress(pressedScale = 0.985f, withHaptic = true, onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AccountBalanceWallet,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
                 Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = tr("Total Saldo Dompet", "Total Wallet Balance"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    PrivacyAnimatedText(
-                        visibleText = CurrencyFormatter.formatRupiah(totalBalance),
-                        hiddenText = "Rp ••••••",
-                        isHidden = hideBalance,
-                        style = ValryThemeTokens.numeric.titleMetric,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
 
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = tr("Buka Dompet", "Open Wallets"),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeMonthSwitcher(
-    selectedMonth: YearMonth,
-    canAdvanceMonth: Boolean,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-) {
-    val lang = ValryThemeTokens.language
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .tactilePress(withHaptic = true, onClick = onPreviousMonth)
-                    .semantics { role = Role.Button },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ChevronLeft,
-                    contentDescription = tr("Bulan sebelumnya", "Previous month"),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(22.dp),
+                val trendTabLabel = tr("Tren", "Trend")
+                val categoryTabLabel = tr("Kategori", "Category")
+                ExpressiveSegmentedControl(
+                    items = HomeAnalyticsTab.entries,
+                    selectedItem = analyticsTab,
+                    onItemSelected = onSelectAnalyticsTab,
+                    label = { tab ->
+                        when (tab) {
+                            HomeAnalyticsTab.TREND -> trendTabLabel
+                            HomeAnalyticsTab.CATEGORY -> categoryTabLabel
+                        }
+                    },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.width(184.dp),
+                    horizontalPaddingDp = 6,
                 )
             }
+
+            ExpressiveSegmentedControl(
+                items = AnalyticsFocusMode.entries,
+                selectedItem = state.focusMode,
+                onItemSelected = onSelectFocusMode,
+                label = { mode -> mode.localizedLabel(lang) },
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalPaddingDp = 8,
+            )
+
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
+            )
 
             AnimatedContent(
-                targetState = selectedMonth,
+                targetState = analyticsTab,
                 transitionSpec = {
                     if (!animationsEnabled) {
                         EnterTransition.None togetherWith ExitTransition.None
                     } else {
-                        val direction = if (targetState.isAfter(initialState)) 1 else -1
-                        (slideInHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (it * 0.45f * direction).toInt() } +
+                        val direction = if (targetState == HomeAnalyticsTab.CATEGORY) 1 else -1
+                        (slideInHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (it * 0.28f * direction).toInt() } +
                             fadeIn(MotionSpecs.TabEffectsSpring))
                             .togetherWith(
-                                slideOutHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (-it * 0.45f * direction).toInt() } +
+                                slideOutHorizontally(MotionSpecs.TabSpatialOffsetSpring) { (-it * 0.28f * direction).toInt() } +
                                     fadeOut(MotionSpecs.TabEffectsSpring),
                             )
                             .using(SizeTransform(clip = false))
                     }
                 },
-                label = "home_month_label",
-            ) { month ->
-                Text(
-                    text = DateRangeHelper.formatMonthYear(month, lang),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+                label = "home_analytics_tab_switch",
+            ) { tab ->
+                when (tab) {
+                    HomeAnalyticsTab.TREND -> {
+                        SpendingTrendChart(
+                            points = state.analytics.dailySeries,
+                            dailyAverage = state.analytics.dailyAverageFocused,
+                            peakDay = state.analytics.peakDay,
+                            focusType = state.focusType,
+                            accentColor = chartAccentColor,
+                            hideAmounts = hideAmounts,
+                            focusMode = state.focusMode,
+                            isIntraday = state.period == AnalyticsPeriod.TODAY,
+                            embedded = true,
+                        )
+                    }
+                    HomeAnalyticsTab.CATEGORY -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CategoryBreakdownCard(
+                                slices = state.analytics.categorySlices,
+                                totalAmount = state.analytics.focusedTotal,
+                                focusType = state.focusType,
+                                selectedCategoryId = state.selectedCategoryId,
+                                onSelectCategory = onToggleCategorySelection,
+                                hideAmounts = hideAmounts,
+                                focusMode = state.focusMode,
+                                totalIncomeAmount = state.summary.totalIncome,
+                                totalExpenseAmount = state.summary.totalExpense,
+                                selectedTotalSliceType = state.selectedTotalSliceType,
+                                onSelectTotalSlice = onToggleTotalSliceSelection,
+                                embedded = true,
+                            )
 
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .tactilePress(enabled = canAdvanceMonth, withHaptic = true, onClick = onNextMonth)
-                    .semantics { role = Role.Button },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = tr("Bulan berikutnya", "Next month"),
-                    tint = if (canAdvanceMonth) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                    },
-                    modifier = Modifier.size(22.dp),
-                )
+                            val selectedSlice = state.analytics.categorySlices
+                                .firstOrNull { it.category.id == state.selectedCategoryId }
+                            if (state.focusMode != AnalyticsFocusMode.TOTAL && selectedSlice != null) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        onOpenTransactionsByCategory(selectedSlice.category.id, state.focusType)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(20.dp),
+                                ) {
+                                    val catName = selectedSlice.category.localizedName(lang)
+                                    Text(
+                                        text = tr(
+                                            "Lihat Riwayat $catName (${selectedSlice.transactionCount})",
+                                            "View $catName History (${selectedSlice.transactionCount})",
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            } else if (state.focusMode == AnalyticsFocusMode.TOTAL && state.selectedTotalSliceType != null) {
+                                val selectedType = state.selectedTotalSliceType
+                                FilledTonalButton(
+                                    onClick = {
+                                        onOpenTransactionsByType(selectedType)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(20.dp),
+                                ) {
+                                    val typeName = selectedType.localizedLabel(lang)
+                                    Text(
+                                        text = tr(
+                                            "Lihat Riwayat $typeName",
+                                            "View $typeName History",
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

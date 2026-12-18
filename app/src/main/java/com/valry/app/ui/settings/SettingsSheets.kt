@@ -1220,6 +1220,14 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.3",
+        title = "Beranda 4 Blok Ringkas & Kartu Analitik Terpadu (Tren / Kategori)",
+        notes = listOf(
+            "Menghilangkan kotak bertumpuk pada Beranda dengan merapikan seluruh tampilan ke 4 bagian utama tanpa menghapus satu fitur pun: header sapaan terbuka + pill Total Saldo Dompet, kartu Hero Arus Kas terpadu (kontrol periode, navigasi bulan, pengeluaran, rem belanja harian, serta kaki pemasukan & sisa aman), kartu Smart Insight + Bedah dengan Gemini yang ramping, serta 1 kartu Analitik ber-tab (Tren / Kategori).",
+            "Menyelaraskan indeks pemicu PinnedCashflowStickyHeader ke baris kartu Hero Arus Kas terbaru agar transisi scroll ke header ringkas tetap responsif.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.2",
         title = "Icon Resmi Dompet V Lipat Liquid Glass & Paket Rilis Play Store (.aab)",
         notes = listOf(
