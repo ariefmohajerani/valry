@@ -11,6 +11,9 @@ import com.valry.app.data.local.entity.SyncEntityType
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.data.local.entity.WalletEntity
 import com.valry.app.data.remote.GuestCloudMergePlanner
+import com.valry.app.data.repository.AuthStage
+import com.valry.app.data.repository.AuthenticatedUserProfile
+import com.valry.app.data.repository.shouldOfferSampleDataForStage
 import com.valry.app.domain.model.TransactionType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -247,5 +250,48 @@ class GuestModeMigrationTest {
         assertEquals(listOf(guestDuplicateBudget.id), plan.obsoleteLocalBudgetIdsToDelete)
         assertEquals(listOf(cloudOverallBudget), plan.budgetsToUpsertLocally)
         assertTrue(plan.outboxOps.any { it.entityType == SyncEntityType.BUDGET && it.entityId == guestUniqueBudget.id })
+    }
+
+    @Test
+    fun shouldOfferSampleDataForStage_returnsTrueOnlyForPureLocalGuest() {
+        val googleProfile = AuthenticatedUserProfile(
+            uid = "uid-123",
+            email = "user@gmail.com",
+            displayName = "Arief",
+            googleDefaultNickname = "Arief",
+            photoUrl = "",
+            onboardingCompleted = true,
+        )
+
+        assertTrue(
+            shouldOfferSampleDataForStage(
+                AuthStage.Authenticated(profile = null, isLocalOfflineGuest = true),
+            ),
+        )
+        assertFalse(
+            shouldOfferSampleDataForStage(
+                AuthStage.Authenticated(profile = googleProfile, isLocalOfflineGuest = false),
+            ),
+        )
+        assertFalse(
+            shouldOfferSampleDataForStage(
+                AuthStage.Authenticated(profile = googleProfile, isLocalOfflineGuest = true),
+            ),
+        )
+        assertFalse(
+            shouldOfferSampleDataForStage(
+                AuthStage.Authenticated(profile = null, isLocalOfflineGuest = false),
+            ),
+        )
+        assertFalse(
+            shouldOfferSampleDataForStage(
+                AuthStage.Onboarding(profile = googleProfile),
+            ),
+        )
+        assertFalse(
+            shouldOfferSampleDataForStage(
+                AuthStage.Unauthenticated(canContinueLocalOffline = true),
+            ),
+        )
     }
 }

@@ -1220,6 +1220,14 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.1",
+        title = "Empty State Beranda Khusus Tamu & Bentuk MD3 di Tab Transaksi",
+        notes = listOf(
+            "Menyembunyikan tombol Muat Contoh Data saat pengguna masuk langsung menggunakan akun Google sehingga layar Beranda tetap fokus pada tombol Catat Transaksi Pertama; tombol contoh data tetap hadir khusus di Mode Tamu.",
+            "Memposisikan tampilan Belum ada transaksi (dan hasil filter kosong) tepat di tengah layar Tab Transaksi serta membalut ikon dengan bentuk berlapis MD3 Expressive seperti Beranda.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.0",
         title = "Mode Tamu (Guest Login) & Migrasi Data ke Akun Google",
         notes = listOf(

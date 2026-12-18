@@ -8,6 +8,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,7 +26,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
@@ -32,12 +36,15 @@ import androidx.compose.material.icons.rounded.FilterListOff
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,7 +76,6 @@ import com.valry.app.core.i18n.shortTagOrNull
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.domain.model.Transaction
-import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.transaction.TransactionPeriodFilter
 import com.valry.app.domain.transaction.TransactionSortOrder
 import com.valry.app.ui.home.components.DailyTransactionSection
@@ -284,34 +290,55 @@ fun TransactionsScreen(
             }
         }
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(
-                start = 18.dp,
-                end = 18.dp,
-                top = 6.dp,
-                bottom = 160.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            if (!state.isLoading && state.dailyGroups.isEmpty()) {
-                item(key = "transactions_empty") {
-                    if (!state.hasAnyTransaction) {
-                        EmptyLedgerStateCard(
-                            onBoundsChanged = { emptyCtaBounds.rect = it },
-                            onAddClick = { onAddFirstTransaction(emptyCtaBounds.rect) },
-                        )
-                    } else {
-                        FilteredEmptyStateCard(
-                            searchQuery = criteria.searchQuery,
-                            onResetFilters = { viewModel.resetAllFilters() },
-                        )
+        if (!state.isLoading && state.dailyGroups.isEmpty()) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .navigationBarsPadding(),
+            ) {
+                val clearViewportHeight = (maxHeight - 144.dp).coerceAtLeast(0.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 136.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = clearViewportHeight),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (!state.hasAnyTransaction) {
+                            EmptyLedgerStateCard(
+                                onBoundsChanged = { emptyCtaBounds.rect = it },
+                                onAddClick = { onAddFirstTransaction(emptyCtaBounds.rect) },
+                            )
+                        } else {
+                            FilteredEmptyStateCard(
+                                searchQuery = criteria.searchQuery,
+                                onResetFilters = { viewModel.resetAllFilters() },
+                            )
+                        }
                     }
                 }
-            } else {
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(
+                    start = 18.dp,
+                    end = 18.dp,
+                    top = 6.dp,
+                    bottom = 160.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 items(
                     items = state.dailyGroups,
                     key = { group -> group.epochDay },
@@ -330,9 +357,9 @@ fun TransactionsScreen(
                         ),
                     )
                 }
-            }
-            item(key = "nav_spacer") {
-                Spacer(modifier = Modifier.navigationBarsPadding())
+                item(key = "nav_spacer") {
+                    Spacer(modifier = Modifier.navigationBarsPadding())
+                }
             }
         }
     }
@@ -396,6 +423,7 @@ private fun GroupedFilterChip(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EmptyLedgerStateCard(
     onBoundsChanged: (Rect) -> Unit,
@@ -404,38 +432,56 @@ private fun EmptyLedgerStateCard(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(40.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(MaterialShapes.Cookie9Sided.toShape())
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(MaterialShapes.SoftBurst.toShape())
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
             Text(
                 text = tr("Belum ada transaksi", "No transactions yet"),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = tr(
                     "Catat pemasukan atau pengeluaran pertamamu untuk melihat riwayat harian di sini.",
                     "Log your first income or expense to see your daily ledger here.",
                 ),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            Spacer(modifier = Modifier.height(22.dp))
             Button(
                 onClick = onAddClick,
                 shape = RoundedCornerShape(20.dp),
@@ -443,9 +489,9 @@ private fun EmptyLedgerStateCard(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 13.dp),
                 modifier = Modifier
-                    .padding(top = 4.dp)
-                    .height(48.dp)
+                    .heightIn(min = 50.dp)
                     .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) },
             ) {
                 Icon(
@@ -454,12 +500,18 @@ private fun EmptyLedgerStateCard(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.size(6.dp))
-                Text(tr("Tambah Transaksi", "Add Transaction"), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = tr("Tambah Transaksi", "Add Transaction"),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FilteredEmptyStateCard(
     searchQuery: String,
@@ -468,29 +520,36 @@ private fun FilteredEmptyStateCard(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(
-                imageVector = Icons.Rounded.FilterListOff,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(36.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(MaterialShapes.Cookie6Sided.toShape())
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FilterListOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = tr("Tidak ada transaksi yang cocok", "No matching transactions"),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = if (searchQuery.isNotBlank()) {
                     tr(
@@ -503,19 +562,25 @@ private fun FilteredEmptyStateCard(
                         "Try adjusting or resetting filters to show other transactions.",
                     )
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            Spacer(modifier = Modifier.height(18.dp))
             OutlinedButton(
                 onClick = onResetFilters,
                 shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .height(44.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                modifier = Modifier.heightIn(min = 44.dp),
             ) {
-                Text(tr("Reset Filter", "Reset Filters"), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = tr("Reset Filter", "Reset Filters"),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }
 }
+

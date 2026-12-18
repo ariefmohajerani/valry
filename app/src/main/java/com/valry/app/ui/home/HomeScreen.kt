@@ -117,6 +117,7 @@ fun HomeScreen(
     onOpenTransactionsByCategory: (Long, TransactionType) -> Unit,
     onAddFirstTransaction: (Rect?) -> Unit,
     modifier: Modifier = Modifier,
+    showLoadSampleData: Boolean = false,
     onOpenTransactionsByType: (TransactionType) -> Unit = {},
     onOpenDeepAnalysis: (Rect?) -> Unit = {},
 ) {
@@ -259,6 +260,7 @@ fun HomeScreen(
             } else if (!state.hasAnyTransactionsInLedger) {
                 item(key = "home_empty_onboarding") {
                     HomeEmptyOnboardingCard(
+                        showLoadSampleData = showLoadSampleData,
                         onAddClick = onAddFirstTransaction,
                         onLoadSampleData = viewModel::loadSampleData,
                     )
@@ -860,6 +862,7 @@ private fun HomeLoadingCard() {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HomeEmptyOnboardingCard(
+    showLoadSampleData: Boolean,
     onAddClick: (Rect?) -> Unit,
     onLoadSampleData: () -> Unit,
 ) {
@@ -934,18 +937,25 @@ private fun HomeEmptyOnboardingCard(
                 Text(
                     text = tr("Catat Transaksi Pertama", "Log First Transaction"),
                     style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            FilledTonalButton(
-                onClick = onLoadSampleData,
-                modifier = Modifier.heightIn(min = 44.dp),
-                shape = RoundedCornerShape(20.dp),
-            ) {
-                Text(
-                    text = tr("Muat Contoh Data", "Load Sample Data"),
-                    style = MaterialTheme.typography.labelMedium,
-                )
+            if (showLoadSampleData) {
+                Spacer(modifier = Modifier.height(8.dp))
+                FilledTonalButton(
+                    onClick = onLoadSampleData,
+                    modifier = Modifier.heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = tr("Muat Contoh Data", "Load Sample Data"),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
     }

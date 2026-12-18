@@ -87,6 +87,7 @@ import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.data.remote.GuestDataMigrationChoice
 import com.valry.app.data.repository.AuthMode
 import com.valry.app.data.repository.AuthStage
+import com.valry.app.data.repository.shouldOfferSampleDataForStage
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlannedBill
 import com.valry.app.domain.model.PlanningSection
@@ -723,6 +724,7 @@ fun ValryRootScreen(
                         },
                         onAddFirstTransaction = ::openQuickAddFromCta,
                         modifier = pageModifier,
+                        showLoadSampleData = shouldOfferSampleDataForStage(authStage),
                         onOpenTransactionsByType = { type ->
                             transactionsViewModel.openWithTypeFilter(type)
                             selectedTab = ValryTab.TRANSACTIONS

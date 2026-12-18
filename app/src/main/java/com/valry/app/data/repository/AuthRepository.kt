@@ -62,6 +62,9 @@ sealed interface AuthStage {
     ) : AuthStage
 }
 
+fun shouldOfferSampleDataForStage(stage: AuthStage): Boolean =
+    stage is AuthStage.Authenticated && stage.isLocalOfflineGuest && stage.profile == null
+
 sealed interface AuthError {
     data class UnregisteredEmail(val email: String) : AuthError
     data class NonGmailAccount(val email: String) : AuthError

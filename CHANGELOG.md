@@ -2,6 +2,12 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.1] - 2026-12-18
+
+### Changed
+- **Guest-Only Sample Data Action (`HomeScreen`, `AuthRepository`, `ValryRootScreen`)**: Restricted the `Muat Contoh Data` (`Load Sample Data`) button on `HomeEmptyOnboardingCard` exclusively to local Guest Mode sessions via `shouldOfferSampleDataForStage(authStage)` so users signed in with Google see a clean `Mulai catat arus kasmu` (`Start logging your cashflow`) onboarding card.
+- **Centered MD3 Expressive Empty States (`TransactionsScreen`)**: Vertically centered `EmptyLedgerStateCard` and `FilteredEmptyStateCard` inside the clear viewport between the top filter bar and the bottom floating `Search` pill (scrollable on compact heights), and wrapped empty icons inside `MaterialShapes.Cookie9Sided` / `SoftBurst` / `Cookie6Sided` layered emblems matching `Beranda`.
+
 ## [v1.9.0] - 2026-12-18
 
 ### Added
