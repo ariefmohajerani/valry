@@ -2,6 +2,11 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.8.3] - 2026-12-18
+
+### Fixed
+- **Expanded Wallet Action Row Wrapping (`WalletScreen`, `WalletDeleteSheet`)**: Overrode M3's default `ButtonDefaults.ContentPadding` (`24dp` per side) with balanced `PaddingValues(horizontal = 10.dp, vertical = 10.dp)` and proportional row weights (`0.92f` for `Ubah`/`Edit`, `1.18f` for `Transfer`, `softWrap = false`, `maxLines = 1`) in `WalletExpandedDetails`, and applied `PaddingValues(horizontal = 14.dp, vertical = 10.dp)` with single-line protection across `WalletDeleteSheet` footer buttons so labels never wrap mid-word.
+
 ## [v1.8.2] - 2026-12-18
 
 ### Added

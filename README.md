@@ -78,7 +78,7 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Me > Periksa Pembaruan** (available in `v1.4.2+`).
-2. Download **`valry-v1.8.2.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+2. Download **`valry-v1.8.3.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
 3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.x`, and `v1.8.x`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 

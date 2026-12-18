@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -492,11 +493,17 @@ fun WalletDeleteSheet(
                                 OutlinedButton(
                                     onClick = onCancel,
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .weight(0.85f)
                                         .height(52.dp),
                                     shape = RoundedCornerShape(20.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 ) {
-                                    Text(tr("Batal", "Cancel"))
+                                    Text(
+                                        text = tr("Batal", "Cancel"),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
 
                                 Button(
@@ -512,9 +519,10 @@ fun WalletDeleteSheet(
                                     },
                                     enabled = canConfirmTransfer,
                                     modifier = Modifier
-                                        .weight(1.35f)
+                                        .weight(1.45f)
                                         .height(52.dp),
                                     shape = RoundedCornerShape(20.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.primary,
                                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -529,6 +537,7 @@ fun WalletDeleteSheet(
                                     Text(
                                         text = tr("Transfer & Arsipkan", "Transfer & Archive"),
                                         maxLines = 1,
+                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
@@ -575,19 +584,26 @@ fun WalletDeleteSheet(
                                 OutlinedButton(
                                     onClick = onCancel,
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .weight(0.85f)
                                         .height(52.dp),
                                     shape = RoundedCornerShape(20.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 ) {
-                                    Text(tr("Batal", "Cancel"))
+                                    Text(
+                                        text = tr("Batal", "Cancel"),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
 
                                 Button(
                                     onClick = { onArchiveOrDeleteDirect(true) },
                                     modifier = Modifier
-                                        .weight(1.35f)
+                                        .weight(1.45f)
                                         .height(52.dp),
                                     shape = RoundedCornerShape(20.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.primary,
                                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -599,7 +615,12 @@ fun WalletDeleteSheet(
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(tr("Arsipkan Dompet", "Archive Wallet"))
+                                    Text(
+                                        text = tr("Arsipkan Dompet", "Archive Wallet"),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
                         }
@@ -649,19 +670,26 @@ fun WalletDeleteSheet(
                 OutlinedButton(
                     onClick = onCancel,
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(0.85f)
                         .height(52.dp),
                     shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 ) {
-                    Text(tr("Batal", "Cancel"))
+                    Text(
+                        text = tr("Batal", "Cancel"),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
                 Button(
                     onClick = { onArchiveOrDeleteDirect(!isDirectDelete) },
                     modifier = Modifier
-                        .weight(1.35f)
+                        .weight(1.45f)
                         .height(52.dp),
                     shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isDirectDelete) {
                             valryColors.negative
@@ -687,6 +715,9 @@ fun WalletDeleteSheet(
                         } else {
                             tr("Arsipkan Dompet", "Archive Wallet")
                         },
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

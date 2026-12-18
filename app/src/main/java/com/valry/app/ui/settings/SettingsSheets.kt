@@ -1213,6 +1213,14 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.8.3",
+        title = "Perbaikan Tampilan Tombol Transfer & Aksi Dompet",
+        notes = listOf(
+            "Menyeimbangkan proporsi bobot tombol serta merapikan padding pada kartu detail dompet agar tulisan Transfer, Ubah, dan Riwayat selalu tampil 1 baris utuh tanpa terpotong di layar sempit maupun lebar.",
+            "Memastikan label tombol aksi pada lembar pindah saldo / tutup dompet tampil satu baris rapi tanpa terpotong.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.8.2",
         title = "Pilihan Pindah Saldo Sebelum Hapus atau Arsip Dompet",
         notes = listOf(

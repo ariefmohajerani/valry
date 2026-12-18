@@ -563,39 +563,60 @@ private fun WalletExpandedDetails(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             FilledTonalButton(
                 onClick = onEdit,
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(0.92f)
                     .heightIn(min = 44.dp),
                 shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             ) {
                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(tr("Ubah", "Edit"), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = tr("Ubah", "Edit"),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
             if (canTransfer) {
                 FilledTonalButton(
                     onClick = onTransfer,
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1.18f)
                         .heightIn(min = 44.dp),
                     shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 ) {
                     Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Transfer", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        text = "Transfer",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
             TextButton(
                 onClick = onViewTransactions,
                 modifier = Modifier.heightIn(min = 44.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             ) {
-                Text(tr("Riwayat", "History"), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = tr("Riwayat", "History"),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
 
             if (canDelete) {
