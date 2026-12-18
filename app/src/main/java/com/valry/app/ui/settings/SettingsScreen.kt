@@ -805,69 +805,73 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SettingsSectionHeader(tr("Tentang & legal", "About & legal"))
                 val hasAccount = !isLocalGuest && effectiveEmail.isNotBlank()
-                val totalRows = 5
+                val showSelfUpdateRow = BuildConfig.ENABLE_SELF_UPDATE
+                val totalRows = if (showSelfUpdateRow) 5 else 4
+                var rowIdx = 0
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val (updateSubtitle, updateBadge) = when (val state = updateState) {
-                        AppUpdateUiState.Idle -> tr(
-                            "Cek & pasang pembaruan langsung dari GitHub",
-                            "Check & install updates directly from GitHub",
-                        ) to null
-                        AppUpdateUiState.Checking -> tr(
-                            "Memeriksa pembaruan terbaru...",
-                            "Checking for latest updates...",
-                        ) to null
-                        is AppUpdateUiState.UpToDate -> tr(
-                            "Sudah versi terbaru (v${state.currentVersion})",
-                            "Up to date (v${state.currentVersion})",
-                        ) to null
-                        is AppUpdateUiState.UpdateAvailable -> {
-                            val size = AppVersionHelper.formatFileSize(state.release.apkSizeBytes)
-                            tr(
-                                "Versi baru ${state.release.tagName} tersedia ($size)",
-                                "New version ${state.release.tagName} available ($size)",
-                            ) to tr("Baru", "New")
-                        }
-                        is AppUpdateUiState.Downloading -> {
-                            val pctText = if (state.totalBytes > 0L) {
-                                val pct = ((state.downloadedBytes.toDouble() / state.totalBytes) * 100.0)
-                                    .roundToInt()
-                                    .coerceIn(0, 100)
-                                " ($pct%)"
-                            } else {
-                                ""
+                    if (showSelfUpdateRow) {
+                        val (updateSubtitle, updateBadge) = when (val state = updateState) {
+                            AppUpdateUiState.Idle -> tr(
+                                "Cek & pasang pembaruan langsung dari GitHub",
+                                "Check & install updates directly from GitHub",
+                            ) to null
+                            AppUpdateUiState.Checking -> tr(
+                                "Memeriksa pembaruan terbaru...",
+                                "Checking for latest updates...",
+                            ) to null
+                            is AppUpdateUiState.UpToDate -> tr(
+                                "Sudah versi terbaru (v${state.currentVersion})",
+                                "Up to date (v${state.currentVersion})",
+                            ) to null
+                            is AppUpdateUiState.UpdateAvailable -> {
+                                val size = AppVersionHelper.formatFileSize(state.release.apkSizeBytes)
+                                tr(
+                                    "Versi baru ${state.release.tagName} tersedia ($size)",
+                                    "New version ${state.release.tagName} available ($size)",
+                                ) to tr("Baru", "New")
                             }
-                            tr(
-                                "Mengunduh ${state.release.tagName}$pctText...",
-                                "Downloading ${state.release.tagName}$pctText...",
+                            is AppUpdateUiState.Downloading -> {
+                                val pctText = if (state.totalBytes > 0L) {
+                                    val pct = ((state.downloadedBytes.toDouble() / state.totalBytes) * 100.0)
+                                        .roundToInt()
+                                        .coerceIn(0, 100)
+                                    " ($pct%)"
+                                } else {
+                                    ""
+                                }
+                                tr(
+                                    "Mengunduh ${state.release.tagName}$pctText...",
+                                    "Downloading ${state.release.tagName}$pctText...",
+                                ) to null
+                            }
+                            is AppUpdateUiState.ReadyToInstall -> tr(
+                                "APK ${state.release.tagName} siap dipasang",
+                                "APK ${state.release.tagName} ready to install",
+                            ) to tr("Siap", "Ready")
+                            is AppUpdateUiState.Error -> tr(
+                                "Gagal memeriksa pembaruan · Ketuk untuk coba lagi",
+                                "Update check failed · Tap to retry",
                             ) to null
                         }
-                        is AppUpdateUiState.ReadyToInstall -> tr(
-                            "APK ${state.release.tagName} siap dipasang",
-                            "APK ${state.release.tagName} ready to install",
-                        ) to tr("Siap", "Ready")
-                        is AppUpdateUiState.Error -> tr(
-                            "Gagal memeriksa pembaruan · Ketuk untuk coba lagi",
-                            "Update check failed · Tap to retry",
-                        ) to null
-                    }
 
-                    SettingsActionRow(
-                        icon = Icons.Rounded.SystemUpdate,
-                        title = tr("Periksa Pembaruan", "Check for Updates"),
-                        subtitle = updateSubtitle,
-                        containerShape = groupedItemShape(0, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
-                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        onClick = { onOpenAppUpdate(updateBounds.rect) },
-                        modifier = Modifier.onGloballyPositioned { updateBounds.rect = it.boundsInRoot() },
-                        trailingBadge = updateBadge,
-                    )
+                        SettingsActionRow(
+                            icon = Icons.Rounded.SystemUpdate,
+                            title = tr("Periksa Pembaruan", "Check for Updates"),
+                            subtitle = updateSubtitle,
+                            containerShape = groupedItemShape(rowIdx++, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                            iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            onClick = { onOpenAppUpdate(updateBounds.rect) },
+                            modifier = Modifier.onGloballyPositioned { updateBounds.rect = it.boundsInRoot() },
+                            trailingBadge = updateBadge,
+                        )
+                    }
 
                     SettingsActionRow(
                         icon = Icons.Rounded.Description,
                         title = tr("Catatan Rilis", "Release Notes"),
                         subtitle = "Valry v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                        containerShape = groupedItemShape(1, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(rowIdx++, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                         onClick = { onOpenChangelog(changelogBounds.rect) },
@@ -878,7 +882,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.Gavel,
                         title = tr("Ketentuan Penggunaan", "Terms of Use"),
                         subtitle = tr("Aturan pemakaian akun & layanan Valry", "Service rules and account terms"),
-                        containerShape = groupedItemShape(2, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(rowIdx++, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                         onClick = { onOpenTermsOfUse(termsBounds.rect) },
@@ -889,7 +893,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.PrivacyTip,
                         title = tr("Kebijakan Privasi", "Privacy Policy"),
                         subtitle = tr("Cara penyimpanan lokal & Firebase Cloud", "How Room cache and Cloud Firestore store your data"),
-                        containerShape = groupedItemShape(3, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(rowIdx++, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                         onClick = { onOpenPrivacyPolicy(privacyBounds.rect) },
@@ -901,7 +905,7 @@ fun SettingsScreen(
                             icon = Icons.AutoMirrored.Rounded.Logout,
                             title = tr("Keluar Akun", "Sign Out"),
                             subtitle = tr("Putuskan sesi Gmail pada perangkat ini", "Sign out of Gmail session on this phone"),
-                            containerShape = groupedItemShape(4, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                            containerShape = groupedItemShape(rowIdx, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
                             iconContainerColor = valryColors.negativeContainer,
                             iconTint = valryColors.negative,
                             onClick = { onRequestSignOut(signOutBounds.rect) },
@@ -912,7 +916,7 @@ fun SettingsScreen(
                             icon = Icons.AutoMirrored.Rounded.Logout,
                             title = tr("Ke Halaman Login", "Back to Sign-In Screen"),
                             subtitle = tr("Kembali ke layar awal tanpa menghapus catatan lokal", "Return to sign-in screen while keeping local data"),
-                            containerShape = groupedItemShape(4, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                            containerShape = groupedItemShape(rowIdx, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
                             iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                             iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                             onClick = onReturnToAuthScreen,

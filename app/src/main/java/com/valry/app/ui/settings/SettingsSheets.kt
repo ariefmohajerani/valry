@@ -1220,6 +1220,14 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.2",
+        title = "Icon Resmi Dompet V Lipat Liquid Glass & Paket Rilis Play Store (.aab)",
+        notes = listOf(
+            "Memasang icon resmi Valry terbaru (Crisp B2-A) berbentuk dompet lipat V dua lapis berbahan MD3 Periwinkle-Indigo yang memudar menuju Liquid Glass dan tab pengunci pada Adaptive Icon, mipmap berbagai kepadatan, Monochrome Themed Icon (Android 13 sampai 17), notifikasi, serta layar login.",
+            "Menyediakan paket distribusi terpisah github dan playstore (targetSdk 36, Android App Bundle .aab resmi, serta PNG 512x512) yang menghapus izin REQUEST_INSTALL_PACKAGES serta menyembunyikan updater APK mandiri khusus pada build Play Store agar lolos kebijakan Google Play.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.1",
         title = "Empty State Beranda Khusus Tamu & Bentuk MD3 di Tab Transaksi",
         notes = listOf(

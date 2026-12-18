@@ -185,8 +185,10 @@ class SettingsViewModel @Inject constructor(
     private var installTriggerCounter = 0
 
     init {
-        viewModelScope.launch(Dispatchers.IO) {
-            appUpdateRepository.purgeStaleCachedApks(BuildConfig.VERSION_NAME)
+        if (BuildConfig.ENABLE_SELF_UPDATE) {
+            viewModelScope.launch(Dispatchers.IO) {
+                appUpdateRepository.purgeStaleCachedApks(BuildConfig.VERSION_NAME)
+            }
         }
     }
 
@@ -219,6 +221,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onUpdateSheetOpened() {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return
         val current = _updateState.value
         if (current is AppUpdateUiState.Idle || current is AppUpdateUiState.Error) {
             checkForUpdates()
@@ -226,6 +229,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun checkForUpdates() {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return
         if (_updateState.value is AppUpdateUiState.Downloading) return
         activeUpdateJob?.cancel()
         _updateState.value = AppUpdateUiState.Checking

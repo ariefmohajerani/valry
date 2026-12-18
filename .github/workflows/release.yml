@@ -60,16 +60,16 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Run Unit Tests & Assemble Release APK
+      - name: Run Unit Tests & Build Release APK + Play Store AAB
         env:
           VALRY_KEYSTORE_PASSWORD: ${{ secrets.VALRY_KEYSTORE_PASSWORD }}
           VALRY_KEY_ALIAS: ${{ secrets.VALRY_KEY_ALIAS }}
           VALRY_KEY_PASSWORD: ${{ secrets.VALRY_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease --no-daemon
+          ./gradlew testGithubDebugUnitTest testPlaystoreDebugUnitTest assembleGithubRelease bundlePlaystoreRelease --no-daemon
 
-      - name: Verify Release APK Signature
+      - name: Verify Release Signatures & Play Store Policy
         if: steps.signing.outputs.signed == 'true' || startsWith(github.ref, 'refs/tags/v')
         run: |
           APKSIGNER="$(ls -d "${ANDROID_HOME}/build-tools"/*/apksigner 2>/dev/null | sort -V | tail -n 1)"
@@ -77,18 +77,29 @@ jobs:
             echo "ERROR: apksigner not found in ANDROID_HOME/build-tools"
             exit 1
           fi
-          CERT_INFO="$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk)"
+          CERT_INFO="$("$APKSIGNER" verify --print-certs app/build/outputs/apk/github/release/app-github-release.apk)"
           echo "$CERT_INFO"
           if printf '%s' "$CERT_INFO" | grep -qi "Android Debug"; then
             echo "ERROR: Release APK was unexpectedly signed with Android Debug key."
             exit 1
           fi
+          AAB_INFO="$(jarsigner -verify -verbose -certs app/build/outputs/bundle/playstoreRelease/app-playstore-release.aab)"
+          if ! printf '%s' "$AAB_INFO" | grep -q "jar verified."; then
+            echo "$AAB_INFO"
+            echo "ERROR: Play Store AAB signature verification failed."
+            exit 1
+          fi
+          if printf '%s' "$AAB_INFO" | grep -qi "Android Debug"; then
+            echo "ERROR: Play Store AAB was unexpectedly signed with Android Debug key."
+            exit 1
+          fi
+          python3 -c 'import zipfile; z=zipfile.ZipFile("app/build/outputs/bundle/playstoreRelease/app-playstore-release.aab"); assert b"REQUEST_INSTALL_PACKAGES" not in z.read("base/manifest/AndroidManifest.xml")'
 
       - name: Cleanup Release Keystore
         if: always()
         run: rm -f "${RUNNER_TEMP}/valry-release.jks"
 
-      - name: Stage APK artifact
+      - name: Stage APK & Play Store AAB artifacts
         id: apk
         env:
           INPUT_TAG: ${{ inputs.release_tag }}
@@ -102,18 +113,26 @@ jobs:
           fi
           if [[ -n "$TAG" ]]; then
             APK_NAME="valry-${TAG}.apk"
+            AAB_NAME="valry-${TAG}-playstore.aab"
           else
             APK_NAME="valry-release.apk"
+            AAB_NAME="valry-playstore-release.aab"
           fi
-          cp app/build/outputs/apk/release/app-release.apk "$APK_NAME"
+          cp app/build/outputs/apk/github/release/app-github-release.apk "$APK_NAME"
+          cp app/build/outputs/bundle/playstoreRelease/app-playstore-release.aab "$AAB_NAME"
+          cp playstore/valry-playstore-icon-512.png valry-playstore-icon-512.png
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "aab_name=$AAB_NAME" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK build artifact
+      - name: Upload APK & Play Store AAB build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.apk.outputs.apk_name }}
-          path: ${{ steps.apk.outputs.apk_name }}
+          name: valry-release-artifacts
+          path: |
+            ${{ steps.apk.outputs.apk_name }}
+            ${{ steps.apk.outputs.aab_name }}
+            valry-playstore-icon-512.png
 
       - name: Publish GitHub Release
         if: steps.apk.outputs.tag != ''
@@ -121,6 +140,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.apk.outputs.tag }}
           APK_FILE: ${{ steps.apk.outputs.apk_name }}
+          AAB_FILE: ${{ steps.apk.outputs.aab_name }}
         run: |
           CHANGELOG_SECTION=""
           if [ -f CHANGELOG.md ]; then
@@ -141,16 +161,25 @@ jobs:
               echo ""
             fi
             echo "### Direct APK Installation (Android 8.0+ / API 26+)"
-            echo "1. On **Valry v1.4.2+**, open **Pengaturan > Periksa Pembaruan** to download and install new releases directly in-place without uninstalling."
+            echo "1. On **Valry v1.4.2+**, open **Me > Periksa Pembaruan** to download and install new releases directly in-place without uninstalling."
             echo "2. Or download **\`${APK_FILE}\`** from **Assets** below and install it manually on your Android device."
-            echo "3. **Upgrading from v1.4.1 or older?** Please perform one final uninstall (you can export CSV first from **Pengaturan > Ekspor Transaksi ke CSV**) because older builds used ephemeral debug certificates. All releases from **v1.4.2** onwards share the same permanent release signing key."
-            echo "4. Valry works offline-first with local Room storage and only connects to GitHub when you check or download an update."
+            echo ""
+            echo "### Google Play Console Bundle"
+            echo "1. Upload **\`${AAB_FILE}\`** to Google Play Console (built from the \`playstore\` flavor targeting API 36 without \`REQUEST_INSTALL_PACKAGES\`)."
+            echo "2. Upload **\`valry-playstore-icon-512.png\`** (512x512 opaque PNG) as the Store Listing App Icon."
           } > release-notes.md
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release edit "$RELEASE_TAG" --notes-file release-notes.md
-            gh release upload "$RELEASE_TAG" "${APK_FILE}#Valry ${RELEASE_TAG} (Optimized Release APK)" --clobber
+            gh release upload "$RELEASE_TAG" \
+              "${APK_FILE}#Valry ${RELEASE_TAG} (Optimized Release APK)" \
+              "${AAB_FILE}#Valry ${RELEASE_TAG} (Signed Play Store App Bundle AAB)" \
+              "valry-playstore-icon-512.png#Valry 512x512 Play Store Icon PNG" \
+              --clobber
           else
-            gh release create "$RELEASE_TAG" "${APK_FILE}#Valry ${RELEASE_TAG} (Optimized Release APK)" \
+            gh release create "$RELEASE_TAG" \
+              "${APK_FILE}#Valry ${RELEASE_TAG} (Optimized Release APK)" \
+              "${AAB_FILE}#Valry ${RELEASE_TAG} (Signed Play Store App Bundle AAB)" \
+              "valry-playstore-icon-512.png#Valry 512x512 Play Store Icon PNG" \
               --target "${GITHUB_SHA}" \
               --title "Valry ${RELEASE_TAG}" \
               --notes-file release-notes.md

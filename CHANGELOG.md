@@ -2,6 +2,12 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.2] - 2026-12-18
+
+### Added
+- **Official `Crisp B2-A` V-Fold Wallet App Icon & Auth Brand Emblem (`drawable-*`, `mipmap-*`, `ValryAuthScreen`, `playstore/valry-playstore-icon-512.png`)**: Replaced the placeholder diagonal prism icon with the official symmetrical dual-layer `V`-fold wallet emblem (`#687EE8` Periwinkle-Indigo transitioning through the bottom `V` hinge into frosted Liquid Glass with a right-edge clasp over `#101320` Deep Obsidian Navy), including circumcircle-centered Adaptive Icon layers, legacy mipmaps, `ic_launcher_monochrome.xml` for Android 13 through 17 Themed Icons + reminders, centered hero emblem on `ValryAuthScreen`, and an opaque `512x512` Play Store icon asset.
+- **Google Play Store Distribution Flavor (`app/build.gradle.kts`, `app/src/github/AndroidManifest.xml`, `.github/workflows/release.yml`)**: Added `distribution` product flavors (`github` default with `ENABLE_SELF_UPDATE = true` and `playstore` with `ENABLE_SELF_UPDATE = false`), bumped `targetSdk` to `36` (`versionCode = 22`, `versionName = "1.9.2"`), moved `REQUEST_INSTALL_PACKAGES` strictly into `src/github/AndroidManifest.xml`, guarded `Periksa Pembaruan` in `SettingsViewModel` / `SettingsScreen` / `ValryRootScreen`, and configured GitHub Releases to publish both signed `valry-v1.9.2.apk` and signed `valry-v1.9.2-playstore.aab`.
+
 ## [v1.9.1] - 2026-12-18
 
 ### Changed

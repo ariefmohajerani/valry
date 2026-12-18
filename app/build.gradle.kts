@@ -15,11 +15,24 @@ android {
     defaultConfig {
         applicationId = "com.valry.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 21
-        versionName = "1.9.1"
+        targetSdk = 36
+        versionCode = 22
+        versionName = "1.9.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "true")
+        }
+        create("playstore") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "false")
+        }
     }
 
     signingConfigs {

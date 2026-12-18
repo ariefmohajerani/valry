@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.valry.app.BuildConfig
 import com.valry.app.core.designsystem.component.FluidMorphSheet
 import com.valry.app.core.designsystem.component.formatInsufficientBalanceMessage
 import com.valry.app.core.designsystem.motion.BoundsHolder
@@ -848,8 +849,10 @@ fun ValryRootScreen(
                         },
                         onRequestClearTransactions = { bounds -> openSettingsSheet(SettingsModalSheet.CLEAR_TRANSACTIONS_CONFIRM, bounds) },
                         onOpenAppUpdate = { bounds ->
-                            settingsViewModel.onUpdateSheetOpened()
-                            openSettingsSheet(SettingsModalSheet.APP_UPDATE, bounds)
+                            if (BuildConfig.ENABLE_SELF_UPDATE) {
+                                settingsViewModel.onUpdateSheetOpened()
+                                openSettingsSheet(SettingsModalSheet.APP_UPDATE, bounds)
+                            }
                         },
                         onOpenChangelog = { bounds -> openSettingsSheet(SettingsModalSheet.CHANGELOG, bounds) },
                         onOpenTermsOfUse = { bounds -> openSettingsSheet(SettingsModalSheet.TERMS_OF_USE, bounds) },
@@ -1669,13 +1672,17 @@ fun ValryRootScreen(
                         },
                     )
                 }
-                SettingsModalSheet.APP_UPDATE -> AppUpdateSheet(
-                    state = settingsUpdateState,
-                    onCheckUpdates = settingsViewModel::checkForUpdates,
-                    onDownloadUpdate = settingsViewModel::downloadUpdate,
-                    onCancelDownload = settingsViewModel::cancelDownload,
-                    onClose = { activeSettingsModal = null },
-                )
+                SettingsModalSheet.APP_UPDATE -> {
+                    if (BuildConfig.ENABLE_SELF_UPDATE) {
+                        AppUpdateSheet(
+                            state = settingsUpdateState,
+                            onCheckUpdates = settingsViewModel::checkForUpdates,
+                            onDownloadUpdate = settingsViewModel::downloadUpdate,
+                            onCancelDownload = settingsViewModel::cancelDownload,
+                            onClose = { activeSettingsModal = null },
+                        )
+                    }
+                }
                 SettingsModalSheet.CHANGELOG -> ChangelogSheet(
                     onClose = { activeSettingsModal = null },
                 )
