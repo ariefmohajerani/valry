@@ -165,31 +165,24 @@ fun DailyTransactionSection(
                 text = headerLabel,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            if (group.dailyExpenseTotal > 0L && group.dailyIncomeTotal > 0L) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "+${CurrencyFormatter.formatRupiah(group.dailyIncomeTotal)}",
-                        style = numericType.labelMetric,
-                        color = valryColors.positive,
-                    )
-                    Text(
-                        text = "-${CurrencyFormatter.formatRupiah(group.dailyExpenseTotal)}",
-                        style = numericType.labelMetric,
-                        color = valryColors.negative,
-                    )
+            if (group.transactions.isNotEmpty() || group.dailyIncomeTotal > 0L || group.dailyExpenseTotal > 0L) {
+                val netAmount = group.dailyNetTotal
+                val netColor = when {
+                    netAmount > 0L -> valryColors.positive
+                    netAmount < 0L -> valryColors.negative
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
-            } else if (group.dailyExpenseTotal > 0L) {
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "-${CurrencyFormatter.formatRupiah(group.dailyExpenseTotal)}",
+                    text = CurrencyFormatter.formatSignedNetRupiah(netAmount),
                     style = numericType.labelMetric,
-                    color = valryColors.negative,
-                )
-            } else if (group.dailyIncomeTotal > 0L) {
-                Text(
-                    text = "+${CurrencyFormatter.formatRupiah(group.dailyIncomeTotal)}",
-                    style = numericType.labelMetric,
-                    color = valryColors.positive,
+                    color = netColor,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }

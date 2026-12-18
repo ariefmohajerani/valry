@@ -2,6 +2,12 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.4] - 2026-12-18
+
+### Changed
+- **Single Signed Daily Net Header (`DailyTransactionGroup`, `DailyTransactionSection`, `TransactionsViewModel`, `TransactionsScreen`)**: Replaced dual side-by-side per-day `+Income` and `-Expense` header readouts in Tab `Transaksi` (and on the active-filter summary strip) with a single signed net summary (`dailyIncomeTotal - dailyExpenseTotal`) formatted via `CurrencyFormatter.formatSignedNetRupiah`: green `+Rp ...` for net surplus days (such as `+Rp 4.975.000` from `+5.000.000` income and `-25.000` expense), coral-clay `-Rp ...` for net deficit days, and neutral `Rp 0` when balanced.
+- **Unit Tests (`TransactionFilterEngineTest`)**: Added regression coverage verifying signed daily net calculation and Rupiah formatting across mixed income/expense days, expense-only days, and balanced days.
+
 ## [v1.9.3] - 2026-12-18
 
 ### Changed

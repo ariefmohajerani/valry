@@ -35,7 +35,10 @@ data class TransactionsUiState(
     val filteredIncomeTotal: Long = 0L,
     val hasAnyTransaction: Boolean = false,
     val isLoading: Boolean = true,
-)
+) {
+    val filteredNetTotal: Long
+        get() = filteredIncomeTotal - filteredExpenseTotal
+}
 
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(

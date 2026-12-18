@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -270,23 +271,24 @@ fun TransactionsScreen(
                     text = tr("${state.filteredCount} transaksi", "${state.filteredCount} transactions"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (state.filteredIncomeTotal > 0L) {
-                        Text(
-                            text = "+${CurrencyFormatter.formatCompactRupiah(state.filteredIncomeTotal)}",
-                            style = numericType.labelMetric,
-                            color = valryColors.positive,
-                        )
-                    }
-                    if (state.filteredExpenseTotal > 0L) {
-                        Text(
-                            text = "-${CurrencyFormatter.formatCompactRupiah(state.filteredExpenseTotal)}",
-                            style = numericType.labelMetric,
-                            color = valryColors.negative,
-                        )
-                    }
+                val filteredNet = state.filteredNetTotal
+                val filteredNetColor = when {
+                    filteredNet > 0L -> valryColors.positive
+                    filteredNet < 0L -> valryColors.negative
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = CurrencyFormatter.formatSignedNetRupiah(filteredNet),
+                    style = numericType.labelMetric,
+                    color = filteredNetColor,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
 

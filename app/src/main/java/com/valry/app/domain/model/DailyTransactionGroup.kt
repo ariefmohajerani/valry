@@ -9,4 +9,7 @@ data class DailyTransactionGroup(
     val dailyExpenseTotal: Long,
     val dailyIncomeTotal: Long,
     val transactions: List<Transaction>,
-)
+) {
+    val dailyNetTotal: Long
+        get() = dailyIncomeTotal - dailyExpenseTotal
+}

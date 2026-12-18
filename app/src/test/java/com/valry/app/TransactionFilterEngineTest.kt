@@ -1,5 +1,6 @@
 package com.valry.app
 
+import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -183,5 +184,109 @@ class TransactionFilterEngineTest {
             today = today,
         )
         assertEquals(listOf(2L), noteMatch.map { it.id })
+    }
+
+    @Test
+    fun groupByDayComputesSignedDailyNetSummaryAcrossMixedExpenseOnlyAndBalancedDays() {
+        val yesterday = today.minusDays(1L)
+        val expenseOnlyDay = today.minusDays(2L)
+        val balancedDay = today.minusDays(3L)
+
+        val ledger = listOf(
+            Transaction(
+                id = 101L,
+                amount = 5_000_000L,
+                type = TransactionType.INCOME,
+                category = catSalary,
+                wallet = walletBank,
+                note = "Gaji",
+                epochDay = today.toEpochDay(),
+                createdAtMillis = 700L,
+            ),
+            Transaction(
+                id = 102L,
+                amount = 25_000L,
+                type = TransactionType.EXPENSE,
+                category = catFood,
+                wallet = walletBank,
+                note = "Makan siang",
+                epochDay = today.toEpochDay(),
+                createdAtMillis = 650L,
+            ),
+            Transaction(
+                id = 103L,
+                amount = 2_000_000L,
+                type = TransactionType.INCOME,
+                category = catSalary,
+                wallet = walletBank,
+                note = "Freelance",
+                epochDay = yesterday.toEpochDay(),
+                createdAtMillis = 600L,
+            ),
+            Transaction(
+                id = 104L,
+                amount = 10_000L,
+                type = TransactionType.EXPENSE,
+                category = catFood,
+                wallet = walletBank,
+                note = "Beli Es Krim",
+                epochDay = yesterday.toEpochDay(),
+                createdAtMillis = 550L,
+            ),
+            Transaction(
+                id = 105L,
+                amount = 45_000L,
+                type = TransactionType.EXPENSE,
+                category = catCoffee,
+                wallet = walletCash,
+                note = "Kopi",
+                epochDay = expenseOnlyDay.toEpochDay(),
+                createdAtMillis = 500L,
+            ),
+            Transaction(
+                id = 106L,
+                amount = 500_000L,
+                type = TransactionType.INCOME,
+                category = catSalary,
+                wallet = walletBank,
+                note = "Transfer masuk",
+                epochDay = balancedDay.toEpochDay(),
+                createdAtMillis = 450L,
+            ),
+            Transaction(
+                id = 107L,
+                amount = 500_000L,
+                type = TransactionType.EXPENSE,
+                category = catFood,
+                wallet = walletCash,
+                note = "Transfer keluar",
+                epochDay = balancedDay.toEpochDay(),
+                createdAtMillis = 400L,
+            ),
+        )
+
+        val groups = TransactionFilterEngine.groupByDay(
+            transactions = ledger,
+            sortOrder = TransactionSortOrder.NEWEST,
+            today = today,
+        )
+
+        assertEquals(4, groups.size)
+
+        val todayGroup = groups[0]
+        assertEquals(4_975_000L, todayGroup.dailyNetTotal)
+        assertEquals("+Rp 4.975.000", CurrencyFormatter.formatSignedNetRupiah(todayGroup.dailyNetTotal))
+
+        val yesterdayGroup = groups[1]
+        assertEquals(1_990_000L, yesterdayGroup.dailyNetTotal)
+        assertEquals("+Rp 1.990.000", CurrencyFormatter.formatSignedNetRupiah(yesterdayGroup.dailyNetTotal))
+
+        val expenseGroup = groups[2]
+        assertEquals(-45_000L, expenseGroup.dailyNetTotal)
+        assertEquals("-Rp 45.000", CurrencyFormatter.formatSignedNetRupiah(expenseGroup.dailyNetTotal))
+
+        val balancedGroup = groups[3]
+        assertEquals(0L, balancedGroup.dailyNetTotal)
+        assertEquals("Rp 0", CurrencyFormatter.formatSignedNetRupiah(balancedGroup.dailyNetTotal))
     }
 }

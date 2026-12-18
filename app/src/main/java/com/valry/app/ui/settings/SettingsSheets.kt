@@ -1220,6 +1220,14 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.4",
+        title = "Ringkasan Bersih Harian di Tab Transaksi",
+        notes = listOf(
+            "Menyederhanakan header total harian pada Tab Transaksi dari dua angka pemasukan dan pengeluaran yang bersebelahan menjadi satu ringkasan bersih harian (Pemasukan dikurangi Pengeluaran), misalnya +Rp 4.975.000 saat hari itu untung atau -Rp 45.000 saat didominasi pengeluaran.",
+            "Menyelaraskan strip ringkasan hasil filter aktif dengan format ringkasan bersih bertanda (+ hijau untuk surplus, - merah untuk defisit, dan Rp 0 netral untuk impas).",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.3",
         title = "Beranda 4 Blok Ringkas & Kartu Analitik Terpadu (Tren / Kategori)",
         notes = listOf(
