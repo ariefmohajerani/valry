@@ -63,6 +63,12 @@ object CurrencyFormatter {
         }
     }
 
+    fun formatSignedCompactRupiah(amount: Long): String =
+        when {
+            amount > 0L -> "+${formatCompactRupiah(amount)}"
+            else -> formatCompactRupiah(amount)
+        }
+
     fun parseDigitsToAmount(rawInput: String): Long {
         val digitsOnly = rawInput.filter(Char::isDigit).trimStart('0').take(12)
         if (digitsOnly.isEmpty()) return 0L

@@ -5,7 +5,9 @@ import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.pick
+import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.ui.navigation.ValryTab
+import com.valry.app.domain.model.AnalyticsPeriod
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -162,5 +164,21 @@ class ValryLocalizationTest {
         val firstIcon = CategoryCatalog.icons.first()
         assertEquals("Makan", firstIcon.localizedLabel(ValryLanguage.INDONESIAN))
         assertEquals("Food", firstIcon.localizedLabel(ValryLanguage.ENGLISH))
+    }
+
+    @Test
+    fun analyticsPeriodAndFullDateLocalizeAcrossBothLanguages() {
+        assertEquals("Hari Ini", AnalyticsPeriod.TODAY.localizedLabel(ValryLanguage.INDONESIAN))
+        assertEquals("Today", AnalyticsPeriod.TODAY.localizedLabel(ValryLanguage.ENGLISH))
+        assertEquals("Bulan Ini", AnalyticsPeriod.MONTH.localizedLabel(ValryLanguage.INDONESIAN))
+        assertEquals("Month", AnalyticsPeriod.MONTH.localizedLabel(ValryLanguage.ENGLISH))
+
+        val sampleDate = LocalDate.of(2026, 12, 18)
+        val enDate = DateRangeHelper.formatFullDayAndDate(sampleDate, ValryLanguage.ENGLISH)
+        val idDate = DateRangeHelper.formatFullDayAndDate(sampleDate, ValryLanguage.INDONESIAN)
+        assertEquals("Fri, Dec 18, 2026", enDate)
+        org.junit.Assert.assertTrue(idDate.contains("18"))
+        org.junit.Assert.assertTrue(idDate.contains("2026"))
+        org.junit.Assert.assertNotEquals(enDate, idDate)
     }
 }

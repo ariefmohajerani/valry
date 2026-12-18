@@ -5,12 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.data.repository.CategoryRepository
+import com.valry.app.data.repository.PlanningRepository
 import com.valry.app.data.repository.TransactionRepository
 import com.valry.app.data.repository.WalletRepository
 import com.valry.app.domain.analytics.SpendingAnalyticsCalculator
 import com.valry.app.domain.model.AnalyticsFocusMode
 import com.valry.app.domain.model.AnalyticsPeriod
+import com.valry.app.domain.model.BudgetOverview
 import com.valry.app.domain.model.SpendingAnalytics
+import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -26,6 +30,94 @@ import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 import kotlin.math.roundToLong
+
+enum class SpendingBrakeSource {
+    MONTHLY_BUDGET,
+    ROLLING_7_DAY_PACE,
+}
+
+enum class SpendingBrakeLevel {
+    SAFE,
+    CAUTION,
+    OVER_LIMIT,
+}
+
+@Immutable
+data class TodaySpendingGuardrail(
+    val spentToday: Long = 0L,
+    val dailySafeLimit: Long = 0L,
+    val remainingToday: Long = 0L,
+    val progress: Float = 0f,
+    val source: SpendingBrakeSource = SpendingBrakeSource.ROLLING_7_DAY_PACE,
+    val level: SpendingBrakeLevel = SpendingBrakeLevel.SAFE,
+)
+
+fun calculateTodaySpendingGuardrail(
+    spentToday: Long,
+    totalMonthlyBudget: Long,
+    spentBeforeTodayThisMonth: Long,
+    rollingSevenDayExpense: Long,
+    remainingDaysInMonthIncludingToday: Int,
+): TodaySpendingGuardrail {
+    val safeSpentToday = spentToday.coerceAtLeast(0L)
+    val safeDaysRemaining = remainingDaysInMonthIncludingToday.coerceAtLeast(1)
+
+    if (totalMonthlyBudget > 0L) {
+        val remainingMonthPool = (totalMonthlyBudget - spentBeforeTodayThisMonth.coerceAtLeast(0L))
+            .coerceAtLeast(0L)
+        val dailySafeLimit = if (remainingMonthPool == 0L) {
+            0L
+        } else {
+            (remainingMonthPool.toDouble() / safeDaysRemaining.toDouble()).roundToLong()
+        }
+        val remainingToday = dailySafeLimit - safeSpentToday
+        val progress = when {
+            dailySafeLimit <= 0L -> if (safeSpentToday > 0L) 1.5f else 0f
+            else -> (safeSpentToday.toFloat() / dailySafeLimit.toFloat()).coerceAtLeast(0f)
+        }
+        val level = when {
+            dailySafeLimit <= 0L -> if (safeSpentToday > 0L) SpendingBrakeLevel.OVER_LIMIT else SpendingBrakeLevel.SAFE
+            safeSpentToday > dailySafeLimit -> SpendingBrakeLevel.OVER_LIMIT
+            progress >= 0.80f -> SpendingBrakeLevel.CAUTION
+            else -> SpendingBrakeLevel.SAFE
+        }
+        return TodaySpendingGuardrail(
+            spentToday = safeSpentToday,
+            dailySafeLimit = dailySafeLimit,
+            remainingToday = remainingToday,
+            progress = progress,
+            source = SpendingBrakeSource.MONTHLY_BUDGET,
+            level = level,
+        )
+    }
+
+    val safeRollingExpense = rollingSevenDayExpense.coerceAtLeast(0L)
+    val dailySafeLimit = if (safeRollingExpense == 0L) {
+        0L
+    } else {
+        (safeRollingExpense.toDouble() / 7.0).roundToLong()
+    }
+    val remainingToday = dailySafeLimit - safeSpentToday
+    val progress = if (dailySafeLimit <= 0L) {
+        0f
+    } else {
+        (safeSpentToday.toFloat() / dailySafeLimit.toFloat()).coerceAtLeast(0f)
+    }
+    val level = when {
+        dailySafeLimit <= 0L -> SpendingBrakeLevel.SAFE
+        safeSpentToday > dailySafeLimit -> SpendingBrakeLevel.OVER_LIMIT
+        progress >= 0.80f -> SpendingBrakeLevel.CAUTION
+        else -> SpendingBrakeLevel.SAFE
+    }
+    return TodaySpendingGuardrail(
+        spentToday = safeSpentToday,
+        dailySafeLimit = dailySafeLimit,
+        remainingToday = remainingToday,
+        progress = progress,
+        source = SpendingBrakeSource.ROLLING_7_DAY_PACE,
+        level = level,
+    )
+}
 
 @Immutable
 data class CashflowSummary(
@@ -55,6 +147,8 @@ data class HomeUiState(
     val selectedCategoryId: Long? = null,
     val selectedTotalSliceType: TransactionType? = null,
     val totalWalletBalance: Long = 0L,
+    val todaySummaryExpense: Long = 0L,
+    val todayGuardrail: TodaySpendingGuardrail = TodaySpendingGuardrail(),
     val summary: CashflowSummary = CashflowSummary(),
     val analytics: SpendingAnalytics = SpendingAnalyticsCalculator.calculate(
         transactions = emptyList(),
@@ -74,6 +168,7 @@ class HomeViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val categoryRepository: CategoryRepository,
     private val walletRepository: WalletRepository,
+    private val planningRepository: PlanningRepository,
 ) : ViewModel() {
 
     private val selectedPeriod = MutableStateFlow(AnalyticsPeriod.MONTH)
@@ -92,11 +187,13 @@ class HomeViewModel @Inject constructor(
     private val periodQueryFlow = combine(selectedPeriod, anchorMonth) { period, month ->
         val today = LocalDate.now()
         val bounds = when (period) {
+            AnalyticsPeriod.TODAY -> DateRangeHelper.todayBounds(today)
             AnalyticsPeriod.SEVEN_DAYS -> DateRangeHelper.lastDaysBounds(7L, today)
             AnalyticsPeriod.MONTH -> DateRangeHelper.monthBounds(month)
             AnalyticsPeriod.THREE_MONTHS -> DateRangeHelper.lastThreeMonthsBounds(YearMonth.now())
         }
         val label = when (period) {
+            AnalyticsPeriod.TODAY -> "Hari Ini"
             AnalyticsPeriod.SEVEN_DAYS -> "7 Hari Terakhir"
             AnalyticsPeriod.MONTH -> DateRangeHelper.formatMonthYear(month)
             AnalyticsPeriod.THREE_MONTHS -> "3 Bulan Terakhir"
@@ -117,6 +214,24 @@ class HomeViewModel @Inject constructor(
         )
     }
 
+    private val rollingSevenDayTransactionsFlow = periodQueryFlow
+        .map { LocalDate.now() }
+        .distinctUntilChanged()
+        .flatMapLatest { today ->
+            val bounds = DateRangeHelper.lastDaysBounds(7L, today)
+            transactionRepository.observeTransactionsInRange(
+                startEpochDay = bounds.start,
+                endEpochDay = bounds.endInclusive,
+            )
+        }
+
+    private val currentMonthBudgetFlow = periodQueryFlow
+        .map { YearMonth.now() }
+        .distinctUntilChanged()
+        .flatMapLatest { currentMonth ->
+            planningRepository.observeBudgetOverview(currentMonth)
+        }
+
     private val hasAnyTransactionsFlow = transactionRepository.observeAllTransactions()
         .map { it.isNotEmpty() }
 
@@ -131,23 +246,45 @@ class HomeViewModel @Inject constructor(
         periodTransactionsFlow,
         totalWalletBalanceFlow,
         hasAnyTransactionsFlow,
+        rollingSevenDayTransactionsFlow,
+        currentMonthBudgetFlow,
     ) { values ->
         val query = values[0] as HomePeriodQuery
         val mode = values[1] as AnalyticsFocusMode
         val catId = values[2] as Long?
         val totalSliceType = values[3] as TransactionType?
         @Suppress("UNCHECKED_CAST")
-        val transactions = values[4] as List<com.valry.app.domain.model.Transaction>
+        val transactions = values[4] as List<Transaction>
         val totalBalance = values[5] as Long
         val hasAny = values[6] as Boolean
+        @Suppress("UNCHECKED_CAST")
+        val rollingSevenDayTxs = values[7] as List<Transaction>
+        val budgetOverview = values[8] as BudgetOverview
 
         val today = LocalDate.now()
+        val todayEpochDay = today.toEpochDay()
         val currentMonth = YearMonth.now()
         val totalExpense = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
         val totalIncome = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
         val netBalance = totalIncome - totalExpense
 
+        val spentToday = rollingSevenDayTxs
+            .filter { it.epochDay == todayEpochDay && it.type == TransactionType.EXPENSE }
+            .sumOf { it.amount }
+        val rollingSevenDayExpense = rollingSevenDayTxs
+            .filter { it.type == TransactionType.EXPENSE }
+            .sumOf { it.amount }
+        val remainingDaysInMonth = (currentMonth.lengthOfMonth() - today.dayOfMonth + 1).coerceAtLeast(1)
+        val todayGuardrail = calculateTodaySpendingGuardrail(
+            spentToday = spentToday,
+            totalMonthlyBudget = budgetOverview.totalBudget,
+            spentBeforeTodayThisMonth = (budgetOverview.totalSpent - spentToday).coerceAtLeast(0L),
+            rollingSevenDayExpense = rollingSevenDayExpense,
+            remainingDaysInMonthIncludingToday = remainingDaysInMonth,
+        )
+
         val elapsedDays = when (query.period) {
+            AnalyticsPeriod.TODAY -> 1L
             AnalyticsPeriod.SEVEN_DAYS -> 7L
             AnalyticsPeriod.MONTH -> when {
                 query.anchorMonth == currentMonth -> today.dayOfMonth.toLong()
@@ -176,6 +313,7 @@ class HomeViewModel @Inject constructor(
             focusType = resolvedFocusType,
             startEpochDay = query.startEpochDay,
             endEpochDay = query.endEpochDay,
+            todayEpochDay = todayEpochDay,
             focusMode = mode,
         )
 
@@ -194,6 +332,8 @@ class HomeViewModel @Inject constructor(
             selectedCategoryId = validSelectedCategoryId,
             selectedTotalSliceType = validTotalSlice,
             totalWalletBalance = totalBalance,
+            todaySummaryExpense = spentToday,
+            todayGuardrail = todayGuardrail,
             summary = CashflowSummary(
                 totalExpense = totalExpense,
                 totalIncome = totalIncome,

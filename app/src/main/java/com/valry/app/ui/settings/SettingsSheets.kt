@@ -91,6 +91,7 @@ import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.ApkInstallHelper
 import com.valry.app.domain.update.AppReleaseInfo
 import com.valry.app.domain.update.AppVersionHelper
+import com.valry.app.ui.navigation.LiquidGlassDockPreviewCard
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -320,6 +321,8 @@ fun LiquidGlassSettingsSheet(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
+
+        LiquidGlassDockPreviewCard(glassIntensity = glassIntensity)
 
         val sliderState = rememberSliderState(
             value = glassIntensity,
@@ -1209,6 +1212,16 @@ private data class ReleaseLogEntry(
 )
 
 private val releaseHistory = listOf(
+    ReleaseLogEntry(
+        version = "v1.7.1",
+        title = "Selisih Total Akurat, Kartu Sapaan Personal, Preview Liquid Glass & Mode Hari Ini",
+        notes = listOf(
+            "Memperbaiki perhitungan mode Total agar menampilkan selisih bersih Pemasukan dikurangi Pengeluaran (+/-Rp) pada kartu Total, tooltip grafik, dan tengah donat Masuk - Keluar.",
+            "Memperbesar Kartu Sapaan Beranda dengan tanggal hari ini, nama profil lengkap hingga 2 baris tanpa terpotong, avatar 52dp, serta pintasan ringkas pengeluaran hari ini & tombol Catat.",
+            "Menghadirkan contoh live interaktif Liquid Glass Dock (Haze 2.2.0) pada Onboarding Step 2 dan Pengaturan Liquid Glass agar perbedaan Frosted, Seimbang, dan Crystal langsung terlihat.",
+            "Menambahkan periode Hari Ini (Today) dengan grafik tren 4 jam (00:00 sampai 20:00) dan kartu rem belanja harian berbasis sisa anggaran bulanan atau rata-rata 7 hari terakhir.",
+        ),
+    ),
     ReleaseLogEntry(
         version = "v1.7.0",
         title = "Anti-Minus Dompet, Grafik Total 2 Garis, Harmonisasi Perencanaan, Pengingat Custom & Hapus Transaksi",

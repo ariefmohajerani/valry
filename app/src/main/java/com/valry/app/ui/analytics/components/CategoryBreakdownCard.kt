@@ -118,8 +118,9 @@ fun CategoryBreakdownCard(
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val isTotalMode = focusMode == AnalyticsFocusMode.TOTAL
-    val combinedTotal = (totalIncomeAmount + totalExpenseAmount).coerceAtLeast(0L)
-    val hasContent = if (isTotalMode) combinedTotal > 0L else slices.isNotEmpty()
+    val grossVolume = (totalIncomeAmount + totalExpenseAmount).coerceAtLeast(0L)
+    val netAmount = totalIncomeAmount - totalExpenseAmount
+    val hasContent = if (isTotalMode) grossVolume > 0L else slices.isNotEmpty()
 
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val animProgress = remember { Animatable(0f) }
@@ -158,17 +159,17 @@ fun CategoryBreakdownCard(
         }
     }
 
-    val totalSlices = remember(totalIncomeAmount, totalExpenseAmount, combinedTotal) {
+    val totalSlices = remember(totalIncomeAmount, totalExpenseAmount, grossVolume) {
         listOf(
             TotalSummarySlice(
                 type = TransactionType.INCOME,
                 amount = totalIncomeAmount,
-                percentage = if (combinedTotal == 0L) 0f else (totalIncomeAmount.toFloat() / combinedTotal.toFloat()).coerceIn(0f, 1f),
+                percentage = if (grossVolume == 0L) 0f else (totalIncomeAmount.toFloat() / grossVolume.toFloat()).coerceIn(0f, 1f),
             ),
             TotalSummarySlice(
                 type = TransactionType.EXPENSE,
                 amount = totalExpenseAmount,
-                percentage = if (combinedTotal == 0L) 0f else (totalExpenseAmount.toFloat() / combinedTotal.toFloat()).coerceIn(0f, 1f),
+                percentage = if (grossVolume == 0L) 0f else (totalExpenseAmount.toFloat() / grossVolume.toFloat()).coerceIn(0f, 1f),
             ),
         )
     }
@@ -221,7 +222,7 @@ fun CategoryBreakdownCard(
                     )
                     Text(
                         text = if (isTotalMode) {
-                            tr("Perbandingan total pemasukan dan pengeluaran", "Share of total income and expenses")
+                            tr("Pemasukan dikurangi pengeluaran", "Income minus expenses")
                         } else {
                             tr("Ketuk ring atau kategori untuk filter", "Tap ring or category to filter")
                         },
@@ -446,15 +447,15 @@ fun CategoryBreakdownCard(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     PrivacyAnimatedText(
-                                        visibleText = CurrencyFormatter.formatCompactRupiah(combinedTotal),
+                                        visibleText = CurrencyFormatter.formatSignedCompactRupiah(netAmount),
                                         hiddenText = "••••",
                                         isHidden = hideAmounts,
                                         style = numericType.headlineMetric,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = if (netAmount >= 0L) valryColors.positive else valryColors.negative,
                                         textAlign = TextAlign.Center,
                                     )
                                     Text(
-                                        text = tr("Masuk + Keluar", "In + Out"),
+                                        text = tr("Masuk - Keluar", "In - Out"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

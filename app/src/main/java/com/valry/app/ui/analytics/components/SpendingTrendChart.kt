@@ -80,6 +80,7 @@ fun SpendingTrendChart(
     modifier: Modifier = Modifier,
     hideAmounts: Boolean = false,
     focusMode: AnalyticsFocusMode = AnalyticsFocusMode.fromTransactionType(focusType),
+    isIntraday: Boolean = false,
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
@@ -172,10 +173,18 @@ fun SpendingTrendChart(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = when (focusMode) {
-                            AnalyticsFocusMode.EXPENSE -> tr("Tren Pengeluaran Harian", "Daily Expense Trend")
-                            AnalyticsFocusMode.INCOME -> tr("Tren Pemasukan Harian", "Daily Income Trend")
-                            AnalyticsFocusMode.TOTAL -> tr("Tren Pemasukan & Pengeluaran", "Income & Expense Trend")
+                        text = if (isIntraday) {
+                            when (focusMode) {
+                                AnalyticsFocusMode.EXPENSE -> tr("Pengeluaran Hari Ini", "Today's Expenses")
+                                AnalyticsFocusMode.INCOME -> tr("Pemasukan Hari Ini", "Today's Income")
+                                AnalyticsFocusMode.TOTAL -> tr("Arus Kas Hari Ini", "Today's Cashflow")
+                            }
+                        } else {
+                            when (focusMode) {
+                                AnalyticsFocusMode.EXPENSE -> tr("Tren Pengeluaran Harian", "Daily Expense Trend")
+                                AnalyticsFocusMode.INCOME -> tr("Tren Pemasukan Harian", "Daily Income Trend")
+                                AnalyticsFocusMode.TOTAL -> tr("Tren Pemasukan & Pengeluaran", "Income & Expense Trend")
+                            }
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -189,8 +198,12 @@ fun SpendingTrendChart(
 
                 if (peakDay != null) {
                     Column(horizontalAlignment = Alignment.End) {
-                        val peakShort = remember(peakDay.epochDay, lang) {
-                            DateRangeHelper.formatShortDate(peakDay.epochDay, lang)
+                        val peakShort = remember(peakDay.epochDay, peakDay.shortLabel, isIntraday, lang) {
+                            if (isIntraday) {
+                                peakDay.shortLabel
+                            } else {
+                                DateRangeHelper.formatShortDate(peakDay.epochDay, lang)
+                            }
                         }
                         Text(
                             text = "${tr("Puncak", "Peak")} · $peakShort",
@@ -198,13 +211,19 @@ fun SpendingTrendChart(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         PrivacyAnimatedText(
-                            visibleText = CurrencyFormatter.formatCompactRupiah(
-                                if (isTotalMode) peakDay.combinedTotal else peakDay.amount,
-                            ),
+                            visibleText = if (isTotalMode) {
+                                CurrencyFormatter.formatSignedCompactRupiah(peakDay.netAmount)
+                            } else {
+                                CurrencyFormatter.formatCompactRupiah(peakDay.amount)
+                            },
                             hiddenText = "••••",
                             isHidden = hideAmounts,
                             style = numericType.titleMetric,
-                            color = if (isTotalMode) MaterialTheme.colorScheme.primary else accentColor,
+                            color = if (isTotalMode) {
+                                if (peakDay.netAmount >= 0L) incomeLineColor else expenseLineColor
+                            } else {
+                                accentColor
+                            },
                         )
                     }
                 }
@@ -254,11 +273,17 @@ fun SpendingTrendChart(
                     label = "scrub_banner_transition",
                 ) { point ->
                     if (point != null) {
+                        val pointDateLabel = if (isIntraday) {
+                            point.fullDateLabel
+                        } else {
+                            DateRangeHelper.formatFullDate(point.epochDay, lang)
+                        }
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
                             if (isTotalMode) {
+                                val netColor = if (point.netAmount >= 0L) incomeLineColor else expenseLineColor
                                 Column(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -268,16 +293,16 @@ fun SpendingTrendChart(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
-                                            text = DateRangeHelper.formatFullDate(point.epochDay, lang),
+                                            text = pointDateLabel,
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         PrivacyAnimatedText(
-                                            visibleText = "${tr("Total", "Total")}: ${CurrencyFormatter.formatRupiah(point.combinedTotal)}",
-                                            hiddenText = "${tr("Total", "Total")}: Rp ••••••",
+                                            visibleText = "${tr("Selisih", "Net")}: ${CurrencyFormatter.formatSignedNetRupiah(point.netAmount)}",
+                                            hiddenText = "${tr("Selisih", "Net")}: Rp ••••••",
                                             isHidden = hideAmounts,
                                             style = numericType.bodyMetric,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = netColor,
                                         )
                                     }
                                     Row(
@@ -307,7 +332,7 @@ fun SpendingTrendChart(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Text(
-                                        text = DateRangeHelper.formatFullDate(point.epochDay, lang),
+                                        text = pointDateLabel,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -321,6 +346,51 @@ fun SpendingTrendChart(
                                 }
                             }
                         }
+                    } else if (isTotalMode) {
+                        val hasActivity = points.any { it.grossVolume > 0L }
+                        val netTotal = points.sumOf { it.netAmount }
+                        val prefix = if (isIntraday) tr("Selisih hari ini", "Today's net") else tr("Selisih bersih", "Net cashflow")
+                        val visibleSummary = if (hasActivity) {
+                            "$prefix: ${CurrencyFormatter.formatSignedNetRupiah(netTotal)}"
+                        } else {
+                            tr("Belum ada aktivitas pada rentang ini", "No activity in this range yet")
+                        }
+                        val hiddenSummary = if (hasActivity) {
+                            "$prefix: Rp ••••••"
+                        } else {
+                            tr("Belum ada aktivitas pada rentang ini", "No activity in this range yet")
+                        }
+                        val summaryColor = when {
+                            !hasActivity -> MaterialTheme.colorScheme.onSurfaceVariant
+                            netTotal >= 0L -> incomeLineColor
+                            else -> expenseLineColor
+                        }
+                        PrivacyAnimatedText(
+                            visibleText = visibleSummary,
+                            hiddenText = hiddenSummary,
+                            isHidden = hideAmounts,
+                            style = numericType.labelMetric,
+                            color = summaryColor,
+                        )
+                    } else if (isIntraday) {
+                        val todayTotal = points.sumOf { it.amount }
+                        val visibleSummary = if (todayTotal > 0L) {
+                            "${tr("Total hari ini", "Today's total")}: ${CurrencyFormatter.formatRupiah(todayTotal)}"
+                        } else {
+                            tr("Belum ada transaksi hari ini", "No transactions today yet")
+                        }
+                        val hiddenSummary = if (todayTotal > 0L) {
+                            "${tr("Total hari ini", "Today's total")}: Rp ••••••"
+                        } else {
+                            tr("Belum ada transaksi hari ini", "No transactions today yet")
+                        }
+                        PrivacyAnimatedText(
+                            visibleText = visibleSummary,
+                            hiddenText = hiddenSummary,
+                            isHidden = hideAmounts,
+                            style = numericType.labelMetric,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     } else {
                         val avgVisible = if (dailyAverage > 0L) {
                             "${tr("Rata-rata harian", "Daily average")}: ${CurrencyFormatter.formatRupiah(dailyAverage)}"

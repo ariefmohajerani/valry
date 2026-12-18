@@ -11,12 +11,12 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
 - **Gmail-Only Firebase Auth & 4-Step Onboarding (`ValryAuthScreen`, `ValryOnboardingScreen`)**
   - Clean minimalist Login and Sign Up experience showcasing centered Valry branding, restricted to Gmail (`@gmail.com` / `@googlemail.com`) via Android Credential Manager with Google Play Services fallback.
   - Strict login verification checks Cloud Firestore `users/{uid}` on the server before permitting access, showing a localized prompt to sign up first if the Gmail address has not registered yet.
-  - First-time Gmail sign-up flows through a 4-step introduction covering nickname confirmation & language, live Theme / Material You / Liquid Glass preview, optional opening wallet balances + `Sembunyikan Saldo Saat Buka`, and optional monthly budget setup.
+  - First-time Gmail sign-up flows through a 4-step introduction covering nickname confirmation & language, live Theme / Material You / interactive Haze `2.2.0` `LiquidGlassDockPreviewCard` presets, optional opening wallet balances + `Sembunyikan Saldo Saat Buka`, and optional monthly budget setup.
   - Automatically syncs Gmail profile photo into `HomeScreen`, Tab `Me`, onboarding, and profile editing with an offline-cached `UserProfileAvatar`, defaulting display names to the Gmail first nickname (editable anytime in `Me`).
 
 - **Merged Beranda & Analytics (`HomeScreen`)**
-  - Time-aware bilingual greeting (`Selamat pagi/siang/sore/malam` or `Good morning/afternoon/evening`) paired with an animated `PrivacyEyeToggleButton` that blinks and rolls every Rupiah metric and chart figure (`CashflowSummaryHeader`, `WalletOverviewBanner`, `SpendingTrendChart`, `CategoryBreakdownCard`), plus the synced Gmail profile photo shortcut to Tab `Me`.
-  - Scroll-reactive monthly cashflow header (`CashflowSummaryHeader`) that collapses smoothly into `PinnedCashflowStickyHeader`, paired with period switchers (`7 Hari / Bulan Ini / 3 Bulan`) and a 3-way focus switcher (**`Pengeluaran` | `Pemasukan` | `Total`**) offering both single-focus breakdowns and a **Total (`Income + Expenses`) dual-line chart + 2-slice Income vs Expenses donut** with quick drill-down to `Transaksi`.
+  - Enlarged personal `HomeGreetingCard` featuring time-aware bilingual greeting (`Selamat pagi/siang/sore/malam` or `Good morning/afternoon/evening`), formatted day & date (`DateRangeHelper.formatFullDayAndDate`), `52dp` synced Gmail profile avatar, 2-line full-width display name without truncation, animated `PrivacyEyeToggleButton`, and an interactive `Hari ini` / `Today` expense quick-pill with `+ Catat` / `+ Log` action.
+  - Scroll-reactive cashflow header (`CashflowSummaryHeader`) collapsing smoothly into `PinnedCashflowStickyHeader`, paired with 4 period switchers (**`Hari Ini | 7 Hari | Bulan Ini | 3 Bulan`** / **`Today | 7 Days | Month | 3 Months`**) and a 3-way focus switcher (**`Pengeluaran` | `Pemasukan` | `Total`**). Selecting `Hari Ini` shows 6 intraday 4-hour chart buckets (`00:00` to `20:00`) and a live **Today Spending Brake** (`TodaySpendingGuardrail`: daily safe limit derived from remaining monthly budget or 7-day rolling expense pace), while **`Total`** computes signed **Income minus Expenses** (`netBalance` / `netAmount`) alongside a dual-line chart & proportional 2-slice donut with history drill-down (`Transaksi`).
   - Morphing Speed-Dial `+` Glass FAB that springs staggered `Pemasukan` / `Pengeluaran` child FABs straight into `AddEditTransactionSheet` with native system numeric keyboard input (`NativeAmountInputCard` with `KeyboardType.Number`), live non-negative wallet balance guard (`InsufficientBalanceBanner`), quick-increment Rupiah chips, and compact Category/Wallet picker sheets.
 
 - **Searchable Transaction History (`TransactionsScreen`)**
@@ -75,8 +75,8 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Me > Periksa Pembaruan** (available in `v1.4.2+`).
-2. Download **`valry-v1.7.0.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
-3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.x`, and `v1.7.0`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
+2. Download **`valry-v1.7.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.x`, and `v1.7.1`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 
 ### Option 2: Build from Source

@@ -2,6 +2,18 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.7.1] - 2026-12-18
+
+### Fixed
+- **Net `Total = Income - Expenses` Calculation (`SpendingAnalytics`, `SpendingAnalyticsCalculator`, `SpendingTrendChart`, `CategoryBreakdownCard`, `CurrencyFormatter`)**: Corrected `Total` mode so summary tiles, peak readout (`formatSignedCompactRupiah`), scrub tooltip (`Selisih` / `Net`), unscrubbed net banner, and donut center display signed **Income minus Expenses** (`netBalance` / `netAmount`) colored green when positive and red when negative, while retaining proportional Income vs Expenses arc weights on the 2-slice donut.
+
+### Added
+- **`Hari Ini` (`Today`) Period & Spending Brake (`AnalyticsPeriod.TODAY`, `DateRangeHelper`, `HomeViewModel`, `CashflowSummaryHeader`)**: Added `Hari Ini` / `Today` as the first period filter (`Hari Ini | 7 Hari | Bulan Ini | 3 Bulan`) with 6 intraday 4-hour chart buckets (`00:00` through `20:00`) and a live **Today Spending Brake** (`TodaySpendingGuardrail`: daily safe limit computed from remaining monthly budget divided by remaining days or rolling 7-day average expense fallback).
+- **Interactive Live Liquid Glass Dock Preview (`LiquidGlassDockPreviewCard`, `ValryOnboardingScreen`, `SettingsSheets`)**: Added a live Haze `2.2.0` mini financial card backdrop with clickable 5-tab Glass dock + morphing `+` Glass FAB above the `Frosted | Seimbang | Crystal` presets on onboarding Step 2 and inside `LiquidGlassSettingsSheet`.
+
+### Changed
+- **Enlarged Personal `HomeGreetingCard` (`HomeScreen`)**: Replaced the single-line `HomeTopBar` with a full-width tonal greeting card featuring a `52dp` clickable profile avatar, time greeting + formatted date (`DateRangeHelper.formatFullDayAndDate`), two-line personal display name without cramped ellipsis truncation, privacy eye toggle, and a `Hari ini` quick-summary pill with `+ Catat` / `+ Log` shortcut.
+
 ## [v1.7.0] - 2026-12-17
 
 ### Added

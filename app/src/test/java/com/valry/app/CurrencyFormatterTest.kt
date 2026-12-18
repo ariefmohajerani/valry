@@ -52,6 +52,15 @@ class CurrencyFormatterTest {
     }
 
     @Test
+    fun formatSignedCompactRupiah_formatsPositiveNegativeAndZero() {
+        assertEquals("0", CurrencyFormatter.formatSignedCompactRupiah(0L))
+        assertEquals("+341rb", CurrencyFormatter.formatSignedCompactRupiah(341_000L))
+        assertEquals("-341rb", CurrencyFormatter.formatSignedCompactRupiah(-341_000L))
+        assertEquals("+1,2jt", CurrencyFormatter.formatSignedCompactRupiah(1_240_000L))
+        assertEquals("-2,5jt", CurrencyFormatter.formatSignedCompactRupiah(-2_500_000L))
+    }
+
+    @Test
     fun keypadInputReducer_handlesDigitsTripleZeroBackspaceQuickAddAndMaxCap() {
         var amount = 0L
         amount = KeypadInputReducer.appendTripleZero(amount)

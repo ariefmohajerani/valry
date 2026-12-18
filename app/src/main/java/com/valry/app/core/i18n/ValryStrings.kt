@@ -72,8 +72,9 @@ fun AnalyticsFocusMode.shortFocusLabel(lang: ValryLanguage): String = when (this
 }
 
 fun AnalyticsPeriod.localizedLabel(lang: ValryLanguage): String = when (this) {
+    AnalyticsPeriod.TODAY -> lang.pick("Hari Ini", "Today")
     AnalyticsPeriod.SEVEN_DAYS -> lang.pick("7 Hari", "7 Days")
-    AnalyticsPeriod.MONTH -> lang.pick("Bulan Ini", "This Month")
+    AnalyticsPeriod.MONTH -> lang.pick("Bulan Ini", "Month")
     AnalyticsPeriod.THREE_MONTHS -> lang.pick("3 Bulan", "3 Months")
 }
 

@@ -43,6 +43,10 @@ import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.ui.home.CashflowSummary
+import com.valry.app.ui.home.SpendingBrakeLevel
+import com.valry.app.ui.home.SpendingBrakeSource
+import com.valry.app.ui.home.TodaySpendingGuardrail
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -51,6 +55,8 @@ fun CashflowSummaryHeader(
     monthLabel: String,
     modifier: Modifier = Modifier,
     hideAmounts: Boolean = false,
+    isTodayPeriod: Boolean = false,
+    todayGuardrail: TodaySpendingGuardrail = TodaySpendingGuardrail(),
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
@@ -59,6 +65,11 @@ fun CashflowSummaryHeader(
         targetValue = summary.expenseRatio.coerceIn(0f, 1f),
         animationSpec = MotionSpecs.ChartMorphSpring,
         label = "expense_pace_ratio",
+    )
+    val animatedTodayRatio by animateFloatAsState(
+        targetValue = todayGuardrail.progress.coerceIn(0f, 1f),
+        animationSpec = MotionSpecs.ChartMorphSpring,
+        label = "today_brake_ratio",
     )
 
     val topHeroShape = RoundedCornerShape(
@@ -159,7 +170,79 @@ fun CashflowSummaryHeader(
                     isHidden = hideAmounts,
                 )
 
-                if (summary.totalIncome > 0L || summary.totalExpense > 0L) {
+                val hasGuardrail = isTodayPeriod &&
+                    (todayGuardrail.dailySafeLimit > 0L || todayGuardrail.level == SpendingBrakeLevel.OVER_LIMIT)
+
+                if (hasGuardrail) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    val brakeColor = when (todayGuardrail.level) {
+                        SpendingBrakeLevel.SAFE -> MaterialTheme.colorScheme.primary
+                        SpendingBrakeLevel.CAUTION -> valryColors.warning
+                        SpendingBrakeLevel.OVER_LIMIT -> valryColors.negative
+                    }
+                    val statusLabel = when (todayGuardrail.level) {
+                        SpendingBrakeLevel.SAFE -> tr("Masih dalam batas aman harian", "Within today's safe pace")
+                        SpendingBrakeLevel.CAUTION -> tr("Rem belanja: mendekati batas harian", "Spending brake: near today's limit")
+                        SpendingBrakeLevel.OVER_LIMIT -> tr("Rem aktif: melebihi batas harian", "Brake on: over today's safe limit")
+                    }
+                    val sourceNote = if (todayGuardrail.source == SpendingBrakeSource.MONTHLY_BUDGET) {
+                        tr("Dari sisa anggaran", "From remaining budget")
+                    } else {
+                        tr("Dari rata-rata 7 hari", "From 7-day pace")
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = statusLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (todayGuardrail.level == SpendingBrakeLevel.SAFE) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                brakeColor
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        PrivacyAnimatedText(
+                            visibleText = "${CurrencyFormatter.formatCompactRupiah(todayGuardrail.spentToday)} / ${CurrencyFormatter.formatCompactRupiah(todayGuardrail.dailySafeLimit)}",
+                            hiddenText = "•••• / ••••",
+                            isHidden = hideAmounts,
+                            style = numericType.labelMetric,
+                            color = if (todayGuardrail.level == SpendingBrakeLevel.SAFE) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                brakeColor
+                            },
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(animatedTodayRatio)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(brakeColor),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = sourceNote,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (summary.totalIncome > 0L || summary.totalExpense > 0L) {
                     Spacer(modifier = Modifier.height(14.dp))
                     Box(
                         modifier = Modifier
@@ -198,18 +281,69 @@ fun CashflowSummaryHeader(
                 shape = leftTileShape,
                 modifier = Modifier.weight(1f),
             )
-            MetricSubTile(
-                label = tr("Rata-rata / Hari", "Daily Avg"),
-                amount = summary.dailyAverageExpense,
-                formattedValue = CurrencyFormatter.formatRupiah(summary.dailyAverageExpense),
-                accentColor = MaterialTheme.colorScheme.onSurface,
-                isHidden = hideAmounts,
-                shape = rightTileShape,
-                modifier = Modifier.weight(1f),
-            )
+            if (isTodayPeriod) {
+                val (tileLabel, tileAmount, tileFormatted, tileColor) = when {
+                    todayGuardrail.dailySafeLimit <= 0L && todayGuardrail.level != SpendingBrakeLevel.OVER_LIMIT -> {
+                        Quad(
+                            tr("Batas Aman", "Safe Limit"),
+                            0L,
+                            "--",
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    todayGuardrail.remainingToday >= 0L -> {
+                        val accent = if (todayGuardrail.level == SpendingBrakeLevel.CAUTION) {
+                            valryColors.warning
+                        } else {
+                            valryColors.positive
+                        }
+                        Quad(
+                            tr("Sisa Aman", "Safe Left"),
+                            todayGuardrail.remainingToday,
+                            CurrencyFormatter.formatRupiah(todayGuardrail.remainingToday),
+                            accent,
+                        )
+                    }
+                    else -> {
+                        val excess = abs(todayGuardrail.remainingToday)
+                        Quad(
+                            tr("Lewat Batas", "Over Limit"),
+                            excess,
+                            CurrencyFormatter.formatRupiah(excess),
+                            valryColors.negative,
+                        )
+                    }
+                }
+                MetricSubTile(
+                    label = tileLabel,
+                    amount = tileAmount,
+                    formattedValue = tileFormatted,
+                    accentColor = tileColor,
+                    isHidden = hideAmounts,
+                    shape = rightTileShape,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                MetricSubTile(
+                    label = tr("Rata-rata / Hari", "Daily Avg"),
+                    amount = summary.dailyAverageExpense,
+                    formattedValue = CurrencyFormatter.formatRupiah(summary.dailyAverageExpense),
+                    accentColor = MaterialTheme.colorScheme.onSurface,
+                    isHidden = hideAmounts,
+                    shape = rightTileShape,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
+
+private data class Quad<A, B, C, D>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D,
+)
 
 @Composable
 fun PinnedCashflowStickyHeader(

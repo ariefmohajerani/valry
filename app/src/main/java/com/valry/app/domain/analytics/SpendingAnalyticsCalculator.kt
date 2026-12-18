@@ -8,7 +8,9 @@ import com.valry.app.domain.model.DailySpendPoint
 import com.valry.app.domain.model.SpendingAnalytics
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.roundToLong
 
 object SpendingAnalyticsCalculator {
@@ -21,6 +23,7 @@ object SpendingAnalyticsCalculator {
         endEpochDay: Long,
         todayEpochDay: Long = LocalDate.now().toEpochDay(),
         focusMode: AnalyticsFocusMode = AnalyticsFocusMode.fromTransactionType(focusType),
+        zoneId: ZoneId = ZoneId.systemDefault(),
     ): SpendingAnalytics {
         val safeStart = minOf(startEpochDay, endEpochDay)
         val safeEnd = maxOf(startEpochDay, endEpochDay)
@@ -34,11 +37,6 @@ object SpendingAnalyticsCalculator {
         val totalIncome = incomeTransactions.sumOf { it.amount }
         val netBalance = totalIncome - totalExpense
 
-        val expenseByDay = expenseTransactions.groupBy { it.epochDay }
-            .mapValues { (_, list) -> list.sumOf { it.amount } }
-        val incomeByDay = incomeTransactions.groupBy { it.epochDay }
-            .mapValues { (_, list) -> list.sumOf { it.amount } }
-
         val effectiveType = focusMode.toTransactionTypeOrNull() ?: focusType
         val focusedTransactions = when (focusMode) {
             AnalyticsFocusMode.EXPENSE -> expenseTransactions
@@ -48,30 +46,69 @@ object SpendingAnalyticsCalculator {
         val focusedTotal = when (focusMode) {
             AnalyticsFocusMode.EXPENSE -> totalExpense
             AnalyticsFocusMode.INCOME -> totalIncome
-            AnalyticsFocusMode.TOTAL -> totalExpense + totalIncome
+            AnalyticsFocusMode.TOTAL -> netBalance
         }
 
-        val dailySeries = buildList {
-            var day = safeStart
-            while (day <= safeEnd) {
-                val dayExpense = expenseByDay[day] ?: 0L
-                val dayIncome = incomeByDay[day] ?: 0L
-                val focusedAmount = when (focusMode) {
-                    AnalyticsFocusMode.EXPENSE -> dayExpense
-                    AnalyticsFocusMode.INCOME -> dayIncome
-                    AnalyticsFocusMode.TOTAL -> dayExpense + dayIncome
+        val dailySeries = if (period == AnalyticsPeriod.TODAY) {
+            val expenseByBucket = LongArray(6)
+            val incomeByBucket = LongArray(6)
+            scopedTransactions.forEach { tx ->
+                val hour = Instant.ofEpochMilli(tx.createdAtMillis)
+                    .atZone(zoneId)
+                    .hour
+                val bucket = (hour / 4).coerceIn(0, 5)
+                when (tx.type) {
+                    TransactionType.EXPENSE -> expenseByBucket[bucket] += tx.amount
+                    TransactionType.INCOME -> incomeByBucket[bucket] += tx.amount
                 }
-                add(
-                    DailySpendPoint(
-                        epochDay = day,
-                        shortLabel = DateRangeHelper.formatShortDate(day),
-                        fullDateLabel = DateRangeHelper.formatFullDate(day),
-                        amount = focusedAmount,
-                        expenseAmount = dayExpense,
-                        incomeAmount = dayIncome,
-                    ),
+            }
+            (0..5).map { bucket ->
+                val startHour = bucket * 4
+                val endHour = startHour + 3
+                val slotExpense = expenseByBucket[bucket]
+                val slotIncome = incomeByBucket[bucket]
+                val focusedAmount = when (focusMode) {
+                    AnalyticsFocusMode.EXPENSE -> slotExpense
+                    AnalyticsFocusMode.INCOME -> slotIncome
+                    AnalyticsFocusMode.TOTAL -> slotIncome - slotExpense
+                }
+                DailySpendPoint(
+                    epochDay = safeStart,
+                    shortLabel = "%02d:00".format(startHour),
+                    fullDateLabel = "%02d:00 - %02d:59".format(startHour, endHour),
+                    amount = focusedAmount,
+                    expenseAmount = slotExpense,
+                    incomeAmount = slotIncome,
                 )
-                day++
+            }
+        } else {
+            val expenseByDay = expenseTransactions.groupBy { it.epochDay }
+                .mapValues { (_, list) -> list.sumOf { it.amount } }
+            val incomeByDay = incomeTransactions.groupBy { it.epochDay }
+                .mapValues { (_, list) -> list.sumOf { it.amount } }
+
+            buildList {
+                var day = safeStart
+                while (day <= safeEnd) {
+                    val dayExpense = expenseByDay[day] ?: 0L
+                    val dayIncome = incomeByDay[day] ?: 0L
+                    val focusedAmount = when (focusMode) {
+                        AnalyticsFocusMode.EXPENSE -> dayExpense
+                        AnalyticsFocusMode.INCOME -> dayIncome
+                        AnalyticsFocusMode.TOTAL -> dayIncome - dayExpense
+                    }
+                    add(
+                        DailySpendPoint(
+                            epochDay = day,
+                            shortLabel = DateRangeHelper.formatShortDate(day),
+                            fullDateLabel = DateRangeHelper.formatFullDate(day),
+                            amount = focusedAmount,
+                            expenseAmount = dayExpense,
+                            incomeAmount = dayIncome,
+                        ),
+                    )
+                    day++
+                }
             }
         }
 
@@ -87,9 +124,15 @@ object SpendingAnalyticsCalculator {
             (focusedTotal.toDouble() / elapsedDaysCount.toDouble()).roundToLong()
         }
 
-        val peakDay = dailySeries
-            .filter { it.amount > 0L }
-            .maxByOrNull { it.amount }
+        val peakDay = if (focusMode == AnalyticsFocusMode.TOTAL) {
+            dailySeries
+                .filter { it.grossVolume > 0L }
+                .maxByOrNull { it.grossVolume }
+        } else {
+            dailySeries
+                .filter { it.amount > 0L }
+                .maxByOrNull { it.amount }
+        }
 
         val categorySlices = if (focusMode == AnalyticsFocusMode.TOTAL || focusedTotal == 0L) {
             emptyList()

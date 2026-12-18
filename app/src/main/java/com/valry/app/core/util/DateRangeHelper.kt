@@ -104,6 +104,23 @@ object DateRangeHelper {
         return start..end
     }
 
+    fun formatFullDayAndDate(
+        date: LocalDate = LocalDate.now(),
+        language: ValryLanguage = ValryLanguage.INDONESIAN,
+    ): String {
+        val formatter = if (language == ValryLanguage.ENGLISH) {
+            enFullDayDateFormatter
+        } else {
+            idFullDayDateFormatter
+        }
+        return date.format(formatter)
+    }
+
+    fun todayBounds(today: LocalDate = LocalDate.now()): ClosedRange<Long> {
+        val epoch = today.toEpochDay()
+        return epoch..epoch
+    }
+
     fun lastDaysBounds(
         days: Long,
         today: LocalDate = LocalDate.now(),

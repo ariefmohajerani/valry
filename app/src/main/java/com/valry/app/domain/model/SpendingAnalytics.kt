@@ -3,6 +3,7 @@ package com.valry.app.domain.model
 import androidx.compose.runtime.Immutable
 
 enum class AnalyticsPeriod(val label: String) {
+    TODAY("Hari Ini"),
     SEVEN_DAYS("7 Hari"),
     MONTH("Bulan Ini"),
     THREE_MONTHS("3 Bulan"),
@@ -37,7 +38,8 @@ data class DailySpendPoint(
     val expenseAmount: Long = 0L,
     val incomeAmount: Long = 0L,
 ) {
-    val combinedTotal: Long get() = expenseAmount + incomeAmount
+    val netAmount: Long get() = incomeAmount - expenseAmount
+    val grossVolume: Long get() = incomeAmount + expenseAmount
 }
 
 @Immutable
@@ -64,5 +66,6 @@ data class SpendingAnalytics(
     val dailySeries: List<DailySpendPoint>,
     val categorySlices: List<CategorySpendSlice>,
 ) {
-    val combinedTotal: Long get() = totalExpense + totalIncome
+    val netAmount: Long get() = netBalance
+    val grossVolume: Long get() = totalIncome + totalExpense
 }

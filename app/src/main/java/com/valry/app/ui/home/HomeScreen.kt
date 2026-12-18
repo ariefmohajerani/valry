@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
@@ -97,6 +98,8 @@ import com.valry.app.ui.analytics.components.SpendingTrendChart
 import com.valry.app.ui.home.components.CashflowSummaryHeader
 import com.valry.app.ui.home.components.PinnedCashflowStickyHeader
 import com.valry.app.ui.home.components.computeCashflowHeaderCollapseProgress
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -126,6 +129,7 @@ fun HomeScreen(
         AnalyticsFocusMode.TOTAL -> MaterialTheme.colorScheme.primary
     }
     val localizedPeriodLabel = when (state.period) {
+        AnalyticsPeriod.TODAY -> tr("Hari Ini", "Today")
         AnalyticsPeriod.SEVEN_DAYS -> tr("7 Hari Terakhir", "Last 7 Days")
         AnalyticsPeriod.MONTH -> DateRangeHelper.formatMonthYear(state.anchorMonth, lang)
         AnalyticsPeriod.THREE_MONTHS -> tr("3 Bulan Terakhir", "Last 3 Months")
@@ -170,12 +174,24 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "header_greeting") {
-                HomeTopBar(
+                HomeGreetingCard(
                     displayName = displayName,
                     photoUrl = photoUrl,
                     hideBalance = hideWalletBalance,
+                    todayExpense = state.todaySummaryExpense,
+                    isTodayActive = state.period == AnalyticsPeriod.TODAY,
                     onToggleHideBalance = { onToggleHideBalance(!hideWalletBalance) },
                     onProfileClick = onProfileClick,
+                    onTodayChipClick = {
+                        viewModel.selectPeriod(
+                            if (state.period == AnalyticsPeriod.TODAY) {
+                                AnalyticsPeriod.MONTH
+                            } else {
+                                AnalyticsPeriod.TODAY
+                            },
+                        )
+                    },
+                    onLogTodayClick = onAddFirstTransaction,
                 )
             }
 
@@ -189,6 +205,7 @@ fun HomeScreen(
                         indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalPaddingDp = 4,
                     )
 
                     AnimatedVisibility(
@@ -211,6 +228,8 @@ fun HomeScreen(
                     summary = state.summary,
                     monthLabel = localizedPeriodLabel,
                     hideAmounts = hideWalletBalance,
+                    isTodayPeriod = state.period == AnalyticsPeriod.TODAY,
+                    todayGuardrail = state.todayGuardrail,
                     modifier = Modifier.graphicsLayer {
                         val p = collapseProgress
                         transformOrigin = TransformOrigin(0.5f, 0f)
@@ -259,7 +278,9 @@ fun HomeScreen(
                             )
                             Text(
                                 text = if (state.focusMode == AnalyticsFocusMode.TOTAL) {
-                                    tr("Perbandingan pemasukan dan pengeluaran", "Income vs expenses trend and share")
+                                    tr("Pemasukan dikurangi pengeluaran & tren", "Income vs expenses trend and net flow")
+                                } else if (state.period == AnalyticsPeriod.TODAY) {
+                                    tr("Aktivitas hari ini dan proporsi kategori", "Today's activity and category share")
                                 } else {
                                     tr("Tren harian dan proporsi kategori", "Daily trend and category share")
                                 },
@@ -288,6 +309,7 @@ fun HomeScreen(
                         accentColor = chartAccentColor,
                         hideAmounts = hideWalletBalance,
                         focusMode = state.focusMode,
+                        isIntraday = state.period == AnalyticsPeriod.TODAY,
                     )
                 }
 
@@ -377,77 +399,248 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeTopBar(
+private fun HomeGreetingCard(
     displayName: String,
     photoUrl: String,
     hideBalance: Boolean,
+    todayExpense: Long,
+    isTodayActive: Boolean,
     onToggleHideBalance: () -> Unit,
     onProfileClick: () -> Unit,
+    onTodayChipClick: () -> Unit,
+    onLogTodayClick: (Rect?) -> Unit,
 ) {
     val lang = ValryThemeTokens.language
-    val greeting = remember(displayName, lang) {
-        GreetingHelper.greetingWithName(displayName = displayName, language = lang)
+    val numericType = ValryThemeTokens.numeric
+    val todayDate = remember { LocalDate.now() }
+    val currentHour = remember { LocalTime.now().hour }
+    val timeGreeting = remember(currentHour, lang) {
+        GreetingHelper.greetingForHour(hour = currentHour, language = lang)
     }
+    val formattedDate = remember(todayDate, lang) {
+        DateRangeHelper.formatFullDayAndDate(date = todayDate, language = lang)
+    }
+    val resolvedName = remember(displayName, lang) {
+        displayName.trim().ifEmpty {
+            if (lang == com.valry.app.core.i18n.ValryLanguage.ENGLISH) "Valry Friend" else "Teman Valry"
+        }
+    }
+    val logButtonBounds = remember { BoundsHolder() }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val profileDesc = tr("Tab Me dan Profil", "Tab Me and Profile")
+                    Surface(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .tactilePress(withHaptic = true, onClick = onProfileClick)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = profileDesc
+                            },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        UserProfileAvatar(
+                            photoUrl = photoUrl,
+                            displayName = resolvedName,
+                            size = 52.dp,
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "$timeGreeting,",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = formattedDate,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                PrivacyEyeToggleButton(
+                    isHidden = hideBalance,
+                    onToggle = onToggleHideBalance,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+
             Text(
-                text = greeting,
-                style = MaterialTheme.typography.headlineSmall.copy(
+                text = resolvedName,
+                style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-                text = tr(
-                    "Valry · Ringkasan keuangan & analitik",
-                    "Valry · Financial summary & analytics",
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
 
-        Spacer(modifier = Modifier.width(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .tactilePress(withHaptic = true, onClick = onTodayChipClick)
+                        .semantics { role = Role.Button },
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isTodayActive) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isTodayActive) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
+                                    ),
+                            )
+                            Text(
+                                text = tr("Hari ini", "Today"),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = if (isTodayActive) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                            )
+                            if (todayExpense > 0L) {
+                                PrivacyAnimatedText(
+                                    visibleText = CurrencyFormatter.formatRupiah(todayExpense),
+                                    hiddenText = "Rp ••••••",
+                                    isHidden = hideBalance,
+                                    style = numericType.labelMetric,
+                                    color = if (isTodayActive) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                            } else {
+                                Text(
+                                    text = tr("Belum ada keluar", "No spend yet"),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isTodayActive) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
 
-        PrivacyEyeToggleButton(
-            isHidden = hideBalance,
-            onToggle = onToggleHideBalance,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
+                        Spacer(modifier = Modifier.width(6.dp))
 
-        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isTodayActive) tr("Aktif", "Active") else tr("Lihat", "View"),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = if (isTodayActive) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                        )
+                    }
+                }
 
-        val profileDesc = tr("Tab Me dan Profil", "Tab Me and Profile")
-        Surface(
-            modifier = Modifier
-                .size(44.dp)
-                .tactilePress(withHaptic = true, onClick = onProfileClick)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = profileDesc
-                },
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-        ) {
-            UserProfileAvatar(
-                photoUrl = photoUrl,
-                displayName = displayName,
-                size = 44.dp,
-            )
+                Surface(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .onGloballyPositioned { coords ->
+                            logButtonBounds.rect = coords.boundsInRoot()
+                        }
+                        .tactilePress(withHaptic = true) {
+                            onLogTodayClick(logButtonBounds.rect)
+                        }
+                        .semantics { role = Role.Button },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = tr("Catat", "Log"),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            }
         }
     }
 }

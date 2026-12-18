@@ -62,6 +62,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,6 +89,7 @@ import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.data.repository.AuthenticatedUserProfile
 import com.valry.app.ui.auth.AuthViewModel
+import com.valry.app.ui.navigation.LiquidGlassDockPreviewCard
 import com.valry.app.ui.settings.AccentSeedPickerRow
 import com.valry.app.ui.wallet.WalletViewModel
 import kotlinx.coroutines.launch
@@ -409,6 +415,9 @@ fun ValryOnboardingScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
+                                LiquidGlassDockPreviewCard(
+                                    glassIntensity = prefs.glassIntensity,
+                                )
                                 val glassPresets = listOf(
                                     "Frosted" to 0.22f,
                                     tr("Seimbang", "Balanced") to 0.52f,
@@ -426,6 +435,11 @@ fun ValryOnboardingScreen(
                                                 .heightIn(min = 46.dp)
                                                 .tactilePress(withHaptic = true) {
                                                     preferencesController.onUpdateGlassIntensity(presetValue)
+                                                }
+                                                .semantics {
+                                                    role = Role.RadioButton
+                                                    selected = isActive
+                                                    contentDescription = "Preset Liquid Glass $presetName"
                                                 },
                                             shape = RoundedCornerShape(14.dp),
                                             color = if (isActive) {
@@ -453,6 +467,14 @@ fun ValryOnboardingScreen(
                                         }
                                     }
                                 }
+                                Text(
+                                    text = tr(
+                                        "Pilih tingkat kebeningan dan ketuk preview dock untuk merasakan transisi kapsulnya.",
+                                        "Switch presets and tap preview dock tabs to compare translucency and refraction.",
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
