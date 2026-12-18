@@ -250,4 +250,28 @@ class SmartInsightAndAdvisorTest {
         assertEquals(2, visibleStyled.spanStyles.size)
         assertEquals(2, maskedStyled.spanStyles.size)
     }
+
+    @Test
+    fun repository_shortCircuitsModelCascadeOnAppCheckErrorAndSurfacesNotice() = runBlocking {
+        var invocationCount = 0
+        val repo = GeminiFinancialAdvisorRepository(
+            streamDataSource = GeminiStreamDataSource { _, _, _ ->
+                invocationCount++
+                flow { throw IllegalStateException("HTTP 401 Firebase App Check token is invalid.") }
+            },
+            cacheStore = InMemoryAdvisorCacheStore(),
+            models = listOf("model-1", "model-2", "model-3", "model-4"),
+        )
+        val result = repo.observeAnalysis(
+            snapshot = sampleSnapshot(),
+            lens = GeminiAnalysisLens.CASHFLOW_HEALTH,
+        ).toList().single() as GeminiStreamEvent.Completed
+
+        assertEquals(1, invocationCount)
+        assertEquals(GeminiAnalysisSource.LOCAL_DIAGNOSTIC, result.source)
+        assertTrue(result.notice.orEmpty().contains("App Check"))
+        assertEquals(3, result.text.split("\n\n").size)
+        assertFalse(result.text.contains('\u2014'))
+        assertFalse(result.text.contains('\u2013'))
+    }
 }

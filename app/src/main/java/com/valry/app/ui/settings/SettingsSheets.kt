@@ -1213,6 +1213,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.8.1",
+        title = "Integrasi Firebase App Check (Play Integrity) untuk Deep Gemini Analysis",
+        notes = listOf(
+            "Menghubungkan Firebase App Check Play Integrity (build rilis) dan Debug provider (build debug) di ValryApp agar permintaan ke Firebase AI Logic terverifikasi otomatis.",
+            "Menambahkan dukungan token single-use jika Replay Protection diaktifkan di Firebase Console serta pesan panduan App Check saat verifikasi proyek sedang diproses.",
+            "Mempercepat fallback lokal pada kondisi offline atau App Check belum aktif tanpa mengulang seluruh daftar model cadangan.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.8.0",
         title = "Smart Insight Lokal & Deep Gemini Analysis Gratis via Firebase AI Logic",
         notes = listOf(

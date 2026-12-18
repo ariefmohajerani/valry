@@ -14,3 +14,4 @@
     *** Companion;
 }
 -dontwarn com.google.firebase.ai.**
+-dontwarn com.google.firebase.appcheck.**

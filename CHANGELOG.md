@@ -2,6 +2,12 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.8.1] - 2026-12-18
+
+### Fixed
+- **Firebase App Check Play Integrity Integration (`ValryApp`, `ValryAppCheckInitializer`, `GeminiFinancialAdvisorRepository`)**: Integrated `firebase-appcheck` + `firebase-appcheck-playintegrity` (release) and `firebase-appcheck-debug` (debug) so Firebase AI Logic requests carry valid App Check tokens (`X-Firebase-AppCheck`), satisfying Firebase's mandatory App Check enforcement.
+- **Replay Protection & Fast Project-Error Fallback (`GeminiFinancialAdvisorRepository`, `SmartInsightAndAdvisorTest`)**: Automatically retries with `useLimitedUseAppCheckTokens = true` if App Check Replay Protection rejects session tokens, short-circuits the 4-model cascade on fatal project/App Check/offline errors after the first failure, and surfaces an explicit bilingual Firebase App Check status notice alongside `LocalDeepAdvisorFallback`.
+
 ## [v1.8.0] - 2026-12-18
 
 ### Added

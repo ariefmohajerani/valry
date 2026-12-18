@@ -66,7 +66,7 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 | **Language** | Kotlin `2.4.21` (JVM `17`) |
 | **UI and Motion** | Jetpack Compose (BOM `2026.12.00`), Material 3 Expressive `1.5.0`, `graphics-shapes 1.0.1`, Haze Glass `2.2.0` |
 | **Architecture** | Unidirectional Data Flow, `ViewModel` + `StateFlow` (`SharingStarted.Eagerly`), Compose `HorizontalPager` |
-| **Persistence & AI** | Room `2.8.5` (Schema v3 + `MIGRATION_1_2` / `MIGRATION_2_3`), Firebase BoM `35.3.0` (`firebase-auth`, `firebase-firestore`, `firebase-ai`), Credential Manager `1.6.0` |
+| **Persistence & AI** | Room `2.8.5` (Schema v3 + `MIGRATION_1_2` / `MIGRATION_2_3`), Firebase BoM `35.3.0` (`firebase-auth`, `firebase-firestore`, `firebase-ai`, `firebase-appcheck-playintegrity`), Credential Manager `1.6.0` |
 | **Dependency Injection** | Hilt `2.61` + KSP `2.3.15` |
 | **Build System** | AGP `9.5.3`, Gradle `9.9.3`, `minSdk = 26`, `compileSdk = 37` (`minor = 2`) |
 | **Testing** | JUnit 4, `kotlinx-coroutines-test` |
@@ -77,8 +77,8 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Me > Periksa Pembaruan** (available in `v1.4.2+`).
-2. Download **`valry-v1.8.0.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
-3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.x`, `v1.7.x`, and `v1.8.0`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
+2. Download **`valry-v1.8.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.x`, and `v1.8.x`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 
 ### Option 2: Build from Source

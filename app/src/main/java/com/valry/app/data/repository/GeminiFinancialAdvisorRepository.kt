@@ -143,20 +143,79 @@ private class FirebaseAiStreamDataSource : GeminiStreamDataSource {
         modelName: String,
         systemInstruction: String,
         userPrompt: String,
-    ): Flow<String> {
-        val model = Firebase.ai(backend = GenerativeBackend.googleAI())
-            .generativeModel(
+    ): Flow<String> = flow {
+        var emittedAny = false
+        try {
+            streamWithModel(
                 modelName = modelName,
-                generationConfig = generationConfig {
-                    maxOutputTokens = 768
-                },
-                systemInstruction = content {
-                    text(systemInstruction)
-                },
-            )
+                systemInstruction = systemInstruction,
+                userPrompt = userPrompt,
+                useLimitedUseAppCheckTokens = false,
+            ).collect { chunk ->
+                if (chunk.isNotEmpty()) {
+                    emittedAny = true
+                    emit(chunk)
+                }
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Throwable) {
+            if (emittedAny || !isReplayProtectionError(error)) {
+                throw error
+            }
+            streamWithModel(
+                modelName = modelName,
+                systemInstruction = systemInstruction,
+                userPrompt = userPrompt,
+                useLimitedUseAppCheckTokens = true,
+            ).collect { chunk ->
+                if (chunk.isNotEmpty()) {
+                    emit(chunk)
+                }
+            }
+        }
+    }
+
+    private fun streamWithModel(
+        modelName: String,
+        systemInstruction: String,
+        userPrompt: String,
+        useLimitedUseAppCheckTokens: Boolean,
+    ): Flow<String> {
+        val model = Firebase.ai(
+            backend = GenerativeBackend.googleAI(),
+            useLimitedUseAppCheckTokens = useLimitedUseAppCheckTokens,
+        ).generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                maxOutputTokens = 768
+            },
+            systemInstruction = content {
+                text(systemInstruction)
+            },
+        )
         return model.generateContentStream(userPrompt)
             .mapNotNull { chunk -> chunk.text }
     }
+
+    private fun isReplayProtectionError(error: Throwable): Boolean {
+        val msg = error.message.orEmpty().lowercase()
+        return msg.contains("limited-use") ||
+            msg.contains("limited use") ||
+            msg.contains("replay")
+    }
+}
+
+internal fun isProjectOrOfflineFatalError(error: Throwable): Boolean {
+    if (error is UnknownHostException || error is IOException) {
+        return true
+    }
+    val msg = error.message.orEmpty().lowercase()
+    return msg.contains("app check") ||
+        msg.contains("appcheck") ||
+        msg.contains("api key not valid") ||
+        msg.contains("api_key_service_blocked") ||
+        msg.contains("unable to resolve host")
 }
 
 @Singleton
@@ -266,6 +325,9 @@ class GeminiFinancialAdvisorRepository internal constructor(
                 throw cancel
             } catch (error: Throwable) {
                 lastError = error
+                if (isProjectOrOfflineFatalError(error)) {
+                    break
+                }
             }
 
             if (succeeded) {
@@ -295,6 +357,9 @@ class GeminiFinancialAdvisorRepository internal constructor(
         error: Throwable?,
     ): String {
         val message = error?.message.orEmpty().lowercase()
+        val isAppCheckError = message.contains("app check") ||
+            message.contains("appcheck") ||
+            message.contains("attestation")
         val isQuotaError = message.contains("429") ||
             message.contains("quota") ||
             message.contains("resource_exhausted") ||
@@ -305,6 +370,10 @@ class GeminiFinancialAdvisorRepository internal constructor(
             message.contains("network")
 
         return when {
+            isAppCheckError -> snapshot.language.pick(
+                "Verifikasi Firebase App Check belum aktif atau masih diproses Google (5-15 menit), menampilkan diagnosis lokal terverifikasi.",
+                "Firebase App Check verification is not active or still propagating (5-15 min), showing Valry's verified local diagnosis.",
+            )
             isQuotaError -> snapshot.language.pick(
                 "Kuota gratis Cloud Gemini sedang penuh sementara, menampilkan diagnosis lokal terverifikasi.",
                 "Free Cloud Gemini quota is temporarily full, showing Valry's verified local diagnosis.",
