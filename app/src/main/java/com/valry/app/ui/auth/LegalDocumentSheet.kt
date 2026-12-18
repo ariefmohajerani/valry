@@ -85,7 +85,7 @@ fun LegalDocumentSheet(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = tr("Terakhir diperbarui: 17 Desember 2026", "Last updated: December 17, 2026"),
+                    text = tr("Terakhir diperbarui: 18 Desember 2026", "Last updated: December 18, 2026"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -140,15 +140,15 @@ private fun termsSections(lang: ValryLanguage): List<LegalSection> {
         listOf(
             LegalSection(
                 heading = "1. Acceptance and Purpose",
-                body = "Valry is a personal financial ledger built to record daily income, expenses, wallet balances, categories, budgets, bills, and saving goals. By signing in or creating an account with Gmail, you agree to use the app responsibly for personal bookkeeping.",
+                body = "Valry is a personal financial ledger built to record daily income, expenses, wallet balances, categories, budgets, bills, and saving goals. By using Guest Mode or signing in with Gmail, you agree to use the app responsibly for personal bookkeeping.",
             ),
             LegalSection(
-                heading = "2. Account Eligibility and Gmail Login",
-                body = "Access to cloud-synced Valry accounts currently requires a valid personal Gmail address (@gmail.com). Accounts must complete registration through Sign Up before using Login with Google. You are responsible for safeguarding access to your Google account and device.",
+                heading = "2. Guest Mode and Google Account Sync",
+                body = "You may explore Valry in Guest Mode without creating a cloud account. Guest Mode records stay locally on your current device and will not carry over if you switch phones, reset the device, or uninstall the app. Connecting a valid personal Gmail address (@gmail.com) lets you back up and optionally migrate existing local Guest records to Cloud Firestore.",
             ),
             LegalSection(
                 heading = "3. Offline Recording and Cloud Synchronization",
-                body = "Changes you record without an internet connection are cached locally in encrypted app storage (Room SQLite) and uploaded automatically to your private Cloud Firestore space once connectivity returns. Valry is provided as a personal tracking tool and is not licensed financial, tax, or investment advice.",
+                body = "Changes you record without an internet connection are cached locally in app storage (Room SQLite) and uploaded automatically to your private Cloud Firestore space once signed in and online. Valry is provided as a personal tracking tool and is not licensed financial, tax, or investment advice.",
             ),
             LegalSection(
                 heading = "4. Ownership and Portability",
@@ -159,15 +159,15 @@ private fun termsSections(lang: ValryLanguage): List<LegalSection> {
         listOf(
             LegalSection(
                 heading = "1. Persetujuan dan Tujuan Penggunaan",
-                body = "Valry adalah aplikasi pencatat keuangan pribadi untuk mencatat pemasukan, pengeluaran harian, saldo dompet, kategori, anggaran, tagihan, dan tujuan tabungan. Dengan mendaftar atau masuk menggunakan akun Gmail, kamu menyetujui penggunaan aplikasi untuk pencatatan keuangan pribadi secara wajar.",
+                body = "Valry adalah aplikasi pencatat keuangan pribadi untuk mencatat pemasukan, pengeluaran harian, saldo dompet, kategori, anggaran, tagihan, dan tujuan tabungan. Dengan memakai Mode Tamu atau masuk menggunakan akun Gmail, kamu menyetujui penggunaan aplikasi untuk pencatatan keuangan pribadi secara wajar.",
             ),
             LegalSection(
-                heading = "2. Ketentuan Akun Gmail",
-                body = "Pembuatan akun dan masuk ke sinkronisasi cloud Valry saat ini wajib menggunakan akun Gmail aktif (@gmail.com). Email harus didaftarkan melalui halaman Daftar (Sign Up) terlebih dahulu sebelum digunakan pada tombol Masuk dengan Google.",
+                heading = "2. Mode Tamu dan Akun Gmail",
+                body = "Kamu dapat mencoba Valry lewat Mode Tamu tanpa mendaftar akun cloud terlebih dahulu. Data Mode Tamu hanya disimpan di HP saat ini dan tidak akan terbawa jika pindah perangkat, reset HP, atau menghapus aplikasi. Saat siap, menghubungkan akun Gmail aktif (@gmail.com) memungkinkan pencadangan serta opsi membawa catatan Mode Tamu ke Cloud Firestore.",
             ),
             LegalSection(
                 heading = "3. Mode Offline dan Sinkronisasi Cloud",
-                body = "Setiap transaksi, dompet, kategori, dan perencanaan yang dibuat saat internet mati disimpan lebih dulu di database lokal perangkat (Room SQLite), lalu disinkronkan otomatis ke ruang Cloud Firestore pribadimu begitu internet kembali tersedia. Valry adalah alat bantu catat mandiri dan bukan saran investasi atau pajak profesional.",
+                body = "Setiap transaksi, dompet, kategori, dan perencanaan yang dibuat saat internet mati disimpan lebih dulu di database lokal perangkat (Room SQLite), lalu disinkronkan otomatis ke ruang Cloud Firestore pribadimu begitu akun terhubung dan internet kembali tersedia. Valry adalah alat bantu catat mandiri dan bukan saran investasi atau pajak profesional.",
             ),
             LegalSection(
                 heading = "4. Kepemilikan Data dan Ekspor",
@@ -182,11 +182,11 @@ private fun privacySections(lang: ValryLanguage): List<LegalSection> {
         listOf(
             LegalSection(
                 heading = "1. Data Collected",
-                body = "When you sign in with Google, Valry stores your Firebase UID, Gmail address, profile display name, Google profile photo URL, and the financial ledger items you choose to create (categories, wallets, transactions, budgets, bills, and goals).",
+                body = "In Guest Mode, Valry does not send your ledger or personal identity to any cloud server; records remain strictly on your device. When you sign in with Google, Valry stores your Firebase UID, Gmail address, profile display name, Google profile photo URL, and your chosen ledger items.",
             ),
             LegalSection(
                 heading = "2. How Your Data Is Stored",
-                body = "Financial records are stored locally on your phone in Room SQLite for instant offline access and synced to Cloud Firestore under your unique account path (/users/{uid}). Strict Firestore rules restrict read and write access solely to your authenticated UID.",
+                body = "Financial records are stored locally on your phone in Room SQLite for instant offline access and synced to Cloud Firestore under your unique account path (/users/{uid}) only after you connect Google. Strict Firestore rules restrict read and write access solely to your authenticated UID.",
             ),
             LegalSection(
                 heading = "3. Zero Ads and Zero Analytics Trackers",
@@ -194,22 +194,22 @@ private fun privacySections(lang: ValryLanguage): List<LegalSection> {
             ),
             LegalSection(
                 heading = "4. External Network Connections",
-                body = "Internet connections are used only for Google Sign-In via Firebase Authentication, syncing your ledger with Cloud Firestore, loading your cached Google profile image, and checking optional app updates on GitHub Releases.",
+                body = "Internet connections are used only for Google Sign-In via Firebase Authentication, syncing your ledger with Cloud Firestore, optional Deep Gemini Analysis requests, loading your cached Google profile image, and checking optional app updates on GitHub Releases.",
             ),
             LegalSection(
                 heading = "5. Your Control",
-                body = "You can hide balances visually using Privacy Mode, customize your display nickname at any time, export your ledger to CSV, or sign out in Tab Me to wipe locally cached records from the device.",
+                body = "You can hide balances visually using Privacy Mode, customize your display nickname at any time, choose whether to carry over Guest data when connecting Google, export your ledger to CSV, or sign out in Tab Me.",
             ),
         )
     } else {
         listOf(
             LegalSection(
                 heading = "1. Data yang Dikumpulkan",
-                body = "Saat masuk dengan Google, Valry menyimpan Firebase UID, alamat Gmail, nama panggilan profil, URL foto profil Google, serta catatan keuangan yang kamu input sendiri (kategori, dompet, transaksi, anggaran, tagihan, dan tujuan tabungan).",
+                body = "Dalam Mode Tamu, Valry tidak mengirim identitas maupun catatan keuanganmu ke server cloud; seluruh data tersimpan lokal di HP. Saat masuk dengan Google, Valry menyimpan Firebase UID, alamat Gmail, nama panggilan profil, URL foto profil Google, serta catatan keuangan yang kamu input.",
             ),
             LegalSection(
                 heading = "2. Penyimpanan Lokal dan Cloud Firestore",
-                body = "Data catatan tersimpan di penyimpanan lokal Room SQLite agar aplikasi tetap lancar saat offline dan disinkronkan ke Cloud Firestore pada jalur akun pribadimu (/users/{uid}). Aturan keamanan Firestore membatasi akses baca dan tulis hanya untuk UID milikmu.",
+                body = "Data catatan tersimpan di penyimpanan lokal Room SQLite agar aplikasi tetap lancar saat offline dan hanya disinkronkan ke Cloud Firestore (/users/{uid}) setelah kamu menghubungkan akun Google. Aturan keamanan Firestore membatasi akses baca dan tulis hanya untuk UID milikmu.",
             ),
             LegalSection(
                 heading = "3. Bebas Iklan dan Pelacak",
@@ -217,11 +217,11 @@ private fun privacySections(lang: ValryLanguage): List<LegalSection> {
             ),
             LegalSection(
                 heading = "4. Penggunaan Koneksi Internet",
-                body = "Akses internet hanya dipakai untuk autentikasi Google melalui Firebase Auth, sinkronisasi data ke Cloud Firestore, memuat foto profil Gmail ke cache lokal, serta memeriksa pembaruan aplikasi di GitHub Releases saat kamu memintanya.",
+                body = "Akses internet hanya dipakai untuk autentikasi Google melalui Firebase Auth, sinkronisasi data ke Cloud Firestore, analisis opsional Deep Gemini Analysis, memuat foto profil Gmail ke cache lokal, serta memeriksa pembaruan aplikasi di GitHub Releases saat kamu memintanya.",
             ),
             LegalSection(
                 heading = "5. Kontrol Penuh di Tanganmu",
-                body = "Kamu dapat menyembunyikan nominal layar lewat tombol mata privasi, mengganti nama panggilan kapan saja, mengekspor data ke CSV, atau keluar akun di Tab Me untuk menghapus salinan cache lokal di HP.",
+                body = "Kamu dapat menyembunyikan nominal layar lewat tombol mata privasi, mengganti nama panggilan kapan saja, memilih membawa atau membersihkan data Tamu saat login Google, mengekspor data ke CSV, atau keluar akun di Tab Me.",
             ),
         )
     }

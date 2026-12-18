@@ -1,11 +1,6 @@
 package com.valry.app.ui.auth
 
 import android.animation.ValueAnimator
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -15,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,9 +36,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,24 +54,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -93,13 +78,9 @@ import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryPreferencesController
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.i18n.ValryLanguage
-import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
-import com.valry.app.data.remote.GooglePickerOutcome
-import com.valry.app.data.remote.GoogleSignInHelper
-import com.valry.app.data.repository.AuthError
+import com.valry.app.data.remote.GuestDataMigrationChoice
 import com.valry.app.data.repository.AuthMode
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -110,11 +91,8 @@ fun ValryAuthScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.authUiState.collectAsStateWithLifecycle()
+    val guestDataSummary by viewModel.guestDataSummary.collectAsStateWithLifecycle()
     val lang = ValryThemeTokens.language
-    val valryColors = ValryThemeTokens.colors
-    val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
-    val scope = rememberCoroutineScope()
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
     var activeLegalDoc by remember { mutableStateOf<LegalDocumentType?>(null) }
@@ -126,49 +104,36 @@ fun ValryAuthScreen(
     val termsLinkBounds = remember { BoundsHolder() }
     val privacyLinkBounds = remember { BoundsHolder() }
 
-    val legacyGoogleLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult(),
-    ) { activityResult ->
-        when (val outcome = GoogleSignInHelper.parseLegacySignInResult(activityResult.data)) {
-            is GooglePickerOutcome.Success -> {
-                viewModel.submitGoogleCredential(outcome.credential, preferencesController)
-            }
-            is GooglePickerOutcome.Cancelled -> viewModel.onGoogleSignInCancelled()
-            is GooglePickerOutcome.Failed -> viewModel.onGoogleSignInFailed(outcome.message)
-            GooglePickerOutcome.NeedsLegacyIntent -> viewModel.onGoogleSignInFailed(
-                lang.pick("Akun Google tidak merespons.", "Google account picker returned no credential."),
-            )
-        }
+    var showGuestIntroSheet by remember { mutableStateOf(false) }
+    var showGoogleUpgradeSheet by remember { mutableStateOf(false) }
+    var pendingMigrationChoice by remember {
+        mutableStateOf(GuestDataMigrationChoice.CARRY_OVER_LOCAL_DATA)
     }
+    var pendingGoogleMode by remember { mutableStateOf(AuthMode.LOGIN) }
+    val googleButtonBounds = remember { BoundsHolder() }
+    val guestButtonBounds = remember { BoundsHolder() }
 
-    fun launchGooglePicker() {
-        val hostActivity = activity
-        if (hostActivity == null) {
-            viewModel.onGoogleSignInFailed(lang.pick("Activity tidak tersedia", "Activity unavailable"))
-            return
-        }
-        if (uiState.isLoading) return
-        viewModel.setBusy(true)
-        scope.launch {
-            when (val outcome = GoogleSignInHelper.requestGoogleIdTokenViaCredentialManager(hostActivity)) {
-                is GooglePickerOutcome.Success -> {
-                    viewModel.submitGoogleCredential(outcome.credential, preferencesController)
-                }
-                GooglePickerOutcome.NeedsLegacyIntent -> {
-                    val intent = runCatching { GoogleSignInHelper.buildLegacySignInIntent(hostActivity) }.getOrNull()
-                    if (intent != null) {
-                        legacyGoogleLauncher.launch(intent)
-                    } else {
-                        viewModel.onGoogleSignInFailed(
-                            lang.pick("Gagal membuka pemilih akun Google.", "Failed to open Google account chooser."),
-                        )
-                    }
-                }
-                GooglePickerOutcome.Cancelled -> viewModel.onGoogleSignInCancelled()
-                is GooglePickerOutcome.Failed -> viewModel.onGoogleSignInFailed(outcome.message)
-            }
-        }
-    }
+    val triggerGooglePicker = rememberGooglePickerTrigger(
+        isBusy = uiState.isLoading,
+        onSetBusy = viewModel::setBusy,
+        onCredentialSuccess = { credential ->
+            viewModel.submitGoogleCredential(
+                credential = credential,
+                preferencesController = preferencesController,
+                modeOverride = if (showGoogleUpgradeSheet) pendingGoogleMode else uiState.mode,
+                migrationChoice = if (guestDataSummary.hasAnyUserData) {
+                    pendingMigrationChoice
+                } else {
+                    GuestDataMigrationChoice.USE_CLOUD_OR_START_CLEAN
+                },
+                onSuccess = { showGoogleUpgradeSheet = false },
+            )
+        },
+        onCancelled = viewModel::onGoogleSignInCancelled,
+        onFailed = viewModel::onGoogleSignInFailed,
+    )
+
+    val hasExistingLocalGuestData = canContinueLocalOffline || guestDataSummary.hasAnyUserData
 
     Box(
         modifier = modifier
@@ -255,7 +220,7 @@ fun ValryAuthScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 28.dp),
+                            .padding(vertical = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Surface(
@@ -327,7 +292,7 @@ fun ValryAuthScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         AnimatedVisibility(
-                            visible = uiState.error != null,
+                            visible = uiState.error != null && !showGoogleUpgradeSheet,
                             enter = if (animationsEnabled) {
                                 fadeIn(MotionSpecs.TabEffectsSpring) + expandVertically()
                             } else {
@@ -341,96 +306,33 @@ fun ValryAuthScreen(
                         ) {
                             val err = uiState.error
                             if (err != null) {
-                                val isNetwork = err is AuthError.NetworkUnavailable
-                                val cardBg = if (isNetwork) {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                } else {
-                                    valryColors.negativeContainer
-                                }
-                                val cardFg = if (isNetwork) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    valryColors.negative
-                                }
-                                val errorMessage = when (err) {
-                                    is AuthError.UnregisteredEmail -> tr(
-                                        "Email ${err.email} belum terdaftar dan belum tersedia. Harap Sign Up terlebih dahulu.",
-                                        "Email ${err.email} is not registered yet. Please Sign Up first.",
-                                    )
-                                    is AuthError.NonGmailAccount -> tr(
-                                        "Email ${err.email} bukan akun Gmail. Saat ini Valry mewajibkan akun @gmail.com.",
-                                        "${err.email} is not a Gmail address. Valry currently requires a @gmail.com account.",
-                                    )
-                                    AuthError.NetworkUnavailable -> tr(
-                                        "Internet diperlukan untuk verifikasi akun Google. Periksa koneksi lalu coba lagi.",
-                                        "Internet connection is required for Google account verification. Please try again.",
-                                    )
-                                    AuthError.PermissionDeniedRulesMissing -> tr(
-                                        "Akses Firestore ditolak. Pastikan firestore.rules sudah dipublish di Firebase Console.",
-                                        "Firestore access denied. Please publish firestore.rules in Firebase Console.",
-                                    )
-                                    is AuthError.Generic -> err.message
-                                }
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 4.dp)
-                                        .semantics { liveRegion = LiveRegionMode.Polite },
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = cardBg,
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            verticalAlignment = Alignment.Top,
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isNetwork) Icons.Rounded.WifiOff else Icons.Rounded.ErrorOutline,
-                                                contentDescription = null,
-                                                tint = cardFg,
-                                                modifier = Modifier
-                                                    .padding(top = 2.dp)
-                                                    .size(18.dp),
-                                            )
-                                            Text(
-                                                text = errorMessage,
-                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                                color = cardFg,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                        }
-                                        if (err is AuthError.UnregisteredEmail && uiState.mode == AuthMode.LOGIN) {
-                                            OutlinedButton(
-                                                onClick = { viewModel.switchMode(AuthMode.SIGN_UP) },
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(min = 44.dp),
-                                                shape = RoundedCornerShape(14.dp),
-                                                border = BorderStroke(1.dp, valryColors.negative.copy(alpha = 0.55f)),
-                                                colors = ButtonDefaults.outlinedButtonColors(
-                                                    contentColor = valryColors.negative,
-                                                ),
-                                            ) {
-                                                Text(
-                                                    text = tr("Daftar Sekarang", "Switch to Sign Up"),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                                AuthErrorBanner(
+                                    error = err,
+                                    activeMode = uiState.mode,
+                                    onSwitchToSignUp = { viewModel.switchMode(AuthMode.SIGN_UP) },
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                )
                             }
                         }
 
                         Button(
-                            onClick = ::launchGooglePicker,
+                            onClick = {
+                                if (guestDataSummary.hasAnyUserData) {
+                                    viewModel.clearError()
+                                    pendingGoogleMode = uiState.mode
+                                    showGoogleUpgradeSheet = true
+                                } else {
+                                    pendingMigrationChoice = GuestDataMigrationChoice.USE_CLOUD_OR_START_CLEAN
+                                    triggerGooglePicker()
+                                }
+                            },
                             enabled = !uiState.isLoading,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 56.dp),
+                                .heightIn(min = 56.dp)
+                                .onGloballyPositioned { coords ->
+                                    googleButtonBounds.rect = coords.boundsInRoot()
+                                },
                             shape = RoundedCornerShape(28.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
@@ -440,7 +342,7 @@ fun ValryAuthScreen(
                             ),
                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                         ) {
-                            if (uiState.isLoading) {
+                            if (uiState.isLoading && !showGoogleUpgradeSheet) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
@@ -450,6 +352,8 @@ fun ValryAuthScreen(
                                 Text(
                                     text = tr("Menghubungkan akun Google...", "Connecting Google account..."),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             } else {
                                 Surface(
@@ -469,29 +373,55 @@ fun ValryAuthScreen(
                                 Text(
                                     text = ctaLabel,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }
 
-                        if (canContinueLocalOffline) {
-                            TextButton(
-                                onClick = { viewModel.continueLocalOffline() },
-                                enabled = !uiState.isLoading,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 44.dp),
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                            ) {
-                                Text(
-                                    text = tr(
-                                        "Lanjutkan pakai catatan lokal (Offline)",
-                                        "Continue with local ledger (Offline)",
-                                    ),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            }
+                        OutlinedButton(
+                            onClick = {
+                                if (hasExistingLocalGuestData) {
+                                    viewModel.continueLocalOffline()
+                                } else {
+                                    viewModel.clearError()
+                                    showGuestIntroSheet = true
+                                }
+                            },
+                            enabled = !uiState.isLoading,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 50.dp)
+                                .onGloballyPositioned { coords ->
+                                    guestButtonBounds.rect = coords.boundsInRoot()
+                                },
+                            shape = RoundedCornerShape(25.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PhoneAndroid,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = if (hasExistingLocalGuestData) {
+                                    tr("Lanjutkan Mode Tamu", "Continue in Guest Mode")
+                                } else {
+                                    tr("Masuk sebagai Tamu", "Continue as Guest")
+                                },
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
 
                         Row(
@@ -593,6 +523,60 @@ fun ValryAuthScreen(
         }
 
         FluidMorphSheet(
+            visible = showGuestIntroSheet,
+            originBoundsInRoot = guestButtonBounds.rect,
+            originContainerColor = MaterialTheme.colorScheme.surface,
+            sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            originCornerRadius = 25.dp,
+            onDismissRequest = {
+                if (!uiState.isLoading) {
+                    showGuestIntroSheet = false
+                }
+            },
+        ) {
+            GuestModeIntroSheet(
+                currentNickname = preferencesController.preferences.displayName,
+                isLoading = uiState.isLoading,
+                onConfirmStartGuest = { nickname ->
+                    viewModel.startGuestSession(nickname, preferencesController)
+                    showGuestIntroSheet = false
+                },
+                onCancel = { showGuestIntroSheet = false },
+            )
+        }
+
+        FluidMorphSheet(
+            visible = showGoogleUpgradeSheet,
+            originBoundsInRoot = googleButtonBounds.rect,
+            originContainerColor = MaterialTheme.colorScheme.primary,
+            sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            originCornerRadius = 28.dp,
+            onDismissRequest = {
+                if (!uiState.isLoading) {
+                    showGoogleUpgradeSheet = false
+                }
+            },
+        ) {
+            GuestGoogleUpgradeSheet(
+                summary = guestDataSummary,
+                selectedMode = pendingGoogleMode,
+                allowModeSwitch = true,
+                isLoading = uiState.isLoading,
+                error = uiState.error,
+                onModeChange = { nextMode ->
+                    pendingGoogleMode = nextMode
+                    viewModel.switchMode(nextMode)
+                },
+                onConnectGoogle = { effectiveMode, choice ->
+                    pendingGoogleMode = effectiveMode
+                    pendingMigrationChoice = choice
+                    triggerGooglePicker()
+                },
+                onCancel = { showGoogleUpgradeSheet = false },
+            )
+        }
+
+        FluidMorphSheet(
             visible = activeLegalDoc != null,
             originBoundsInRoot = legalOriginBounds,
             originContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -609,62 +593,3 @@ fun ValryAuthScreen(
     }
 }
 
-@Composable
-private fun GoogleMarkGlyph(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val strokePx = size.minDimension * 0.22f
-        val inset = strokePx / 2f
-        val arcSize = Size(size.width - strokePx, size.height - strokePx)
-        val topLeft = Offset(inset, inset)
-
-        drawArc(
-            color = Color(0xFFEA4335),
-            startAngle = -140f,
-            sweepAngle = 100f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokePx, cap = StrokeCap.Butt),
-        )
-        drawArc(
-            color = Color(0xFFFBBC05),
-            startAngle = 140f,
-            sweepAngle = 80f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokePx, cap = StrokeCap.Butt),
-        )
-        drawArc(
-            color = Color(0xFF34A853),
-            startAngle = 45f,
-            sweepAngle = 95f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokePx, cap = StrokeCap.Butt),
-        )
-        drawArc(
-            color = Color(0xFF4285F4),
-            startAngle = -4f,
-            sweepAngle = 52f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokePx, cap = StrokeCap.Butt),
-        )
-        drawLine(
-            color = Color(0xFF4285F4),
-            start = Offset(size.width * 0.52f, size.height * 0.50f),
-            end = Offset(size.width * 0.94f, size.height * 0.50f),
-            strokeWidth = strokePx,
-            cap = StrokeCap.Butt,
-        )
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}

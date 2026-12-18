@@ -28,6 +28,9 @@ interface PlanningDao {
     suspend fun getBudgetById(id: Long): BudgetEntity?
 
     @Query("SELECT * FROM budgets ORDER BY id ASC")
+    fun observeAllBudgets(): Flow<List<BudgetEntity>>
+
+    @Query("SELECT * FROM budgets ORDER BY id ASC")
     suspend fun getAllBudgetsSnapshot(): List<BudgetEntity>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -71,6 +74,9 @@ interface PlanningDao {
     @Transaction
     @Query("SELECT * FROM planned_bills WHERE dueEpochDay BETWEEN :startEpochDay AND :endEpochDay ORDER BY isPaid ASC, dueEpochDay ASC, id ASC")
     fun observeBillsInRange(startEpochDay: Long, endEpochDay: Long): Flow<List<PlannedBillWithCategory>>
+
+    @Query("SELECT * FROM planned_bills ORDER BY id ASC")
+    fun observeAllBills(): Flow<List<PlannedBillEntity>>
 
     @Query("SELECT * FROM planned_bills ORDER BY id ASC")
     suspend fun getAllBillsSnapshot(): List<PlannedBillEntity>

@@ -2,6 +2,17 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.0] - 2026-12-18
+
+### Added
+- **Guest Mode Entry & Local-Only Disclaimer (`ValryAuthScreen`, `GuestAuthSheets`, `AuthRepository`, `SettingsScreen`)**: Added a clean **Masuk sebagai Tamu** (`Continue as Guest`) option directly on the welcome/auth screen opening `GuestModeIntroSheet` via `FluidMorphSheet`:
+  - Explains clearly before starting that Guest Mode stores records locally on the current phone only (`valryColors.warningContainer` disclaimer banner with `PhonelinkErase`) and will not automatically carry over when switching phones, resetting, or uninstalling prior to linking Google.
+  - Displays a persistent local-only status & reminder card inside **Tab `Me`** alongside a primary **Hubungkan Akun Google** (`Connect Google Account`) CTA and a clean **Ke Halaman Login** row.
+- **Smooth Guest-to-Google Account Upgrade & Data Carry-Over (`GuestCloudMergePlanner`, `CloudSyncManager`, `GuestGoogleUpgradeSheet`, `AuthRepository`, `AuthViewModel`)**:
+  - When connecting a Google account (either directly inside **Tab `Me`** or from `ValryAuthScreen`) while local Guest records exist, presents `GuestGoogleUpgradeSheet` with real local counts (`transactions`, `wallets`, `categories`, `planning items`), Sign Up / Log In mode switch, and an explicit choice between **Bawa Data Lokal ke Database** (`CARRY_OVER_LOCAL_DATA`) or **Mulai Bersih Tanpa Data Tamu** (`USE_CLOUD_OR_START_CLEAN`).
+  - Handles both first-time Gmail Sign Up (seeds cloud profile, preserves Guest custom nickname, skips redundant onboarding overwrite) and existing registered Google accounts (safely reconciles seed wallets additively, deduplicates monthly `(yearMonth, categoryId)` budgets, unarchives wallets referenced by Guest transactions, and queues all Guest records in FK-safe outbox order).
+- **Legal Transparency & Unit Coverage (`LegalDocumentSheet`, `SyncAndAuthLogicTest`)**: Updated `Terms of Use` and `Privacy Policy` for Guest Mode local storage and Cloud migration control, plus unit tests covering `GuestCloudMergePlanner` local summarization, nickname resolution, and cloud merge planning.
+
 ## [v1.8.3] - 2026-12-18
 
 ### Fixed

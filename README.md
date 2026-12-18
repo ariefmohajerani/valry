@@ -8,10 +8,11 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
 
 ## Features
 
-- **Gmail-Only Firebase Auth & 4-Step Onboarding (`ValryAuthScreen`, `ValryOnboardingScreen`)**
-  - Clean minimalist Login and Sign Up experience showcasing centered Valry branding, restricted to Gmail (`@gmail.com` / `@googlemail.com`) via Android Credential Manager with Google Play Services fallback.
-  - Strict login verification checks Cloud Firestore `users/{uid}` on the server before permitting access, showing a localized prompt to sign up first if the Gmail address has not registered yet.
-  - First-time Gmail sign-up flows through a 4-step introduction covering nickname confirmation & language, live Theme / Material You / interactive Haze `2.2.0` `LiquidGlassDockPreviewCard` presets, optional opening wallet balances + `Sembunyikan Saldo Saat Buka`, and optional monthly budget setup.
+- **Guest Mode Trial & Gmail Firebase Auth (`ValryAuthScreen`, `GuestAuthSheets`, `ValryOnboardingScreen`)**
+  - Clean minimalist welcome screen offering Gmail Sign In / Sign Up alongside **Masuk sebagai Tamu** (`GuestModeIntroSheet`), letting new users try every Valry feature immediately with an upfront disclaimer that Guest data stays locally on the current device and will not transfer when changing phones or uninstalling.
+  - Smooth **Guest -> Google Cloud Upgrade (`GuestGoogleUpgradeSheet`)** inside **Tab `Me`** or `ValryAuthScreen`: when connecting a Gmail account while local Guest data exists, users choose whether to **Bawa Data Lokal ke Database** (merges safely into new or existing Firestore accounts) or **Mulai Bersih Tanpa Data Tamu** (`CARRY_OVER_LOCAL_DATA` vs `USE_CLOUD_OR_START_CLEAN`).
+  - Strict login verification checks Cloud Firestore `users/{uid}` on the server before permitting login access, showing a localized prompt to sign up first if the Gmail address has not registered yet.
+  - First-time Gmail sign-up (without Guest carry-over) flows through a 4-step introduction covering nickname confirmation & language, live Theme / Material You / interactive Haze `2.2.0` `LiquidGlassDockPreviewCard` presets, optional opening wallet balances + `Sembunyikan Saldo Saat Buka`, and optional monthly budget setup.
   - Automatically syncs Gmail profile photo into `HomeScreen`, Tab `Me`, onboarding, and profile editing with an offline-cached `UserProfileAvatar`, defaulting display names to the Gmail first nickname (editable anytime in `Me`).
 
 - **Merged Beranda, Smart Insight & Deep Gemini Analysis (`HomeScreen`, `SmartInsightEngine`, `GeminiFinancialAdvisorRepository`)**
@@ -78,7 +79,7 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Me > Periksa Pembaruan** (available in `v1.4.2+`).
-2. Download **`valry-v1.8.3.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+2. Download **`valry-v1.9.0.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
 3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.x`, and `v1.8.x`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 

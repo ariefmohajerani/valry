@@ -604,10 +604,17 @@ fun ProfileEditorSheet(
         }
 
         Text(
-            text = tr(
-                "Nama tampilan dipakai untuk sapaan di Beranda dan profil Tab Me. Foto diambil otomatis dari akun Google kamu.",
-                "Display name is used for your Home greeting and Tab Me profile. Your photo updates automatically from your Google account.",
-            ),
+            text = if (email.isBlank()) {
+                tr(
+                    "Nama panggilan ini dipakai untuk sapaan Beranda dan Tab Me di perangkat ini. Setelah menghubungkan akun Google, foto profil Gmail akan ikut disinkronkan.",
+                    "This display name is used for your Home greeting and Tab Me on this phone. Your Gmail profile photo syncs automatically once you connect Google.",
+                )
+            } else {
+                tr(
+                    "Nama tampilan dipakai untuk sapaan di Beranda dan profil Tab Me. Foto diambil otomatis dari akun Google kamu.",
+                    "Display name is used for your Home greeting and Tab Me profile. Your photo updates automatically from your Google account.",
+                )
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1212,6 +1219,16 @@ private data class ReleaseLogEntry(
 )
 
 private val releaseHistory = listOf(
+    ReleaseLogEntry(
+        version = "v1.9.0",
+        title = "Mode Tamu (Guest Login) & Migrasi Data ke Akun Google",
+        notes = listOf(
+            "Menambahkan tombol Masuk sebagai Tamu di halaman login beserta lembar pengenalan dan disclaimer penyimpanan lokal agar pengguna baru bisa langsung mencoba seluruh fitur tanpa login Gmail terlebih dahulu.",
+            "Menambahkan banner pengingat di Tab Me bahwa catatan Mode Tamu tersimpan lokal di HP saja dan tidak otomatis ikut terbawa bila berganti perangkat atau menghapus aplikasi sebelum menghubungkan akun Google.",
+            "Menghadirkan alur Hubungkan Akun Google (langsung dari Tab Me atau halaman login) dengan pilihan Bawa Data Lokal ke Database Cloud Firestore atau Mulai Bersih, lengkap dengan penggabungan aman dompet, kategori, transaksi, dan anggaran.",
+            "Memperbarui Ketentuan Penggunaan dan Kebijakan Privasi agar transparan mengenai penyimpanan lokal Mode Tamu serta hak kontrol migrasi saat naik ke akun Google.",
+        ),
+    ),
     ReleaseLogEntry(
         version = "v1.8.3",
         title = "Perbaikan Tampilan Tombol Transfer & Aksi Dompet",

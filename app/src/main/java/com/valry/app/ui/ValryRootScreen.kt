@@ -84,6 +84,8 @@ import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.reminder.DailyReminderScheduler
 import com.valry.app.core.util.DateRangeHelper
+import com.valry.app.data.remote.GuestDataMigrationChoice
+import com.valry.app.data.repository.AuthMode
 import com.valry.app.data.repository.AuthStage
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlannedBill
@@ -96,8 +98,10 @@ import com.valry.app.domain.model.WalletSummary
 import com.valry.app.domain.transaction.TransactionPeriodFilter
 import com.valry.app.domain.transaction.TransactionSortOrder
 import com.valry.app.ui.auth.AuthViewModel
+import com.valry.app.ui.auth.GuestGoogleUpgradeSheet
 import com.valry.app.ui.auth.LegalDocumentSheet
 import com.valry.app.ui.auth.LegalDocumentType
+import com.valry.app.ui.auth.rememberGooglePickerTrigger
 import com.valry.app.ui.category.CategoryEditorSheet
 import com.valry.app.ui.category.CategoryManageScreen
 import com.valry.app.ui.category.CategoryViewModel
@@ -228,6 +232,7 @@ private enum class SettingsModalSheet {
     TERMS_OF_USE,
     PRIVACY_POLICY,
     SIGN_OUT_CONFIRM,
+    GUEST_GOOGLE_UPGRADE,
 }
 
 @Composable
@@ -265,6 +270,8 @@ fun ValryRootScreen(
     val meSnapshot by settingsViewModel.meSnapshotState.collectAsStateWithLifecycle()
     val isClearingTransactions by settingsViewModel.isClearingTransactions.collectAsStateWithLifecycle()
     val authStage by settingsViewModel.authStage.collectAsStateWithLifecycle()
+    val authUiState by authViewModel.authUiState.collectAsStateWithLifecycle()
+    val guestDataSummary by authViewModel.guestDataSummary.collectAsStateWithLifecycle()
 
     val tabs = ValryTab.entries
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
@@ -553,10 +560,48 @@ fun ValryRootScreen(
         planningSheetRequest = request
     }
 
+    var guestUpgradeAuthMode by remember { mutableStateOf(AuthMode.SIGN_UP) }
+    var guestUpgradeChoice by remember { mutableStateOf(GuestDataMigrationChoice.CARRY_OVER_LOCAL_DATA) }
+
+    val triggerGuestUpgradePicker = rememberGooglePickerTrigger(
+        isBusy = authUiState.isLoading,
+        onSetBusy = authViewModel::setBusy,
+        onCredentialSuccess = { credential ->
+            authViewModel.submitGoogleCredential(
+                credential = credential,
+                preferencesController = preferencesController,
+                modeOverride = guestUpgradeAuthMode,
+                migrationChoice = guestUpgradeChoice,
+                onSuccess = { result ->
+                    activeSettingsModal = null
+                    showInfoSnackbar(
+                        if (result.carriedOverGuestData) {
+                            lang.pick(
+                                "Akun Google terhubung dan data Tamu siap disinkronkan",
+                                "Google account linked and Guest data queued for Cloud sync",
+                            )
+                        } else {
+                            lang.pick(
+                                "Akun Google berhasil terhubung",
+                                "Google account connected",
+                            )
+                        },
+                    )
+                },
+            )
+        },
+        onCancelled = authViewModel::onGoogleSignInCancelled,
+        onFailed = authViewModel::onGoogleSignInFailed,
+    )
+
     fun openSettingsSheet(mode: SettingsModalSheet, originBounds: Rect?) {
         secondaryOriginBounds = originBounds
-        secondaryOriginColor = rowOriginColor
-        secondaryOriginCorner = 24.dp
+        secondaryOriginColor = if (mode == SettingsModalSheet.GUEST_GOOGLE_UPGRADE) primaryCtaColor else rowOriginColor
+        secondaryOriginCorner = if (mode == SettingsModalSheet.GUEST_GOOGLE_UPGRADE) 16.dp else 24.dp
+        if (mode == SettingsModalSheet.GUEST_GOOGLE_UPGRADE) {
+            authViewModel.clearError()
+            guestUpgradeAuthMode = AuthMode.SIGN_UP
+        }
         activeSettingsModal = mode
     }
 
@@ -808,7 +853,10 @@ fun ValryRootScreen(
                         onOpenTermsOfUse = { bounds -> openSettingsSheet(SettingsModalSheet.TERMS_OF_USE, bounds) },
                         onOpenPrivacyPolicy = { bounds -> openSettingsSheet(SettingsModalSheet.PRIVACY_POLICY, bounds) },
                         onRequestSignOut = { bounds -> openSettingsSheet(SettingsModalSheet.SIGN_OUT_CONFIRM, bounds) },
-                        onConnectGmailFromGuest = { authViewModel.openAuthFromGuestMode() },
+                        onConnectGmailFromGuest = { bounds ->
+                            openSettingsSheet(SettingsModalSheet.GUEST_GOOGLE_UPGRADE, bounds)
+                        },
+                        onReturnToAuthScreen = { authViewModel.openAuthFromGuestMode() },
                         onShowMessage = ::showInfoSnackbar,
                         modifier = pageModifier,
                     )
@@ -1525,7 +1573,7 @@ fun ValryRootScreen(
             sheetContainerColor = sheetSurfaceColor,
             originCornerRadius = secondaryOriginCorner,
             onDismissRequest = {
-                if (!isClearingTransactions) {
+                if (!isClearingTransactions && !authUiState.isLoading) {
                     activeSettingsModal = null
                 }
             },
@@ -1645,6 +1693,27 @@ fun ValryRootScreen(
                         authViewModel.signOut(context.findHostActivity(), preferencesController)
                     },
                     onCancel = { activeSettingsModal = null },
+                )
+                SettingsModalSheet.GUEST_GOOGLE_UPGRADE -> GuestGoogleUpgradeSheet(
+                    summary = guestDataSummary,
+                    selectedMode = guestUpgradeAuthMode,
+                    allowModeSwitch = true,
+                    isLoading = authUiState.isLoading,
+                    error = authUiState.error,
+                    onModeChange = { nextMode ->
+                        guestUpgradeAuthMode = nextMode
+                        authViewModel.clearError()
+                    },
+                    onConnectGoogle = { effectiveMode, choice ->
+                        guestUpgradeAuthMode = effectiveMode
+                        guestUpgradeChoice = choice
+                        triggerGuestUpgradePicker()
+                    },
+                    onCancel = {
+                        if (!authUiState.isLoading) {
+                            activeSettingsModal = null
+                        }
+                    },
                 )
                 null -> Unit
             }

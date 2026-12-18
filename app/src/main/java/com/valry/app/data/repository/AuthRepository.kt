@@ -14,6 +14,9 @@ import com.valry.app.core.util.awaitTask
 import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.remote.CloudSyncManager
 import com.valry.app.data.remote.GoogleSignInCredentialResult
+import com.valry.app.data.remote.GuestCloudMergePlanner
+import com.valry.app.data.remote.GuestDataMigrationChoice
+import com.valry.app.data.remote.GuestLocalDataSummary
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -21,8 +24,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -69,6 +74,7 @@ sealed interface AuthOperationResult {
     data class Success(
         val profile: AuthenticatedUserProfile,
         val enteredOnboarding: Boolean,
+        val carriedOverGuestData: Boolean = false,
     ) : AuthOperationResult
 
     data class Failure(val error: AuthError) : AuthOperationResult
@@ -80,7 +86,7 @@ class AuthRepository @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
     private val cloudSyncManager: CloudSyncManager,
-    private val transactionDao: TransactionDao,
+    @Suppress("UNUSED_PARAMETER") private val transactionDao: TransactionDao,
 ) {
     private val exceptionHandler = CoroutineExceptionHandler { _, _ -> }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + exceptionHandler)
@@ -92,13 +98,20 @@ class AuthRepository @Inject constructor(
     private val _authStage = MutableStateFlow<AuthStage>(loadInitialStage())
     val authStage: StateFlow<AuthStage> = _authStage.asStateFlow()
 
+    val guestLocalDataSummary: StateFlow<GuestLocalDataSummary> =
+        cloudSyncManager.observeGuestLocalDataSummary().stateIn(
+            scope = scope,
+            started = SharingStarted.Eagerly,
+            initialValue = GuestLocalDataSummary(),
+        )
+
     init {
         scope.launch {
             try {
                 val current = _authStage.value
                 if (current is AuthStage.Unauthenticated) {
-                    val hasLocalTx = transactionDao.countAll() > 0
-                    if (hasLocalTx) {
+                    val hasLocalData = cloudSyncManager.getGuestLocalDataSummarySnapshot().hasAnyUserData
+                    if (hasLocalData) {
                         _authStage.value = AuthStage.Unauthenticated(canContinueLocalOffline = true)
                     }
                 } else if (current is AuthStage.Authenticated && current.profile != null) {
@@ -196,12 +209,16 @@ class AuthRepository @Inject constructor(
     suspend fun authenticateWithGoogle(
         credential: GoogleSignInCredentialResult,
         mode: AuthMode,
+        migrationChoice: GuestDataMigrationChoice = GuestDataMigrationChoice.CARRY_OVER_LOCAL_DATA,
+        currentLocalDisplayName: String = "",
     ): AuthOperationResult {
         val credEmail = credential.email
         if (credEmail != null && !GreetingHelper.isValidGmailAddress(credEmail)) {
             return AuthOperationResult.Failure(AuthError.NonGmailAccount(credEmail))
         }
 
+        val wasInGuestMode = (_authStage.value as? AuthStage.Authenticated)?.isLocalOfflineGuest == true ||
+            sessionPrefs.getBoolean(KEY_LOCAL_GUEST_MODE, false)
         val previousLinkedUid = sessionPrefs.getString(KEY_LAST_LINKED_UID, null)
 
         val authResult = try {
@@ -235,26 +252,46 @@ class AuthRepository @Inject constructor(
         }
 
         if (mode == AuthMode.LOGIN && !remoteDoc.exists()) {
-            // Do not leave an orphan Firebase Auth user behind on rejected login.
+            // Do not leave an orphan Firebase Auth user behind on rejected login, and keep local Guest session intact.
             runCatching { user.delete().awaitTask() }
             firebaseAuth.signOut()
-            clearSessionPrefs(preserveLastLinkedUid = true)
+            clearSessionPrefs(
+                preserveLastLinkedUid = true,
+                preserveLocalGuestMode = wasInGuestMode,
+            )
             return AuthOperationResult.Failure(AuthError.UnregisteredEmail(resolvedEmail))
         }
+
+        val localSummary = cloudSyncManager.getGuestLocalDataSummarySnapshot()
+        val carryOverLocal = localSummary.hasAnyUserData &&
+            migrationChoice == GuestDataMigrationChoice.CARRY_OVER_LOCAL_DATA
+        val discardLocalBeforeSync = (!carryOverLocal && localSummary.hasAnyUserData) ||
+            (!carryOverLocal && previousLinkedUid != null && previousLinkedUid != user.uid)
 
         val now = System.currentTimeMillis()
         val profile: AuthenticatedUserProfile
         val enteredOnboarding: Boolean
+        val shouldEnqueueLocalSnapshot: Boolean
+        val shouldMergeWithExistingCloud: Boolean
 
         if (!remoteDoc.exists()) {
-            // First-time Sign Up: initialize cloud user profile and start Onboarding.
+            val resolvedName = if (carryOverLocal) {
+                GuestCloudMergePlanner.resolveUpgradedDisplayName(
+                    currentLocalDisplayName = currentLocalDisplayName,
+                    cloudDisplayName = null,
+                    googleDefaultNickname = defaultNickname,
+                )
+            } else {
+                defaultNickname
+            }
+            val skipOnboardingBecauseCarriedOver = carryOverLocal && wasInGuestMode
             val userPayload = mapOf(
                 "uid" to user.uid,
                 "email" to resolvedEmail,
-                "displayName" to defaultNickname,
+                "displayName" to resolvedName,
                 "googleFullName" to fullName.orEmpty(),
                 "photoUrl" to photoUrl,
-                "onboardingCompleted" to false,
+                "onboardingCompleted" to skipOnboardingBecauseCarriedOver,
                 "registeredAtMillis" to now,
                 "lastLoginAtMillis" to now,
                 "updatedAtMillis" to now,
@@ -266,34 +303,54 @@ class AuthRepository @Inject constructor(
                 return AuthOperationResult.Failure(mapThrowableToAuthError(t))
             }
 
+            if (discardLocalBeforeSync) {
+                cloudSyncManager.resetLocalLedgerToSeeds()
+            }
+
             profile = AuthenticatedUserProfile(
                 uid = user.uid,
                 email = resolvedEmail,
-                displayName = defaultNickname,
+                displayName = resolvedName,
                 googleDefaultNickname = defaultNickname,
                 photoUrl = photoUrl,
-                onboardingCompleted = false,
+                onboardingCompleted = skipOnboardingBecauseCarriedOver,
             )
-            enteredOnboarding = true
+            enteredOnboarding = !skipOnboardingBecauseCarriedOver
+            shouldEnqueueLocalSnapshot = carryOverLocal
+            shouldMergeWithExistingCloud = false
         } else {
             val cloudDisplayName = remoteDoc.getString("displayName").orEmpty().trim()
             val onboardingDone = remoteDoc.getBoolean("onboardingCompleted") ?: true
-            val resolvedName = cloudDisplayName.ifBlank { defaultNickname }
+            val resolvedName = if (carryOverLocal) {
+                GuestCloudMergePlanner.resolveUpgradedDisplayName(
+                    currentLocalDisplayName = currentLocalDisplayName,
+                    cloudDisplayName = cloudDisplayName,
+                    googleDefaultNickname = defaultNickname,
+                )
+            } else {
+                cloudDisplayName.ifBlank { defaultNickname }
+            }
+
+            val metadataUpdate = mutableMapOf<String, Any>(
+                "uid" to user.uid,
+                "email" to resolvedEmail,
+                "googleFullName" to fullName.orEmpty(),
+                "photoUrl" to photoUrl,
+                "lastLoginAtMillis" to now,
+                "updatedAtMillis" to now,
+            )
+            if (cloudDisplayName.isBlank() && resolvedName.isNotBlank()) {
+                metadataUpdate["displayName"] = resolvedName
+            }
 
             try {
-                userDocRef.set(
-                    mapOf(
-                        "uid" to user.uid,
-                        "email" to resolvedEmail,
-                        "googleFullName" to fullName.orEmpty(),
-                        "photoUrl" to photoUrl,
-                        "lastLoginAtMillis" to now,
-                        "updatedAtMillis" to now,
-                    ),
-                    SetOptions.merge(),
-                ).awaitTask()
+                userDocRef.set(metadataUpdate, SetOptions.merge()).awaitTask()
             } catch (_: Throwable) {
                 // Non-fatal metadata refresh failure; proceed with verified cloud profile.
+            }
+
+            if (discardLocalBeforeSync) {
+                cloudSyncManager.resetLocalLedgerToSeeds()
             }
 
             profile = AuthenticatedUserProfile(
@@ -305,13 +362,15 @@ class AuthRepository @Inject constructor(
                 onboardingCompleted = onboardingDone,
             )
             enteredOnboarding = !onboardingDone
+            shouldEnqueueLocalSnapshot = false
+            shouldMergeWithExistingCloud = carryOverLocal
         }
 
-        val shouldLinkExistingLocal = previousLinkedUid == null || previousLinkedUid == user.uid
         persistSessionProfile(profile, isRegistered = true)
         cloudSyncManager.startForUser(
             uid = user.uid,
-            enqueueExistingLocalIfFirstLink = shouldLinkExistingLocal,
+            enqueueExistingLocalIfFirstLink = shouldEnqueueLocalSnapshot,
+            mergeLocalGuestIntoExistingCloud = shouldMergeWithExistingCloud,
         )
 
         _authStage.value = if (enteredOnboarding) {
@@ -323,6 +382,7 @@ class AuthRepository @Inject constructor(
         return AuthOperationResult.Success(
             profile = profile,
             enteredOnboarding = enteredOnboarding,
+            carriedOverGuestData = carryOverLocal,
         )
     }
 
@@ -365,21 +425,26 @@ class AuthRepository @Inject constructor(
         cloudSyncManager.queueProfileSync(displayName = cleaned, onboardingCompleted = true)
     }
 
-    suspend fun continueOfflineAsLocalGuest() {
+    suspend fun startOrContinueLocalGuest() {
+        cloudSyncManager.ensureDefaultSeedsExist()
         sessionPrefs.edit { putBoolean(KEY_LOCAL_GUEST_MODE, true) }
         _authStage.value = AuthStage.Authenticated(profile = null, isLocalOfflineGuest = true)
     }
 
+    suspend fun continueOfflineAsLocalGuest() {
+        startOrContinueLocalGuest()
+    }
+
     suspend fun openAuthScreenFromGuestMode() {
         sessionPrefs.edit { putBoolean(KEY_LOCAL_GUEST_MODE, false) }
-        val hasLocalTx = transactionDao.countAll() > 0
-        _authStage.value = AuthStage.Unauthenticated(canContinueLocalOffline = hasLocalTx)
+        val hasLocalData = cloudSyncManager.getGuestLocalDataSummarySnapshot().hasAnyUserData
+        _authStage.value = AuthStage.Unauthenticated(canContinueLocalOffline = hasLocalData)
     }
 
     suspend fun signOut() {
         cloudSyncManager.stopAndClearForSignOut()
         firebaseAuth.signOut()
-        clearSessionPrefs(preserveLastLinkedUid = false)
+        clearSessionPrefs(preserveLastLinkedUid = false, preserveLocalGuestMode = false)
         _authStage.value = AuthStage.Unauthenticated(canContinueLocalOffline = false)
     }
 
@@ -400,12 +465,18 @@ class AuthRepository @Inject constructor(
         }
     }
 
-    private fun clearSessionPrefs(preserveLastLinkedUid: Boolean) {
+    private fun clearSessionPrefs(
+        preserveLastLinkedUid: Boolean,
+        preserveLocalGuestMode: Boolean = false,
+    ) {
         val lastUid = sessionPrefs.getString(KEY_LAST_LINKED_UID, null)
         sessionPrefs.edit {
             clear()
             if (preserveLastLinkedUid && lastUid != null) {
                 putString(KEY_LAST_LINKED_UID, lastUid)
+            }
+            if (preserveLocalGuestMode) {
+                putBoolean(KEY_LOCAL_GUEST_MODE, true)
             }
         }
     }

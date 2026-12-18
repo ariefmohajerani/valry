@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PhonelinkErase
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -127,7 +128,8 @@ fun SettingsScreen(
     onOpenTermsOfUse: (Rect?) -> Unit,
     onOpenPrivacyPolicy: (Rect?) -> Unit,
     onRequestSignOut: (Rect?) -> Unit,
-    onConnectGmailFromGuest: () -> Unit,
+    onConnectGmailFromGuest: (Rect?) -> Unit,
+    onReturnToAuthScreen: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -173,6 +175,7 @@ fun SettingsScreen(
     }
 
     val profileBounds = remember { BoundsHolder() }
+    val connectGoogleBounds = remember { BoundsHolder() }
     val reminderBounds = remember { BoundsHolder() }
     val themeBounds = remember { BoundsHolder() }
     val glassBounds = remember { BoundsHolder() }
@@ -190,7 +193,11 @@ fun SettingsScreen(
     val effectiveEmail = authProfile?.email?.ifBlank { prefs.accountEmail } ?: prefs.accountEmail
     val effectivePhotoUrl = authProfile?.photoUrl?.ifBlank { prefs.photoUrl } ?: prefs.photoUrl
     val effectiveDisplayName = prefs.displayName.ifBlank {
-        authProfile?.displayName ?: tr("Pengguna Valry", "Valry User")
+        authProfile?.displayName ?: if (isLocalGuest || effectiveEmail.isBlank()) {
+            tr("Tamu Valry", "Valry Guest")
+        } else {
+            tr("Pengguna Valry", "Valry User")
+        }
     }
 
     LazyColumn(
@@ -254,10 +261,10 @@ fun SettingsScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = if (effectiveEmail.isNotBlank()) {
+                                text = if (effectiveEmail.isNotBlank() && !isLocalGuest) {
                                     effectiveEmail
                                 } else {
-                                    tr("Mode Lokal · Belum terhubung ke Gmail", "Local Mode · Not linked to Gmail")
+                                    tr("Mode Tamu · Tersimpan lokal di HP ini", "Guest Mode · Saved on this phone only")
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -280,16 +287,61 @@ fun SettingsScreen(
                     }
 
                     if (isLocalGuest || effectiveEmail.isBlank()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = valryColors.warningContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PhonelinkErase,
+                                    contentDescription = null,
+                                    tint = valryColors.warning,
+                                    modifier = Modifier
+                                        .padding(top = 1.dp)
+                                        .size(18.dp),
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = tr(
+                                            "Penyimpanan lokal di perangkat ini",
+                                            "Local storage on this phone only",
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = valryColors.warning,
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "Jika pindah HP atau menghapus app sebelum login Google, data Mode Tamu tidak akan terbawa. Hubungkan Google kapan saja dan pilih bawa data yang ada ke Cloud.",
+                                            "Switching phones or uninstalling before connecting Google will not carry Guest records over. Link Google anytime and choose to carry your existing data to Cloud.",
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+
                         Button(
-                            onClick = onConnectGmailFromGuest,
+                            onClick = { onConnectGmailFromGuest(connectGoogleBounds.rect) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp),
+                                .heightIn(min = 48.dp)
+                                .onGloballyPositioned { connectGoogleBounds.rect = it.boundsInRoot() },
                             shape = RoundedCornerShape(16.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         ) {
                             Text(
-                                text = tr("Masuk atau Daftar dengan Gmail", "Sign In or Sign Up with Gmail"),
+                                text = tr("Hubungkan Akun Google", "Connect Google Account"),
                                 style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     } else {
@@ -753,7 +805,7 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SettingsSectionHeader(tr("Tentang & legal", "About & legal"))
                 val hasAccount = !isLocalGuest && effectiveEmail.isNotBlank()
-                val totalRows = if (hasAccount) 5 else 4
+                val totalRows = 5
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val (updateSubtitle, updateBadge) = when (val state = updateState) {
                         AppUpdateUiState.Idle -> tr(
@@ -854,6 +906,16 @@ fun SettingsScreen(
                             iconTint = valryColors.negative,
                             onClick = { onRequestSignOut(signOutBounds.rect) },
                             modifier = Modifier.onGloballyPositioned { signOutBounds.rect = it.boundsInRoot() },
+                        )
+                    } else {
+                        SettingsActionRow(
+                            icon = Icons.AutoMirrored.Rounded.Logout,
+                            title = tr("Ke Halaman Login", "Back to Sign-In Screen"),
+                            subtitle = tr("Kembali ke layar awal tanpa menghapus catatan lokal", "Return to sign-in screen while keeping local data"),
+                            containerShape = groupedItemShape(4, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                            iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            onClick = onReturnToAuthScreen,
                         )
                     }
                 }

@@ -39,6 +39,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -203,9 +204,57 @@ class CloudSyncManager @Inject constructor(
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
+    fun observeGuestLocalDataSummary(): Flow<GuestLocalDataSummary> = combine(
+        categoryDao.observeAllCategories(),
+        walletDao.observeAllWallets(),
+        transactionDao.observeAllTransactions(),
+        combine(
+            planningDao.observeAllBudgets(),
+            planningDao.observeAllBills(),
+            planningDao.observeSavingGoals(),
+        ) { budgets, bills, goals -> Triple(budgets, bills, goals) },
+    ) { categories, wallets, transactions, (budgets, bills, goals) ->
+        GuestCloudMergePlanner.summarizeLocalData(
+            categories = categories,
+            wallets = wallets,
+            transactions = transactions.map { it.transaction },
+            budgets = budgets,
+            bills = bills,
+            goals = goals,
+        )
+    }
+
+    suspend fun getGuestLocalDataSummarySnapshot(): GuestLocalDataSummary =
+        syncMutex.withLock {
+            GuestCloudMergePlanner.summarizeLocalData(
+                categories = categoryDao.getAllSnapshot(),
+                wallets = walletDao.getAllSnapshot(),
+                transactions = transactionDao.getAllEntitiesSnapshot(),
+                budgets = planningDao.getAllBudgetsSnapshot(),
+                bills = planningDao.getAllBillsSnapshot(),
+                goals = planningDao.getAllSavingGoalsSnapshot(),
+            )
+        }
+
+    suspend fun ensureDefaultSeedsExist() {
+        syncMutex.withLock {
+            ensureSeedsLocked()
+        }
+    }
+
+    suspend fun resetLocalLedgerToSeeds() {
+        syncMutex.withLock {
+            detachListenersLocked()
+            activeUid.value = null
+            lastError.value = null
+            clearAndSeedDatabaseLocked()
+        }
+    }
+
     fun startForUser(
         uid: String,
         enqueueExistingLocalIfFirstLink: Boolean,
+        mergeLocalGuestIntoExistingCloud: Boolean = false,
     ) {
         if (activeUid.value == uid && listenerRegistrations.isNotEmpty()) {
             triggerManualSync()
@@ -215,14 +264,10 @@ class CloudSyncManager @Inject constructor(
             syncMutex.withLock {
                 detachListenersLocked()
                 activeUid.value = uid
-                if (categoryDao.countAll() == 0) {
-                    categoryDao.insertAll(DefaultCategories.initialSeeds)
-                }
-                if (walletDao.countAll() == 0) {
-                    walletDao.insertAll(DefaultWallets.initialSeeds)
-                }
-                if (enqueueExistingLocalIfFirstLink) {
-                    enqueueLocalSnapshotLocked()
+                ensureSeedsLocked()
+                when {
+                    mergeLocalGuestIntoExistingCloud -> mergeLocalGuestIntoExistingCloudLocked(uid)
+                    enqueueExistingLocalIfFirstLink -> enqueueLocalSnapshotLocked()
                 }
             }
             try {
@@ -257,19 +302,117 @@ class CloudSyncManager @Inject constructor(
             detachListenersLocked()
             activeUid.value = null
             lastError.value = null
-            database.withTransaction {
-                pendingSyncDao.clearAll()
-                planningDao.deleteAllBills()
-                planningDao.deleteAllBudgets()
-                planningDao.deleteAllSavingGoals()
-                transactionDao.deleteAll()
-                walletDao.deleteAll()
-                categoryDao.deleteAll()
-            }
+            clearAndSeedDatabaseLocked()
+        }
+    }
+
+    private suspend fun ensureSeedsLocked() {
+        if (categoryDao.countAll() == 0) {
             categoryDao.insertAll(DefaultCategories.initialSeeds)
+        }
+        if (walletDao.countAll() == 0) {
             walletDao.insertAll(DefaultWallets.initialSeeds)
-            syncPrefs.edit { clear() }
-            lastSyncedAtMillis.value = null
+        }
+    }
+
+    private suspend fun clearAndSeedDatabaseLocked() {
+        database.withTransaction {
+            pendingSyncDao.clearAll()
+            planningDao.deleteAllBills()
+            planningDao.deleteAllBudgets()
+            planningDao.deleteAllSavingGoals()
+            transactionDao.deleteAll()
+            walletDao.deleteAll()
+            categoryDao.deleteAll()
+        }
+        categoryDao.insertAll(DefaultCategories.initialSeeds)
+        walletDao.insertAll(DefaultWallets.initialSeeds)
+        syncPrefs.edit { clear() }
+        lastSyncedAtMillis.value = null
+    }
+
+    private suspend fun mergeLocalGuestIntoExistingCloudLocked(uid: String) {
+        val now = System.currentTimeMillis()
+        val localCategories = categoryDao.getAllSnapshot()
+        val localWallets = walletDao.getAllSnapshot()
+        val localTransactions = transactionDao.getAllEntitiesSnapshot()
+        val localBudgets = planningDao.getAllBudgetsSnapshot()
+        val localBills = planningDao.getAllBillsSnapshot()
+        val localGoals = planningDao.getAllSavingGoalsSnapshot()
+
+        val mergePlan = try {
+            val userRef = firestore.collection(COL_USERS).document(uid)
+            val remoteCats = userRef.collection(COL_CATEGORIES).get().awaitTask().documents
+                .mapNotNull { it.toCategoryEntityOrNull() }
+            val remoteWals = userRef.collection(COL_WALLETS).get().awaitTask().documents
+                .mapNotNull { it.toWalletEntityOrNull() }
+            val remoteTxs = userRef.collection(COL_TRANSACTIONS).get().awaitTask().documents
+                .mapNotNull { it.toTransactionEntityOrNull() }
+            val remoteBuds = userRef.collection(COL_BUDGETS).get().awaitTask().documents
+                .mapNotNull { it.toBudgetEntityOrNull() }
+            val remoteBills = userRef.collection(COL_BILLS).get().awaitTask().documents
+                .mapNotNull { it.toPlannedBillEntityOrNull() }
+            val remoteGoals = userRef.collection(COL_GOALS).get().awaitTask().documents
+                .mapNotNull { it.toSavingGoalEntityOrNull() }
+
+            GuestCloudMergePlanner.buildGuestToExistingCloudMergePlan(
+                localCategories = localCategories,
+                localWallets = localWallets,
+                localTransactions = localTransactions,
+                localBudgets = localBudgets,
+                localBills = localBills,
+                localGoals = localGoals,
+                remoteCategories = remoteCats,
+                remoteWallets = remoteWals,
+                remoteTransactions = remoteTxs,
+                remoteBudgets = remoteBuds,
+                remoteBills = remoteBills,
+                remoteGoals = remoteGoals,
+                nowMillis = now,
+            )
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            val fallbackOps = GuestCloudMergePlanner.buildFallbackOutboxOps(
+                localCategories = localCategories,
+                localWallets = localWallets,
+                localTransactions = localTransactions,
+                localBudgets = localBudgets,
+                localBills = localBills,
+                localGoals = localGoals,
+                nowMillis = now,
+            )
+            if (fallbackOps.isNotEmpty()) {
+                pendingSyncDao.upsertOps(fallbackOps)
+            }
+            return
+        }
+
+        database.withTransaction {
+            mergePlan.obsoleteLocalBudgetIdsToDelete.forEach { budgetId ->
+                planningDao.deleteBudgetById(budgetId)
+            }
+            if (mergePlan.categoriesToUpsertLocally.isNotEmpty()) {
+                categoryDao.upsertAll(mergePlan.categoriesToUpsertLocally)
+            }
+            if (mergePlan.walletsToUpsertLocally.isNotEmpty()) {
+                walletDao.upsertAll(mergePlan.walletsToUpsertLocally)
+            }
+            if (mergePlan.transactionsToUpsertLocally.isNotEmpty()) {
+                transactionDao.insertAll(mergePlan.transactionsToUpsertLocally)
+            }
+            if (mergePlan.budgetsToUpsertLocally.isNotEmpty()) {
+                planningDao.upsertAllBudgets(mergePlan.budgetsToUpsertLocally)
+            }
+            if (mergePlan.billsToUpsertLocally.isNotEmpty()) {
+                planningDao.upsertAllBills(mergePlan.billsToUpsertLocally)
+            }
+            if (mergePlan.goalsToUpsertLocally.isNotEmpty()) {
+                planningDao.upsertAllSavingGoals(mergePlan.goalsToUpsertLocally)
+            }
+            if (mergePlan.outboxOps.isNotEmpty()) {
+                pendingSyncDao.upsertOps(mergePlan.outboxOps)
+            }
         }
     }
 

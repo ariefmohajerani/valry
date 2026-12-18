@@ -9,6 +9,8 @@ import com.valry.app.data.remote.CloudSyncManager
 import com.valry.app.data.remote.CloudSyncUiState
 import com.valry.app.data.remote.GoogleSignInCredentialResult
 import com.valry.app.data.remote.GoogleSignInHelper
+import com.valry.app.data.remote.GuestDataMigrationChoice
+import com.valry.app.data.remote.GuestLocalDataSummary
 import com.valry.app.data.repository.AuthError
 import com.valry.app.data.repository.AuthMode
 import com.valry.app.data.repository.AuthOperationResult
@@ -43,6 +45,7 @@ class AuthViewModel @Inject constructor(
 
     val authStage: StateFlow<AuthStage> = authRepository.authStage
     val syncUiState: StateFlow<CloudSyncUiState> = cloudSyncManager.syncUiState
+    val guestDataSummary: StateFlow<GuestLocalDataSummary> = authRepository.guestLocalDataSummary
 
     private val authMode = MutableStateFlow(AuthMode.LOGIN)
     private val isLoading = MutableStateFlow(false)
@@ -70,6 +73,10 @@ class AuthViewModel @Inject constructor(
         authError.value = null
     }
 
+    fun clearError() {
+        authError.value = null
+    }
+
     fun setBusy(busy: Boolean) {
         isLoading.value = busy
         if (busy) {
@@ -89,12 +96,23 @@ class AuthViewModel @Inject constructor(
     fun submitGoogleCredential(
         credential: GoogleSignInCredentialResult,
         preferencesController: ValryPreferencesController,
+        modeOverride: AuthMode? = null,
+        migrationChoice: GuestDataMigrationChoice = GuestDataMigrationChoice.CARRY_OVER_LOCAL_DATA,
+        onSuccess: ((AuthOperationResult.Success) -> Unit)? = null,
     ) {
-        val currentMode = authMode.value
+        val currentMode = modeOverride ?: authMode.value
+        val localDisplayName = preferencesController.preferences.displayName
         viewModelScope.launch {
             isLoading.value = true
             authError.value = null
-            when (val result = authRepository.authenticateWithGoogle(credential, currentMode)) {
+            when (
+                val result = authRepository.authenticateWithGoogle(
+                    credential = credential,
+                    mode = currentMode,
+                    migrationChoice = migrationChoice,
+                    currentLocalDisplayName = localDisplayName,
+                )
+            ) {
                 is AuthOperationResult.Success -> {
                     preferencesController.onUpdateAccountIdentity(
                         result.profile.email,
@@ -103,12 +121,31 @@ class AuthViewModel @Inject constructor(
                         result.profile.displayName,
                     )
                     isLoading.value = false
+                    onSuccess?.invoke(result)
                 }
                 is AuthOperationResult.Failure -> {
                     isLoading.value = false
                     authError.value = result.error
                 }
             }
+        }
+    }
+
+    fun startGuestSession(
+        optionalNickname: String,
+        preferencesController: ValryPreferencesController,
+    ) {
+        if (isLoading.value) return
+        viewModelScope.launch {
+            isLoading.value = true
+            authError.value = null
+            walletRepository.ensureSeeded()
+            val cleaned = optionalNickname.trim().take(40)
+            if (cleaned.isNotEmpty()) {
+                preferencesController.onUpdateDisplayName(cleaned)
+            }
+            authRepository.startOrContinueLocalGuest()
+            isLoading.value = false
         }
     }
 
@@ -158,7 +195,8 @@ class AuthViewModel @Inject constructor(
     fun continueLocalOffline() {
         viewModelScope.launch {
             authError.value = null
-            authRepository.continueOfflineAsLocalGuest()
+            walletRepository.ensureSeeded()
+            authRepository.startOrContinueLocalGuest()
         }
     }
 
