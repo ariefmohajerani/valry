@@ -8,7 +8,9 @@ import com.valry.app.domain.model.WalletSummary
 import com.valry.app.domain.wallet.BalanceRejectionReason
 import com.valry.app.domain.wallet.WalletBalanceCheck
 import com.valry.app.domain.wallet.WalletBalanceValidator
+import com.valry.app.domain.wallet.WalletCloseDecision
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -191,5 +193,62 @@ class WalletBalanceValidatorTest {
             WalletBalanceCheck.Valid,
             WalletBalanceValidator.validateInitialBalanceUpdate(legacyNegative, newInitialBalance = 100_000L),
         )
+    }
+
+    @Test
+    fun buildClosePlan_handlesTransferableZeroHistoryAndUnusedEmptyWallets() {
+        val positivePlan = WalletBalanceValidator.buildClosePlan(
+            targetSummary = cashSummary,
+            allActiveSummaries = listOf(cashSummary, bankSummary),
+        )
+        assertEquals(WalletCloseDecision.OFFER_TRANSFER_OR_ARCHIVE, positivePlan.decision)
+        assertEquals(150_000L, positivePlan.transferableBalance)
+        assertEquals(listOf(bankSummary), positivePlan.destinationWallets)
+        assertEquals(bankWallet.id, positivePlan.defaultDestinationWalletId)
+
+        val zeroWithHistorySummary = WalletSummary(
+            wallet = cashWallet.copy(initialBalance = 0L),
+            totalIncome = 100_000L,
+            totalExpense = 100_000L,
+            currentBalance = 0L,
+            transactionCount = 2,
+        )
+        val archiveHistoryPlan = WalletBalanceValidator.buildClosePlan(
+            targetSummary = zeroWithHistorySummary,
+            allActiveSummaries = listOf(zeroWithHistorySummary, bankSummary),
+        )
+        assertEquals(WalletCloseDecision.ARCHIVE_DIRECT, archiveHistoryPlan.decision)
+        assertEquals(0L, archiveHistoryPlan.transferableBalance)
+        assertNull(archiveHistoryPlan.defaultDestinationWalletId)
+
+        val legacyNegativeSummary = WalletSummary(
+            wallet = cashWallet.copy(initialBalance = 0L),
+            totalIncome = 0L,
+            totalExpense = 187_000L,
+            currentBalance = -187_000L,
+            transactionCount = 3,
+        )
+        val negativeArchivePlan = WalletBalanceValidator.buildClosePlan(
+            targetSummary = legacyNegativeSummary,
+            allActiveSummaries = listOf(legacyNegativeSummary, bankSummary),
+        )
+        assertEquals(WalletCloseDecision.ARCHIVE_DIRECT, negativeArchivePlan.decision)
+        assertEquals(0L, negativeArchivePlan.transferableBalance)
+
+        val unusedEmptyWallet = Wallet(id = 3L, name = "Dompet Baru", iconKey = "wallet", colorKey = "slate", initialBalance = 0L)
+        val unusedEmptySummary = WalletSummary(
+            wallet = unusedEmptyWallet,
+            totalIncome = 0L,
+            totalExpense = 0L,
+            currentBalance = 0L,
+            transactionCount = 0,
+        )
+        val deleteUnusedPlan = WalletBalanceValidator.buildClosePlan(
+            targetSummary = unusedEmptySummary,
+            allActiveSummaries = listOf(unusedEmptySummary, bankSummary),
+        )
+        assertEquals(WalletCloseDecision.DELETE_EMPTY_UNUSED, deleteUnusedPlan.decision)
+        assertEquals(0L, deleteUnusedPlan.transferableBalance)
+        assertNull(deleteUnusedPlan.defaultDestinationWalletId)
     }
 }

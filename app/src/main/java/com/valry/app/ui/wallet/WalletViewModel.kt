@@ -3,6 +3,10 @@ package com.valry.app.ui.wallet
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valry.app.core.i18n.ValryLanguage
+import com.valry.app.core.i18n.localizedName
+import com.valry.app.core.i18n.pick
+import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.data.repository.DeleteWalletResult
 import com.valry.app.data.repository.WalletRepository
 import com.valry.app.domain.model.Wallet
@@ -23,6 +27,7 @@ import javax.inject.Inject
 data class WalletUiState(
     val walletSummaries: List<WalletSummary> = emptyList(),
     val archivedWallets: List<Wallet> = emptyList(),
+    val archivedWalletSummaries: List<WalletSummary> = emptyList(),
     val totalBalance: Long = 0L,
     val expandedWalletId: Long? = null,
     val isLoading: Boolean = true,
@@ -43,14 +48,14 @@ class WalletViewModel @Inject constructor(
 
     val uiState: StateFlow<WalletUiState> = combine(
         walletRepository.observeWalletSummaries(),
-        walletRepository.observeAllWallets(),
+        walletRepository.observeArchivedWalletSummaries(),
         expandedWalletId,
-    ) { summaries, allWallets, expandedId ->
+    ) { summaries, archivedSummaries, expandedId ->
         val total = summaries.sumOf { it.currentBalance }
-        val archived = allWallets.filter { it.isArchived }
         WalletUiState(
             walletSummaries = summaries,
-            archivedWallets = archived,
+            archivedWallets = archivedSummaries.map { it.wallet },
+            archivedWalletSummaries = archivedSummaries,
             totalBalance = total,
             expandedWalletId = expandedId,
             isLoading = false,
@@ -122,27 +127,93 @@ class WalletViewModel @Inject constructor(
 
     fun deleteOrArchiveWallet(
         wallet: Wallet,
+        language: ValryLanguage = ValryLanguage.INDONESIAN,
+        forceArchive: Boolean = false,
+        onCompleted: () -> Unit = {},
         onMessage: (String) -> Unit,
     ) {
         viewModelScope.launch {
-            val msg = when (walletRepository.deleteOrArchiveWallet(wallet.id)) {
-                is DeleteWalletResult.Deleted -> "Dompet \"${wallet.name}\" dihapus"
-                is DeleteWalletResult.Archived -> "Dompet \"${wallet.name}\" diarsipkan agar riwayat transaksi aman"
+            val displayName = wallet.localizedName(language)
+            val msg = when (walletRepository.deleteOrArchiveWallet(wallet.id, forceArchive = forceArchive)) {
+                is DeleteWalletResult.Deleted -> language.pick(
+                    "Dompet \"$displayName\" dihapus",
+                    "Wallet \"$displayName\" deleted",
+                )
+                is DeleteWalletResult.Archived -> language.pick(
+                    "Dompet \"$displayName\" diarsipkan agar riwayat transaksi aman",
+                    "Wallet \"$displayName\" archived to keep transaction history safe",
+                )
             }
             if (expandedWalletId.value == wallet.id) {
                 expandedWalletId.value = null
             }
+            onCompleted()
             onMessage(msg)
+        }
+    }
+
+    fun transferAndArchiveWallet(
+        fromWallet: Wallet,
+        toWallet: Wallet,
+        amount: Long,
+        note: String,
+        epochDay: Long,
+        language: ValryLanguage,
+        hideBalance: Boolean,
+        onSuccess: () -> Unit,
+        onRejected: (WalletBalanceCheck.InsufficientBalance) -> Unit = {},
+        onMessage: (String) -> Unit,
+    ) {
+        if (amount <= 0L || fromWallet.id == toWallet.id) return
+        viewModelScope.launch {
+            val summaries = walletRepository.observeWalletSummaries().first()
+            val fromSummary = summaries.firstOrNull { it.wallet.id == fromWallet.id }
+            val check = WalletBalanceValidator.validateTransfer(
+                fromWalletSummary = fromSummary,
+                toWalletId = toWallet.id,
+                amount = amount,
+            )
+            if (check is WalletBalanceCheck.InsufficientBalance) {
+                onRejected(check)
+                return@launch
+            }
+            walletRepository.transferAndArchiveWallet(
+                fromWallet = fromWallet,
+                toWallet = toWallet,
+                amount = amount,
+                note = note,
+                epochDay = epochDay,
+            )
+            if (expandedWalletId.value == fromWallet.id) {
+                expandedWalletId.value = null
+            }
+            val amountText = if (hideBalance) "Rp \u2022\u2022\u2022\u2022\u2022\u2022" else CurrencyFormatter.formatRupiah(amount)
+            val fromName = fromWallet.localizedName(language)
+            val toName = toWallet.localizedName(language)
+            onSuccess()
+            onMessage(
+                language.pick(
+                    "Saldo $amountText dipindahkan ke $toName & dompet \"$fromName\" diarsipkan",
+                    "Moved $amountText to $toName & archived \"$fromName\"",
+                ),
+            )
         }
     }
 
     fun restoreWallet(
         wallet: Wallet,
+        language: ValryLanguage = ValryLanguage.INDONESIAN,
         onMessage: (String) -> Unit,
     ) {
         viewModelScope.launch {
             walletRepository.restoreWallet(wallet.id)
-            onMessage("Dompet \"${wallet.name}\" dipulihkan")
+            val displayName = wallet.localizedName(language)
+            onMessage(
+                language.pick(
+                    "Dompet \"$displayName\" dipulihkan",
+                    "Wallet \"$displayName\" restored",
+                ),
+            )
         }
     }
 

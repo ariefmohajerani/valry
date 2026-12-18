@@ -30,6 +30,7 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
 - **Multi-Wallet Management & Non-Negative Balance Guard (`WalletScreen`)**
   - Track cash, bank accounts, and e-wallets (`Tunai`, `Rekening Bank`, `E-Wallet`, or custom wallets) with a `"Total Saldo"` hero card, animated balance privacy toggle (`PrivacyEyeToggleButton`, `AnimatedHeroAmount`, and `PrivacyAnimatedText`) matching `Beranda`, and `WalletBalanceValidator` preventing any transaction, transfer, bill payment, or initial balance edit from dropping a wallet below `Rp 0`.
   - Streamlined `WalletEditorSheet` and `WalletTransferSheet` featuring native system numeric keyboard input (`NativeAmountInputCard`), live shortfall banners, and grouped 2-column `Warna Dompet` & `Ikon Dompet` picker cards opening dedicated `FluidMorphSheet` pickers.
+  - Interactive `WalletDeleteSheet` close workflow giving users the choice to atomically transfer remaining funds (full balance or custom amount) to another active wallet or archive directly into `Archived Wallets`, where archived cards retain icons, hidden-aware balances, and one-tap restore.
 
 - **Financial Planning (`PlanningScreen`, `PlanningSheets`)**
   - Harmonized M3 + Liquid Glass Planning workspace with directional spring transitions between **Anggaran**, **Tagihan**, and **Tujuan**, tonal month selector, and synchronized global `PrivacyEyeToggleButton` masking across all budgets, bills, and savings goals.
@@ -77,7 +78,7 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Me > Periksa Pembaruan** (available in `v1.4.2+`).
-2. Download **`valry-v1.8.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+2. Download **`valry-v1.8.2.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
 3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.x`, and `v1.8.x`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 

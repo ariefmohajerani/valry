@@ -24,6 +24,19 @@ sealed interface WalletBalanceCheck {
     ) : WalletBalanceCheck
 }
 
+enum class WalletCloseDecision {
+    OFFER_TRANSFER_OR_ARCHIVE,
+    ARCHIVE_DIRECT,
+    DELETE_EMPTY_UNUSED,
+}
+
+data class WalletClosePlan(
+    val decision: WalletCloseDecision,
+    val transferableBalance: Long,
+    val destinationWallets: List<WalletSummary>,
+    val defaultDestinationWalletId: Long?,
+)
+
 object WalletBalanceValidator {
 
     fun validateTransactionUpsert(
@@ -152,6 +165,35 @@ object WalletBalanceValidator {
             )
         } else {
             WalletBalanceCheck.Valid
+        }
+    }
+
+    fun buildClosePlan(
+        targetSummary: WalletSummary,
+        allActiveSummaries: List<WalletSummary>,
+    ): WalletClosePlan {
+        val destinations = allActiveSummaries.filter { it.wallet.id != targetSummary.wallet.id }
+        return when {
+            targetSummary.currentBalance > 0L && destinations.isNotEmpty() -> WalletClosePlan(
+                decision = WalletCloseDecision.OFFER_TRANSFER_OR_ARCHIVE,
+                transferableBalance = targetSummary.currentBalance,
+                destinationWallets = destinations,
+                defaultDestinationWalletId = destinations.first().wallet.id,
+            )
+            targetSummary.currentBalance == 0L &&
+                targetSummary.transactionCount == 0 &&
+                targetSummary.wallet.initialBalance == 0L -> WalletClosePlan(
+                decision = WalletCloseDecision.DELETE_EMPTY_UNUSED,
+                transferableBalance = 0L,
+                destinationWallets = destinations,
+                defaultDestinationWalletId = null,
+            )
+            else -> WalletClosePlan(
+                decision = WalletCloseDecision.ARCHIVE_DIRECT,
+                transferableBalance = 0L,
+                destinationWallets = destinations,
+                defaultDestinationWalletId = null,
+            )
         }
     }
 

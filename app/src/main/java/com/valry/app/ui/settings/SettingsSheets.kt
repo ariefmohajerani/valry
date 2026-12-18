@@ -1213,6 +1213,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.8.2",
+        title = "Pilihan Pindah Saldo Sebelum Hapus atau Arsip Dompet",
+        notes = listOf(
+            "Menghadirkan lembar konfirmasi interaktif saat menghapus dompet yang masih memiliki saldo aktif agar pengguna bisa memilih Pindahkan Saldo ke dompet lain terlebih dahulu atau Arsipkan Saja langsung.",
+            "Mendukung pemilihan dompet tujuan beserta pratinjau saldo setelah transfer, opsi Ubah Nominal sebagian, serta penyimpanan transaksi pindah saldo dan pengarsipan secara atomik.",
+            "Menampilkan ikon dan saldo tiap dompet pada bagian Dompet Diarsipkan serta melokalkan notifikasi hapus/arsip/pulihkan ke Bahasa Indonesia dan Inggris.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.8.1",
         title = "Integrasi Firebase App Check (Play Integrity) untuk Deep Gemini Analysis",
         notes = listOf(

@@ -2,6 +2,15 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.8.2] - 2026-12-18
+
+### Added
+- **Transfer Balance Before Closing or Archiving Wallets (`WalletDeleteSheet`, `WalletBalanceValidator`, `WalletRepository`, `WalletScreen`)**: Deleting an active wallet with remaining positive funds now opens a smooth container-transform sheet offering an explicit choice between **Pindahkan Saldo** (`Transfer Balance`) to another active wallet or **Arsipkan Saja** (`Archive Only`):
+  - Displays connected destination wallet cards with live post-transfer projected balance previews (`PrivacyAnimatedText` aware) and an optional custom transfer amount field (`NativeAmountInputCard` + `InsufficientBalanceBanner`).
+  - Executes the two transfer ledger rows, wallet archive state update, and sync outbox queue atomically inside `database.withTransaction` via `WalletRepository.transferAndArchiveWallet`.
+  - Upgrades `Archived Wallets` cards in `WalletScreen` to show each archived wallet's tinted icon badge and current balance alongside localized bilingual delete/archive/restore snackbar notifications.
+- **Unit Tests (`WalletBalanceValidatorTest`)**: Added unit tests verifying `WalletBalanceValidator.buildClosePlan` across positive transferable balances, zero-balance/negative archived wallets, and unused empty `Rp 0` wallets.
+
 ## [v1.8.1] - 2026-12-18
 
 ### Fixed

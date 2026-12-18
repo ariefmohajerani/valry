@@ -87,6 +87,7 @@ fun WalletScreen(
     onToggleHideBalance: (Boolean) -> Unit,
     onEditWallet: (Wallet, Rect?) -> Unit,
     onTransferClick: (Wallet?, Rect?) -> Unit,
+    onDeleteWalletClick: (WalletSummary, Rect?) -> Unit,
     onViewWalletTransactions: (Long) -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -388,11 +389,8 @@ fun WalletScreen(
                                 onEdit = { onEditWallet(wallet, rowBounds.rect) },
                                 onTransfer = { onTransferClick(wallet, rowBounds.rect) },
                                 onViewTransactions = { onViewWalletTransactions(wallet.id) },
-                                onDelete = {
-                                    viewModel.deleteOrArchiveWallet(
-                                        wallet = wallet,
-                                        onMessage = onShowMessage,
-                                    )
+                                onDelete = { bounds ->
+                                    onDeleteWalletClick(summary, bounds ?: rowBounds.rect)
                                 },
                             )
                         }
@@ -400,12 +398,12 @@ fun WalletScreen(
                 }
             }
 
-            if (state.archivedWallets.isNotEmpty()) {
+            if (state.archivedWalletSummaries.isNotEmpty()) {
                 item(key = "archived_wallets_header") {
                     Text(
                         text = tr(
-                            "Dompet Diarsipkan (${state.archivedWallets.size})",
-                            "Archived Wallets (${state.archivedWallets.size})",
+                            "Dompet Diarsipkan (${state.archivedWalletSummaries.size})",
+                            "Archived Wallets (${state.archivedWalletSummaries.size})",
                         ),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -414,12 +412,14 @@ fun WalletScreen(
                 }
 
                 itemsIndexed(
-                    items = state.archivedWallets,
-                    key = { _, w -> "archived_${w.id}" },
-                ) { index, archived ->
+                    items = state.archivedWalletSummaries,
+                    key = { _, summary -> "archived_${summary.wallet.id}" },
+                ) { index, archivedSummary ->
+                    val archived = archivedSummary.wallet
+                    val colorToken = CategoryCatalog.colorFor(archived.colorKey)
                     val shape = groupedItemShape(
                         index = index,
-                        count = state.archivedWallets.size,
+                        count = state.archivedWalletSummaries.size,
                         outerRadius = 22.dp,
                         innerRadius = 6.dp,
                     )
@@ -434,16 +434,42 @@ fun WalletScreen(
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = archived.localizedName(lang),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(colorToken.container(valryColors.isDark)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = CategoryCatalog.iconFor(archived.iconKey),
+                                    contentDescription = null,
+                                    tint = colorToken.accent(valryColors.isDark),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = archived.localizedName(lang),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                PrivacyAnimatedText(
+                                    visibleText = CurrencyFormatter.formatRupiah(archivedSummary.currentBalance),
+                                    hiddenText = "Rp \u2022\u2022\u2022\u2022\u2022\u2022",
+                                    isHidden = hideBalance,
+                                    style = numericType.labelMetric,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             TextButton(
                                 onClick = {
-                                    viewModel.restoreWallet(archived, onShowMessage)
+                                    viewModel.restoreWallet(archived, lang, onShowMessage)
                                 },
+                                modifier = Modifier.heightIn(min = 44.dp),
                             ) {
                                 Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -466,11 +492,12 @@ private fun WalletExpandedDetails(
     onEdit: () -> Unit,
     onTransfer: () -> Unit,
     onViewTransactions: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (Rect?) -> Unit,
 ) {
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
     val lang = ValryThemeTokens.language
+    val deleteBounds = remember { BoundsHolder() }
 
     Column(
         modifier = Modifier
@@ -573,8 +600,10 @@ private fun WalletExpandedDetails(
 
             if (canDelete) {
                 IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(44.dp),
+                    onClick = { onDelete(deleteBounds.rect) },
+                    modifier = Modifier
+                        .size(44.dp)
+                        .onGloballyPositioned { deleteBounds.rect = it.boundsInRoot() },
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,

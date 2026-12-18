@@ -1,9 +1,12 @@
 package com.valry.app.data.repository
 
+import androidx.room.withTransaction
 import com.valry.app.core.util.SyncIdGenerator
 import com.valry.app.data.local.DefaultWallets
 import com.valry.app.data.local.SyncOutboxHelper
+import com.valry.app.data.local.ValryDatabase
 import com.valry.app.data.local.dao.CategoryDao
+import com.valry.app.data.local.dao.PendingSyncDao
 import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.local.dao.WalletDao
 import com.valry.app.data.local.entity.PendingSyncEntity
@@ -31,9 +34,11 @@ sealed interface DeleteWalletResult {
 
 @Singleton
 class WalletRepository @Inject constructor(
+    private val database: ValryDatabase,
     private val walletDao: WalletDao,
     private val transactionDao: TransactionDao,
     private val categoryDao: CategoryDao,
+    private val pendingSyncDao: PendingSyncDao,
     private val categoryRepository: CategoryRepository,
     private val syncOutboxHelper: SyncOutboxHelper,
 ) {
@@ -51,6 +56,30 @@ class WalletRepository @Inject constructor(
     ) { wallets, transactions ->
         val byWallet = transactions.groupBy { it.transaction.walletId }
         wallets.map { entity ->
+            val wallet = entity.toDomain()
+            val walletTxs = byWallet[wallet.id].orEmpty()
+            val income = walletTxs
+                .filter { it.transaction.type == TransactionType.INCOME }
+                .sumOf { it.transaction.amount }
+            val expense = walletTxs
+                .filter { it.transaction.type == TransactionType.EXPENSE }
+                .sumOf { it.transaction.amount }
+            WalletSummary(
+                wallet = wallet,
+                totalIncome = income,
+                totalExpense = expense,
+                currentBalance = wallet.initialBalance + income - expense,
+                transactionCount = walletTxs.size,
+            )
+        }
+    }
+
+    fun observeArchivedWalletSummaries(): Flow<List<WalletSummary>> = combine(
+        walletDao.observeAllWallets(),
+        transactionDao.observeAllTransactions(),
+    ) { wallets, transactions ->
+        val byWallet = transactions.groupBy { it.transaction.walletId }
+        wallets.filter { it.isArchived }.map { entity ->
             val wallet = entity.toDomain()
             val walletTxs = byWallet[wallet.id].orEmpty()
             val income = walletTxs
@@ -146,9 +175,13 @@ class WalletRepository @Inject constructor(
         )
     }
 
-    suspend fun deleteOrArchiveWallet(walletId: Long): DeleteWalletResult {
+    suspend fun deleteOrArchiveWallet(
+        walletId: Long,
+        forceArchive: Boolean = false,
+    ): DeleteWalletResult {
+        val existing = walletDao.getWalletById(walletId)
         val usageCount = transactionDao.countByWalletId(walletId)
-        return if (usageCount > 0) {
+        return if (forceArchive || usageCount > 0 || (existing != null && existing.initialBalance != 0L)) {
             walletDao.setArchived(walletId, archived = true)
             syncOutboxHelper.recordUpsert(SyncEntityType.WALLET, walletId)
             DeleteWalletResult.Archived(usageCount)
@@ -234,5 +267,82 @@ class WalletRepository @Inject constructor(
                 PendingSyncEntity(SyncEntityType.TRANSACTION, inId, SyncAction.UPSERT, now + 1L),
             ),
         )
+    }
+
+    suspend fun transferAndArchiveWallet(
+        fromWallet: Wallet,
+        toWallet: Wallet,
+        amount: Long,
+        note: String,
+        epochDay: Long,
+    ) {
+        if (fromWallet.id == toWallet.id || amount <= 0L) return
+        categoryRepository.ensureSeeded()
+        val categories = categoryDao.observeActiveCategories().first()
+        val expenseCatId = categories
+            .filter { it.type == TransactionType.EXPENSE }
+            .let { list -> list.firstOrNull { it.name.equals("Lainnya", ignoreCase = true) } ?: list.firstOrNull() }
+            ?.id ?: return
+        val incomeCatId = categories
+            .filter { it.type == TransactionType.INCOME }
+            .let { list -> list.firstOrNull { it.name.equals("Lainnya", ignoreCase = true) } ?: list.lastOrNull() }
+            ?.id ?: return
+
+        val now = System.currentTimeMillis()
+        val outId = SyncIdGenerator.nextId(nowMillis = now)
+        val inId = outId + 1L
+        val cleanNote = note.trim()
+        val outNote = buildString {
+            append("Transfer ke ")
+            append(toWallet.name)
+            if (cleanNote.isNotEmpty()) {
+                append(" · ")
+                append(cleanNote)
+            }
+        }
+        val inNote = buildString {
+            append("Transfer dari ")
+            append(fromWallet.name)
+            if (cleanNote.isNotEmpty()) {
+                append(" · ")
+                append(cleanNote)
+            }
+        }
+
+        database.withTransaction {
+            transactionDao.insertAll(
+                listOf(
+                    TransactionEntity(
+                        id = outId,
+                        amount = amount,
+                        type = TransactionType.EXPENSE,
+                        categoryId = expenseCatId,
+                        walletId = fromWallet.id,
+                        note = outNote,
+                        epochDay = epochDay,
+                        createdAtMillis = now,
+                    ),
+                    TransactionEntity(
+                        id = inId,
+                        amount = amount,
+                        type = TransactionType.INCOME,
+                        categoryId = incomeCatId,
+                        walletId = toWallet.id,
+                        note = inNote,
+                        epochDay = epochDay,
+                        createdAtMillis = now + 1L,
+                    ),
+                ),
+            )
+            walletDao.setArchived(fromWallet.id, archived = true)
+            pendingSyncDao.upsertOps(
+                listOf(
+                    PendingSyncEntity(SyncEntityType.TRANSACTION, outId, SyncAction.UPSERT, now),
+                    PendingSyncEntity(SyncEntityType.TRANSACTION, inId, SyncAction.UPSERT, now + 1L),
+                    PendingSyncEntity(SyncEntityType.WALLET, fromWallet.id, SyncAction.UPSERT, now + 2L),
+                ),
+            )
+        }
+        syncOutboxHelper.requestFlush()
     }
 }

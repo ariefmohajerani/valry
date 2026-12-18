@@ -92,6 +92,7 @@ import com.valry.app.domain.model.SavingGoal
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
+import com.valry.app.domain.model.WalletSummary
 import com.valry.app.domain.transaction.TransactionPeriodFilter
 import com.valry.app.domain.transaction.TransactionSortOrder
 import com.valry.app.ui.auth.AuthViewModel
@@ -142,6 +143,7 @@ import com.valry.app.ui.transactions.TransactionWalletFilterSheet
 import com.valry.app.ui.transactions.TransactionsScreen
 import com.valry.app.ui.transactions.TransactionsViewModel
 import com.valry.app.ui.wallet.WalletColorPickerSheet
+import com.valry.app.ui.wallet.WalletDeleteSheet
 import com.valry.app.ui.wallet.WalletEditorSheet
 import com.valry.app.ui.wallet.WalletIconPickerSheet
 import com.valry.app.ui.wallet.WalletScreen
@@ -179,6 +181,10 @@ private sealed interface PlanningSheetRequest {
 
 private data class WalletEditorRequest(
     val editingWallet: Wallet?,
+)
+
+private data class WalletDeleteRequest(
+    val initialSummary: WalletSummary,
 )
 
 private enum class WalletStylePickerModal {
@@ -317,6 +323,12 @@ fun ValryRootScreen(
         lastWalletTransferRequest = walletTransferRequest
     }
 
+    var walletDeleteRequest by remember { mutableStateOf<WalletDeleteRequest?>(null) }
+    var lastWalletDeleteRequest by remember { mutableStateOf<WalletDeleteRequest?>(null) }
+    if (walletDeleteRequest != null) {
+        lastWalletDeleteRequest = walletDeleteRequest
+    }
+
     var planningSheetRequest by remember { mutableStateOf<PlanningSheetRequest?>(null) }
     var lastPlanningSheetRequest by remember { mutableStateOf<PlanningSheetRequest?>(null) }
     if (planningSheetRequest != null) {
@@ -398,6 +410,7 @@ fun ValryRootScreen(
         walletEditorRequest != null ||
         activeWalletPicker != null ||
         walletTransferRequest != null ||
+        walletDeleteRequest != null ||
         planningSheetRequest != null ||
         activePlanningPicker != null ||
         activeTransactionModal != null ||
@@ -512,6 +525,13 @@ fun ValryRootScreen(
         secondaryOriginColor = tonalCtaColor
         secondaryOriginCorner = 22.dp
         walletTransferRequest = WalletTransferRequest(initialFromWallet = initialFrom)
+    }
+
+    fun openWalletDelete(summary: WalletSummary, originBounds: Rect?) {
+        secondaryOriginBounds = originBounds ?: contextualFabBounds.rect
+        secondaryOriginColor = rowOriginColor
+        secondaryOriginCorner = 18.dp
+        walletDeleteRequest = WalletDeleteRequest(initialSummary = summary)
     }
 
     fun openPlanningSheet(request: PlanningSheetRequest, originBounds: Rect?, fromFab: Boolean = false) {
@@ -719,6 +739,7 @@ fun ValryRootScreen(
                         onToggleHideBalance = preferencesController.onToggleHideWalletBalance,
                         onEditWallet = { wallet, bounds -> openWalletEditor(wallet, bounds, fromFab = false) },
                         onTransferClick = ::openWalletTransfer,
+                        onDeleteWalletClick = ::openWalletDelete,
                         onViewWalletTransactions = { walletId ->
                             transactionsViewModel.openWithWalletFilter(walletId)
                             selectedTab = ValryTab.TRANSACTIONS
@@ -1205,6 +1226,58 @@ fun ValryRootScreen(
                             },
                         )
                     },
+                )
+            }
+        }
+
+        FluidMorphSheet(
+            visible = walletDeleteRequest != null,
+            originBoundsInRoot = secondaryOriginBounds,
+            originContainerColor = if (secondaryOriginColor == Color.Unspecified) rowOriginColor else secondaryOriginColor,
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = secondaryOriginCorner,
+            onDismissRequest = { walletDeleteRequest = null },
+            onProgressChanged = { secondarySheetProgress = it },
+        ) {
+            lastWalletDeleteRequest?.let { req ->
+                val liveSummary = walletState.walletSummaries.firstOrNull {
+                    it.wallet.id == req.initialSummary.wallet.id
+                } ?: req.initialSummary
+                WalletDeleteSheet(
+                    targetSummary = liveSummary,
+                    activeSummaries = walletState.walletSummaries,
+                    hideBalance = prefs.hideWalletBalance,
+                    onTransferAndArchive = { toWallet, amount, note, epochDay ->
+                        walletViewModel.transferAndArchiveWallet(
+                            fromWallet = liveSummary.wallet,
+                            toWallet = toWallet,
+                            amount = amount,
+                            note = note,
+                            epochDay = epochDay,
+                            language = lang,
+                            hideBalance = prefs.hideWalletBalance,
+                            onSuccess = { walletDeleteRequest = null },
+                            onRejected = { check ->
+                                showInfoSnackbar(
+                                    formatInsufficientBalanceMessage(
+                                        check = check,
+                                        isEnglish = lang == ValryLanguage.ENGLISH,
+                                    ),
+                                )
+                            },
+                            onMessage = ::showInfoSnackbar,
+                        )
+                    },
+                    onArchiveOrDeleteDirect = { forceArchive ->
+                        walletViewModel.deleteOrArchiveWallet(
+                            wallet = liveSummary.wallet,
+                            language = lang,
+                            forceArchive = forceArchive,
+                            onCompleted = { walletDeleteRequest = null },
+                            onMessage = ::showInfoSnackbar,
+                        )
+                    },
+                    onCancel = { walletDeleteRequest = null },
                 )
             }
         }
