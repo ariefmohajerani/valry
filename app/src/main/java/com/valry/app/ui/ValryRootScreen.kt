@@ -102,7 +102,9 @@ import com.valry.app.ui.category.CategoryManageScreen
 import com.valry.app.ui.category.CategoryViewModel
 import com.valry.app.ui.home.HomeScreen
 import com.valry.app.ui.home.HomeViewModel
+import com.valry.app.ui.home.components.DeepGeminiAnalysisSheet
 import com.valry.app.ui.navigation.GlassBottomDock
+import java.time.LocalDate
 import com.valry.app.ui.navigation.ValryTab
 import com.valry.app.ui.navigation.rememberDockFabConfig
 import com.valry.app.ui.navigation.rememberTintedLiquidGlassStyle
@@ -246,6 +248,8 @@ fun ValryRootScreen(
     val categoryViewModel: CategoryViewModel = hiltViewModel()
     val transactionSheetViewModel: TransactionSheetViewModel = hiltViewModel()
 
+    val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+    val geminiAnalysisState by homeViewModel.geminiAnalysisState.collectAsStateWithLifecycle()
     val transactionsState by transactionsViewModel.uiState.collectAsStateWithLifecycle()
     val walletState by walletViewModel.uiState.collectAsStateWithLifecycle()
     val planningState by planningViewModel.uiState.collectAsStateWithLifecycle()
@@ -347,6 +351,10 @@ fun ValryRootScreen(
     var transactionModalOriginCorner by remember { mutableStateOf(100.dp) }
     var transactionModalProgress by remember { mutableFloatStateOf(0f) }
 
+    var showGeminiInsightsSheet by remember { mutableStateOf(false) }
+    var geminiOriginBounds by remember { mutableStateOf<Rect?>(null) }
+    var geminiSheetProgress by remember { mutableFloatStateOf(0f) }
+
     var isFloatingSearchVisible by remember { mutableStateOf(true) }
     val floatingSearchBounds = remember { BoundsHolder() }
 
@@ -394,7 +402,34 @@ fun ValryRootScreen(
         activePlanningPicker != null ||
         activeTransactionModal != null ||
         showCategoryManagerSheet ||
-        activeSettingsModal != null
+        activeSettingsModal != null ||
+        showGeminiInsightsSheet
+
+    val homePeriodLabel = when (homeState.period) {
+        com.valry.app.domain.model.AnalyticsPeriod.TODAY -> lang.pick("Hari Ini", "Today")
+        com.valry.app.domain.model.AnalyticsPeriod.SEVEN_DAYS -> lang.pick("7 Hari Terakhir", "Last 7 Days")
+        com.valry.app.domain.model.AnalyticsPeriod.MONTH ->
+            com.valry.app.core.util.DateRangeHelper.formatMonthYear(homeState.anchorMonth, lang)
+        com.valry.app.domain.model.AnalyticsPeriod.THREE_MONTHS -> lang.pick("3 Bulan Terakhir", "Last 3 Months")
+    }
+    val homeTodayLabel = com.valry.app.core.util.DateRangeHelper.formatFullDate(
+        epochDay = LocalDate.now().toEpochDay(),
+        language = lang,
+    )
+    val activeAdvisorSnapshot = remember(
+        homeState.advisorSnapshot,
+        prefs.displayName,
+        lang,
+        homePeriodLabel,
+        homeTodayLabel,
+    ) {
+        homeState.advisorSnapshot.withPresentation(
+            displayName = prefs.displayName,
+            language = lang,
+            localizedPeriodLabel = homePeriodLabel,
+            todayDateLabel = homeTodayLabel,
+        )
+    }
 
     LaunchedEffect(selectedTab, anySheetOpen) {
         if (selectedTab !in setOf(ValryTab.HOME, ValryTab.TRANSACTIONS) || anySheetOpen) {
@@ -568,6 +603,7 @@ fun ValryRootScreen(
                             transactionModalProgress,
                             walletPickerProgress,
                             planningPickerProgress,
+                            geminiSheetProgress,
                         ).coerceIn(0f, 1f)
                         val stageScale = lerp(1f, 0.968f, topSheetProgress)
                         scaleX = stageScale
@@ -625,6 +661,16 @@ fun ValryRootScreen(
                         onOpenTransactionsByType = { type ->
                             transactionsViewModel.openWithTypeFilter(type)
                             selectedTab = ValryTab.TRANSACTIONS
+                        },
+                        onOpenDeepAnalysis = { bounds ->
+                            geminiOriginBounds = bounds
+                            showGeminiInsightsSheet = true
+                            homeViewModel.requestGeminiAnalysis(
+                                displayName = prefs.displayName,
+                                language = lang,
+                                localizedPeriodLabel = homePeriodLabel,
+                                forceRefresh = false,
+                            )
                         },
                     )
 
@@ -1630,6 +1676,46 @@ fun ValryRootScreen(
                 )
                 null -> Unit
             }
+        }
+
+        FluidMorphSheet(
+            visible = showGeminiInsightsSheet,
+            originBoundsInRoot = geminiOriginBounds,
+            originContainerColor = primaryFabOriginColor,
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = 20.dp,
+            onDismissRequest = { showGeminiInsightsSheet = false },
+            onProgressChanged = { geminiSheetProgress = it },
+        ) {
+            DeepGeminiAnalysisSheet(
+                uiState = geminiAnalysisState,
+                snapshot = activeAdvisorSnapshot,
+                hideAmounts = prefs.hideWalletBalance,
+                onToggleHideAmounts = {
+                    preferencesController.onToggleHideWalletBalance(!prefs.hideWalletBalance)
+                },
+                onSelectLens = { selectedLens ->
+                    homeViewModel.selectGeminiLens(
+                        lens = selectedLens,
+                        displayName = prefs.displayName,
+                        language = lang,
+                        localizedPeriodLabel = homePeriodLabel,
+                    )
+                },
+                onRefresh = {
+                    homeViewModel.requestGeminiAnalysis(
+                        displayName = prefs.displayName,
+                        language = lang,
+                        localizedPeriodLabel = homePeriodLabel,
+                        forceRefresh = true,
+                    )
+                },
+                onOpenPlanning = {
+                    showGeminiInsightsSheet = false
+                    selectedTab = ValryTab.PLANNING
+                },
+                onClose = { showGeminiInsightsSheet = false },
+            )
         }
     }
 }

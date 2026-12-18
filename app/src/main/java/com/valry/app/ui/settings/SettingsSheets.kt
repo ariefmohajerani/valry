@@ -1213,6 +1213,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.8.0",
+        title = "Smart Insight Lokal & Deep Gemini Analysis Gratis via Firebase AI Logic",
+        notes = listOf(
+            "Menghadirkan kartu Smart Insight di Beranda yang berjalan 100% lokal (0 pemanggilan API, siap offline, dan menghormati mode privasi mata) untuk membaca kategori pengeluaran terbesar, laju belanja 7 hari, tagihan dekat jatuh tempo, dan rem belanja harian.",
+            "Menambahkan Deep Gemini Analysis (Firebase AI Logic · Gemini Developer API gratis tanpa billing) dengan morfing halus ke lembar analisis 3 lensa: Arus Kas, Audit Hemat, dan Strategi Tabung, lengkap dengan streaming teks langsung dan penyorotan angka Rupiah/persentase.",
+            "Menerapkan proteksi anti-kuota berlapis: ringkasan angka pra-hitung (< 280 token per permintaan), kaskade otomatis 4 model gratis (Gemini 3.5 Flash-Lite -> 3.8 Flash -> 4 Hydrogen -> 2.5 Flash-Lite), cache perangkat berbasis sidik jari transaksi (0 kuota saat dibuka ulang), serta Diagnosis Lokal Terverifikasi sebagai cadangan saat offline atau kuota sedang penuh.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.7.1",
         title = "Selisih Total Akurat, Kartu Sapaan Personal, Preview Liquid Glass & Mode Hari Ini",
         notes = listOf(

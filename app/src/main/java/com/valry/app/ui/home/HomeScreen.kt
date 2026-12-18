@@ -90,6 +90,7 @@ import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.core.util.GreetingHelper
+import com.valry.app.domain.ai.SmartInsightEngine
 import com.valry.app.domain.model.AnalyticsFocusMode
 import com.valry.app.domain.model.AnalyticsPeriod
 import com.valry.app.domain.model.TransactionType
@@ -97,6 +98,7 @@ import com.valry.app.ui.analytics.components.CategoryBreakdownCard
 import com.valry.app.ui.analytics.components.SpendingTrendChart
 import com.valry.app.ui.home.components.CashflowSummaryHeader
 import com.valry.app.ui.home.components.PinnedCashflowStickyHeader
+import com.valry.app.ui.home.components.SmartInsightAndGeminiCard
 import com.valry.app.ui.home.components.computeCashflowHeaderCollapseProgress
 import java.time.LocalDate
 import java.time.LocalTime
@@ -116,6 +118,7 @@ fun HomeScreen(
     onAddFirstTransaction: (Rect?) -> Unit,
     modifier: Modifier = Modifier,
     onOpenTransactionsByType: (TransactionType) -> Unit = {},
+    onOpenDeepAnalysis: (Rect?) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val valryColors = ValryThemeTokens.colors
@@ -261,6 +264,38 @@ fun HomeScreen(
                     )
                 }
             } else {
+                item(key = "smart_insight_gemini") {
+                    val todayLabel = DateRangeHelper.formatFullDate(
+                        epochDay = LocalDate.now().toEpochDay(),
+                        language = lang,
+                    )
+                    val presentationSnapshot = remember(
+                        state.advisorSnapshot,
+                        displayName,
+                        lang,
+                        localizedPeriodLabel,
+                        todayLabel,
+                    ) {
+                        state.advisorSnapshot.withPresentation(
+                            displayName = displayName,
+                            language = lang,
+                            localizedPeriodLabel = localizedPeriodLabel,
+                            todayDateLabel = todayLabel,
+                        )
+                    }
+                    val smartInsights = remember(presentationSnapshot, hideWalletBalance) {
+                        SmartInsightEngine.generateInsights(
+                            snapshot = presentationSnapshot,
+                            hideAmounts = hideWalletBalance,
+                        )
+                    }
+                    SmartInsightAndGeminiCard(
+                        insights = smartInsights,
+                        hideAmounts = hideWalletBalance,
+                        onOpenDeepAnalysis = onOpenDeepAnalysis,
+                    )
+                }
+
                 item(key = "analytics_section_header") {
                     Column(
                         modifier = Modifier

@@ -13,3 +13,4 @@
 -keepclassmembers class com.valry.app.** {
     *** Companion;
 }
+-dontwarn com.google.firebase.ai.**

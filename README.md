@@ -14,9 +14,11 @@ See [CHANGELOG.md](./CHANGELOG.md) for full version release history.
   - First-time Gmail sign-up flows through a 4-step introduction covering nickname confirmation & language, live Theme / Material You / interactive Haze `2.2.0` `LiquidGlassDockPreviewCard` presets, optional opening wallet balances + `Sembunyikan Saldo Saat Buka`, and optional monthly budget setup.
   - Automatically syncs Gmail profile photo into `HomeScreen`, Tab `Me`, onboarding, and profile editing with an offline-cached `UserProfileAvatar`, defaulting display names to the Gmail first nickname (editable anytime in `Me`).
 
-- **Merged Beranda & Analytics (`HomeScreen`)**
-  - Enlarged personal `HomeGreetingCard` featuring time-aware bilingual greeting (`Selamat pagi/siang/sore/malam` or `Good morning/afternoon/evening`), formatted day & date (`DateRangeHelper.formatFullDayAndDate`), `52dp` synced Gmail profile avatar, 2-line full-width display name without truncation, animated `PrivacyEyeToggleButton`, and an interactive `Hari ini` / `Today` expense quick-pill with `+ Catat` / `+ Log` action.
-  - Scroll-reactive cashflow header (`CashflowSummaryHeader`) collapsing smoothly into `PinnedCashflowStickyHeader`, paired with 4 period switchers (**`Hari Ini | 7 Hari | Bulan Ini | 3 Bulan`** / **`Today | 7 Days | Month | 3 Months`**) and a 3-way focus switcher (**`Pengeluaran` | `Pemasukan` | `Total`**). Selecting `Hari Ini` shows 6 intraday 4-hour chart buckets (`00:00` to `20:00`) and a live **Today Spending Brake** (`TodaySpendingGuardrail`: daily safe limit derived from remaining monthly budget or 7-day rolling expense pace), while **`Total`** computes signed **Income minus Expenses** (`netBalance` / `netAmount`) alongside a dual-line chart & proportional 2-slice donut with history drill-down (`Transaksi`).
+- **Merged Beranda, Smart Insight & Deep Gemini Analysis (`HomeScreen`, `SmartInsightEngine`, `GeminiFinancialAdvisorRepository`)**
+  - Enlarged personal `HomeGreetingCard` featuring time-aware bilingual greeting (`Selamat pagi/siang/sore/malam` or `Good morning/afternoon/evening`), formatted day & date (`DateRangeHelper.formatFullDate`), `52dp` synced Gmail profile avatar, 2-line full-width display name without truncation, animated `PrivacyEyeToggleButton`, and an interactive `Hari ini` / `Today` expense quick-pill with `+ Catat` / `+ Log` action.
+  - Zero-cost on-device **Smart Insight** card (`0` API calls, works offline, respects `PrivacyEyeToggleButton`) highlighting urgent bills due within 3 days, Today Spending Brake status, budget thresholds, top dominant category share, 7-day pace changes, and monthly savings surplus.
+  - Interactive **Deep Gemini Analysis** morphing sheet powered by **Firebase AI Logic (`firebase-ai`)** on the Spark free-tier **Gemini Developer API** (`GenerativeBackend.googleAI()`), sending pre-computed `< 280`-token financial summaries across 3 lenses (`Arus Kas | Audit Hemat | Strategi Tabung`), streaming tailored 3-paragraph advice through a 4-model free-tier cascade with SHA-256 fingerprint caching, 15s refresh cooldown, and deterministic `LocalDeepAdvisorFallback` when offline or rate-limited.
+  - Scroll-reactive cashflow header (`CashflowSummaryHeader`) collapsing smoothly into `PinnedCashflowStickyHeader`, paired with 4 period switchers (**`Hari Ini | 7 Hari | Bulan Ini | 3 Bulan`** / **`Today | 7 Days | Month | 3 Months`**) and a 3-way focus switcher (**`Pengeluaran` | `Pemasukan` | `Total`**). Selecting `Hari Ini` shows 6 intraday 4-hour chart buckets (`00:00` to `20:00`) and a live **Today Spending Brake** (`TodaySpendingGuardrail`), while **`Total`** computes signed **Income minus Expenses** (`netBalance` / `netAmount`) alongside a dual-line chart & proportional 2-slice donut with history drill-down (`Transaksi`).
   - Morphing Speed-Dial `+` Glass FAB that springs staggered `Pemasukan` / `Pengeluaran` child FABs straight into `AddEditTransactionSheet` with native system numeric keyboard input (`NativeAmountInputCard` with `KeyboardType.Number`), live non-negative wallet balance guard (`InsufficientBalanceBanner`), quick-increment Rupiah chips, and compact Category/Wallet picker sheets.
 
 - **Searchable Transaction History (`TransactionsScreen`)**
@@ -64,7 +66,7 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 | **Language** | Kotlin `2.4.21` (JVM `17`) |
 | **UI and Motion** | Jetpack Compose (BOM `2026.12.00`), Material 3 Expressive `1.5.0`, `graphics-shapes 1.0.1`, Haze Glass `2.2.0` |
 | **Architecture** | Unidirectional Data Flow, `ViewModel` + `StateFlow` (`SharingStarted.Eagerly`), Compose `HorizontalPager` |
-| **Persistence & Cloud** | Room `2.8.5` (Schema v3 + `MIGRATION_1_2` / `MIGRATION_2_3`), Firebase BoM `35.3.0` (`firebase-auth`, `firebase-firestore`), Credential Manager `1.6.0` |
+| **Persistence & AI** | Room `2.8.5` (Schema v3 + `MIGRATION_1_2` / `MIGRATION_2_3`), Firebase BoM `35.3.0` (`firebase-auth`, `firebase-firestore`, `firebase-ai`), Credential Manager `1.6.0` |
 | **Dependency Injection** | Hilt `2.61` + KSP `2.3.15` |
 | **Build System** | AGP `9.5.3`, Gradle `9.9.3`, `minSdk = 26`, `compileSdk = 37` (`minor = 2`) |
 | **Testing** | JUnit 4, `kotlinx-coroutines-test` |
@@ -75,8 +77,8 @@ Valry combines authentic Android 17 Material 3 Expressive geometry with official
 
 ### Option 1: Install APK Directly on Android
 1. Open the [**Releases**](../../releases) page (latest release) or update directly in-app via **Me > Periksa Pembaruan** (available in `v1.4.2+`).
-2. Download **`valry-v1.7.1.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
-3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.x`, and `v1.7.1`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
+2. Download **`valry-v1.8.0.apk`** (or newer) on your Android device (Android 8.0 / API 26 or newer).
+3. **Note for v1.4.1 and older builds:** Perform one final uninstall before installing `v1.4.2` or newer (you can export your transactions via **Me > Ekspor Transaksi ke CSV** first), because earlier CI builds used ephemeral debug certificates. All releases from **`v1.4.2`** onwards (including `v1.5.x`, `v1.6.x`, `v1.7.x`, and `v1.8.0`) are signed with the same permanent release certificate and update in-place cleanly without losing local data.
 4. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 
 ### Option 2: Build from Source

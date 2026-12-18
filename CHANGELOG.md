@@ -2,6 +2,16 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.8.0] - 2026-12-18
+
+### Added
+- **On-Device Smart Insight (`SmartInsightEngine`, `SmartInsightAndGeminiCard`, `HomeScreen`)**: Added a zero-cost, offline-ready Smart Insight card on `Beranda` analyzing pre-computed cashflow facts (upcoming unpaid bills within 3 days, Today Spending Brake alerts, `>=85%` / exceeded monthly budgets, #1 spending category share, 7-day rolling expense delta, savings rate & goals, and empty-period guidance) while respecting global `PrivacyEyeToggleButton` masking (`Rp ••••••`).
+- **Deep Gemini Analysis via Free-Tier Firebase AI Logic (`GeminiFinancialAdvisorRepository`, `FinancialPromptBuilder`, `LocalDeepAdvisorFallback`, `DeepGeminiAnalysisSheet`)**: Integrated `com.google.firebase:firebase-ai:18.3.0` (`Firebase.ai(backend = GenerativeBackend.googleAI())`) without Spark billing upgrades:
+  - Kotlin computes all Rupiah totals, percentages, bills, and goal metrics upfront into compact `< 280`-token prompts to minimize quota usage and prevent arithmetic hallucination.
+  - Streams personalized 3-paragraph advice across 3 analytical lenses (`Arus Kas | Audit Hemat | Strategi Tabung` / `Cashflow | Trim Spend | Savings`) inside a morphing `FluidMorphSheet`, using concrete Material Rounded icons (`Insights`, `QueryStats`, `MaterialShapes.Cookie9Sided` / `Cookie6Sided`), tabular figure highlighting (`highlightFinancialFigures`), per-sheet privacy masking, and 15-second refresh cooldown protection.
+  - Cascades automatically across 4 free-tier Gemini models (`gemini-3.5-flash-lite` -> `gemini-3.8-flash` -> `gemini-4-hydrogen` -> `gemini-2.5-flash-lite`), persists the last 12 reports in `SharedPreferences` keyed by SHA-256 `FinancialAdvisorSnapshot.fingerprint(lens)` for zero-quota re-opens, and falls back seamlessly to `LocalDeepAdvisorFallback` (`LOCAL_DIAGNOSTIC`) with a gentle retry banner if offline or HTTP 429 occurs.
+- **Unit Coverage (`SmartInsightAndAdvisorTest`)**: Added tests for Smart Insight prioritization & privacy masking, snapshot fingerprinting & language separation, repository model cascade & zero-call cache hits, 15s manual refresh cooldown, quota fallback, and non-dash response sanitization (`R-02`).
+
 ## [v1.7.1] - 2026-12-18
 
 ### Fixed
