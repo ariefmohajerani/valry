@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kebijakan Privasi — Valry</title>
+  <meta name="description" content="Kebijakan Privasi resmi aplikasi pencatat keuangan pribadi Valry (com.valry.app).">
+  <link rel="icon" href="assets/valry-icon.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">
+    <span data-lang="id">Langsung ke konten utama</span>
+    <span data-lang="en">Skip to main content</span>
+  </a>
+
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand-link" href="index.html">
+        <img src="assets/valry-icon.png" alt="Valry" width="34" height="34">
+        <span>Valry</span>
+      </a>
+      <div class="lang-switch" role="group" aria-label="Pilihan bahasa / Language">
+        <button type="button" class="lang-btn" data-set-lang="id" aria-pressed="true">ID</button>
+        <button type="button" class="lang-btn" data-set-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <p class="breadcrumb">
+        <a href="index.html">
+          <span data-lang="id">Beranda</span>
+          <span data-lang="en">Home</span>
+        </a>
+        /
+        <span data-lang="id">Kebijakan Privasi</span>
+        <span data-lang="en">Privacy Policy</span>
+      </p>
+
+      <section class="hero">
+        <p class="eyebrow">
+          <span data-lang="id">Transparansi Data</span>
+          <span data-lang="en">Data Transparency</span>
+        </p>
+        <h1>
+          <span data-lang="id">Kebijakan Privasi Valry</span>
+          <span data-lang="en">Valry Privacy Policy</span>
+        </h1>
+        <p class="lead" data-lang="id">
+          Dokumen ini menjelaskan bagaimana Valry mengumpulkan, menyimpan, melindungi, dan memberi kendali penuh atas data pengguna pada Mode Tamu maupun saat terhubung ke akun Google.
+        </p>
+        <p class="lead" data-lang="en">
+          This policy explains how Valry collects, stores, protects, and gives you control over your data in Guest Mode and when signed in with Google.
+        </p>
+        <div class="meta-row">
+          <span>
+            <span data-lang="id">Terakhir diperbarui:</span>
+            <span data-lang="en">Last updated:</span>
+            <strong data-lang="id">18 Desember 2026</strong>
+            <strong data-lang="en">December 18, 2026</strong>
+          </span>
+          <span>
+            <span data-lang="id">Paket:</span>
+            <span data-lang="en">Package:</span>
+            <strong><code class="code-chip">com.valry.app</code></strong>
+          </span>
+        </div>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">1. Data yang Dikumpulkan</h2>
+        <h2 data-lang="en">1. Data Collected</h2>
+
+        <div data-lang="id">
+          <p>Pengumpulan data di Valry bergantung pada mode yang kamu pilih:</p>
+          <ul>
+            <li><strong>Mode Tamu (tanpa login):</strong> Valry tidak mengirim identitas maupun catatan keuanganmu ke server cloud. Seluruh transaksi, dompet, kategori, anggaran, tagihan, dan tujuan tabungan hanya tersimpan di penyimpanan lokal perangkat.</li>
+            <li><strong>Masuk dengan Google (opsional):</strong> Valry menyimpan <strong>Firebase UID</strong>, <strong>alamat Gmail</strong>, <strong>nama panggilan profil</strong>, <strong>URL foto profil Google</strong> (di-cache lokal di perangkat), serta catatan keuangan yang kamu input secara manual.</li>
+            <li><strong>Catatan Keuangan:</strong> Semua nominal pemasukan, pengeluaran, transfer antar-dompet, kategori, anggaran, tagihan, dan tujuan tabungan berasal dari input pengguna sendiri. Valry tidak terhubung langsung ke rekening bank, kartu kredit, atau mutasi SMS.</li>
+          </ul>
+        </div>
+
+        <div data-lang="en">
+          <p>Data collection in Valry depends on the mode you choose:</p>
+          <ul>
+            <li><strong>Guest Mode (no sign-in):</strong> Valry does not send your identity or financial ledger to any cloud server. All transactions, wallets, categories, budgets, bills, and saving goals remain strictly on your device.</li>
+            <li><strong>Google Sign-In (optional):</strong> Valry stores your <strong>Firebase UID</strong>, <strong>Gmail address</strong>, <strong>profile display name</strong>, <strong>Google profile photo URL</strong> (cached locally), and the ledger items you enter manually.</li>
+            <li><strong>Financial Records:</strong> All income, expenses, wallet transfers, categories, budgets, bills, and saving goals are entered manually by you. Valry does not link directly to bank accounts, credit cards, or SMS banking messages.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">2. Penyimpanan Lokal dan Sinkronisasi Cloud Firestore</h2>
+        <h2 data-lang="en">2. Local Storage &amp; Cloud Firestore Sync</h2>
+        <p data-lang="id">
+          Untuk akses cepat dan penggunaan offline, seluruh catatan disimpan lebih dulu di database lokal perangkat (<strong>Room SQLite</strong>). Jika kamu menghubungkan akun Google, data disinkronkan secara otomatis ke <strong>Google Cloud Firestore</strong> (proyek Firebase <code class="code-chip">valry-9ea7c</code>) pada jalur akun terisolasi <code class="code-chip">/users/{uid}</code>.
+        </p>
+        <p data-lang="en">
+          For instant access and offline reliability, ledger records are stored first in local device storage (<strong>Room SQLite</strong>). When you connect a Google account, records sync automatically to <strong>Google Cloud Firestore</strong> (Firebase project <code class="code-chip">valry-9ea7c</code>) under your isolated account path <code class="code-chip">/users/{uid}</code>.
+        </p>
+        <p data-lang="id">
+          Aturan keamanan Cloud Firestore membatasi akses baca dan tulis hanya untuk UID terautentikasi milikmu. Perubahan yang dibuat saat Mode Tamu hanya akan dikirim ke cloud apabila kamu secara eksplisit memilih opsi <em>Bawa Data Lokal ke Database</em> saat naik ke akun Google.
+        </p>
+        <p data-lang="en">
+          Cloud Firestore security rules restrict read and write access solely to your authenticated UID. Records created in Guest Mode are uploaded only if you explicitly select the option to carry local data over when upgrading to a Google account.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">3. Analisis Opsional Deep Gemini Analysis</h2>
+        <h2 data-lang="en">3. Optional Deep Gemini Analysis</h2>
+        <p data-lang="id">
+          Saat kamu secara manual membuka dan meminta fitur <strong>Deep Gemini Analysis</strong>, Valry menggunakan layanan <strong>Firebase AI Logic</strong> (Gemini Developer API) untuk menghasilkan ringkasan saran finansial berdasarkan angka agregat yang sudah dihitung di perangkat (ukuran ringkasan di bawah 280 token).
+        </p>
+        <p data-lang="en">
+          Only when you explicitly open and trigger <strong>Deep Gemini Analysis</strong>, Valry uses <strong>Firebase AI Logic</strong> (Gemini Developer API) to generate financial analysis from pre-computed aggregated figures prepared on your device (compact summary under 280 tokens).
+        </p>
+        <p data-lang="id">
+          Permintaan ini tidak dikirim di latar belakang tanpa interaksi pengguna, dan Valry tidak menyertakan alamat Gmail, nama lengkap, atau identitas akun pribadimu ke dalam prompt analisis. Fitur tetap menyediakan cadangan analisis lokal di perangkat saat offline atau batas kuota API tercapai.
+        </p>
+        <p data-lang="en">
+          Requests are never sent in the background without your action, and Valry does not include your Gmail address, full name, or personal account identity in the analysis prompt. An on-device local fallback runs whenever you are offline or rate-limited.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">4. Keamanan dan Integritas Aplikasi</h2>
+        <h2 data-lang="en">4. Security &amp; App Integrity</h2>
+        <ul data-lang="id">
+          <li><strong>Enkripsi dalam Transit:</strong> Seluruh komunikasi antara aplikasi Valry, Firebase Authentication, Cloud Firestore, dan layanan AI Logic dienkripsi melalui HTTPS/TLS.</li>
+          <li><strong>Firebase App Check &amp; Play Integrity:</strong> Digunakan pada build distribusi untuk membantu memverifikasi bahwa permintaan ke layanan backend berasal dari aplikasi Valry yang asli dan mencegah penyalahgunaan.</li>
+          <li><strong>Pengingat Lokal:</strong> Izin notifikasi (<code class="code-chip">POST_NOTIFICATIONS</code>) dan boot selesai (<code class="code-chip">RECEIVE_BOOT_COMPLETED</code>) hanya dipakai untuk menjadwalkan pengingat pencatatan harian di perangkat.</li>
+        </ul>
+        <ul data-lang="en">
+          <li><strong>Encryption in Transit:</strong> All traffic between Valry, Firebase Authentication, Cloud Firestore, and Firebase AI Logic is encrypted using HTTPS/TLS.</li>
+          <li><strong>Firebase App Check &amp; Play Integrity:</strong> Used in distribution builds to verify that backend requests originate from the authentic Valry app and help prevent abuse.</li>
+          <li><strong>Local Reminders:</strong> Notification (<code class="code-chip">POST_NOTIFICATIONS</code>) and boot-completed (<code class="code-chip">RECEIVE_BOOT_COMPLETED</code>) permissions are used strictly to schedule daily logging reminders on your device.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">5. Bebas Iklan dan Pelacak Pihak Ketiga</h2>
+        <h2 data-lang="en">5. Zero Ads &amp; Zero Third-Party Trackers</h2>
+        <p data-lang="id">
+          Valry tidak menyertakan SDK iklan, pelacak perilaku pihak ketiga, ataupun layanan broker data. Data dan riwayat pengeluaranmu tidak pernah dijual, disewakan, atau dibagikan untuk penargetan iklan.
+        </p>
+        <p data-lang="en">
+          Valry does not embed third-party ad SDKs, behavioral tracking SDKs, or data brokers. Your records and spending history are never sold, rented, or shared for advertising.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">6. Hak Pengguna, Ekspor Data, dan Penghapusan Akun</h2>
+        <h2 data-lang="en">6. User Rights, Data Export &amp; Account Deletion</h2>
+        <ul data-lang="id">
+          <li><strong>Sembunyikan Nominal:</strong> Kamu dapat menyamarkan angka saldo secara visual lewat tombol mata privasi atau pengaturan <em>Sembunyikan Saldo Saat Buka</em> di Tab Me.</li>
+          <li><strong>Ekspor CSV:</strong> Kamu bebas mengekspor seluruh catatan transaksi ke berkas CSV kapan saja melalui <strong>Tab Me → Ekspor Transaksi ke CSV</strong>.</li>
+          <li><strong>Hapus Data Transaksi:</strong> Melalui <strong>Tab Me → Hapus Data Transaksi</strong>, kamu dapat membersihkan seluruh catatan transaksi lokal maupun Cloud Firestore sambil mempertahankan dompet, kategori, anggaran, dan tujuan.</li>
+          <li><strong>Hapus Akun Permanen:</strong> Lihat panduan lengkap penghapusan akun cloud Firebase &amp; seluruh data di <a href="account-deletion.html">Halaman Hapus Akun &amp; Data</a>.</li>
+        </ul>
+        <ul data-lang="en">
+          <li><strong>Balance Privacy Mask:</strong> Hide financial figures on screen anytime using the privacy eye toggle or the <em>Hide Balances on Open</em> setting in Tab Me.</li>
+          <li><strong>CSV Export:</strong> Export your transaction history to a CSV file anytime via <strong>Tab Me → Export Transactions to CSV</strong>.</li>
+          <li><strong>Clear Transactions:</strong> Use <strong>Tab Me → Clear Transaction Data</strong> to delete all local and Cloud Firestore transactions while keeping your wallets, categories, budgets, and saving goals.</li>
+          <li><strong>Permanent Account Deletion:</strong> Follow the full process to delete your Firebase account and all cloud records on the <a href="account-deletion.html">Account &amp; Data Deletion page</a>.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">7. Penggunaan Koneksi Internet Lainnya</h2>
+        <h2 data-lang="en">7. Other Network Connections</h2>
+        <p data-lang="id">
+          Pada edisi distribusi langsung dari GitHub (<code class="code-chip">github</code> flavor), fitur <em>Periksa Pembaruan</em> di Tab Me mengakses API rilis GitHub hanya saat kamu menekan tombol tersebut. Pada edisi Google Play Store (<code class="code-chip">playstore</code> flavor), updater APK mandiri dan izin <code class="code-chip">REQUEST_INSTALL_PACKAGES</code> dinonaktifkan sepenuhnya.
+        </p>
+        <p data-lang="en">
+          On the direct GitHub distribution flavor (<code class="code-chip">github</code>), the optional update checker in Tab Me queries the GitHub Releases API only when manually tapped. On the Google Play Store flavor (<code class="code-chip">playstore</code>), the self-updater and <code class="code-chip">REQUEST_INSTALL_PACKAGES</code> permission are completely excluded.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">8. Kontak Pengembang &amp; Perubahan Kebijakan</h2>
+        <h2 data-lang="en">8. Developer Contact &amp; Policy Updates</h2>
+        <p data-lang="id">
+          Jika kamu memiliki pertanyaan mengenai kebijakan privasi ini, silakan hubungi pengembang Valry (<strong>Mohajerani</strong>) melalui:
+        </p>
+        <p data-lang="en">
+          If you have questions about this Privacy Policy, contact the Valry developer (<strong>Mohajerani</strong>) via:
+        </p>
+        <ul>
+          <li>
+            <span data-lang="id">Email:</span>
+            <span data-lang="en">Email:</span>
+            <a href="mailto:akhmadariefm145@gmail.com"><code class="code-chip">akhmadariefm145@gmail.com</code></a>
+          </li>
+          <li>
+            GitHub:
+            <a href="https://github.com/ariefmohajerani/valry/issues" rel="noopener noreferrer">github.com/ariefmohajerani/valry/issues</a>
+          </li>
+        </ul>
+        <p data-lang="id">
+          Pembaruan kebijakan akan dicantumkan di halaman ini beserta tanggal pembaruan terbaru dan diselaraskan dengan ringkasan legal di dalam aplikasi Valry.
+        </p>
+        <p data-lang="en">
+          Policy updates will be published on this page with an updated effective date and kept aligned with the in-app legal summary inside Valry.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Valry &middot; Mohajerani</span>
+      <div class="footer-links">
+        <a href="index.html">
+          <span data-lang="id">Beranda</span>
+          <span data-lang="en">Home</span>
+        </a>
+        <a href="account-deletion.html">
+          <span data-lang="id">Hapus Akun</span>
+          <span data-lang="en">Account Deletion</span>
+        </a>
+        <a href="https://github.com/ariefmohajerani/valry" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var titles = {
+        id: "Kebijakan Privasi — Valry",
+        en: "Privacy Policy — Valry"
+      };
+      var buttons = document.querySelectorAll("[data-set-lang]");
+      function applyLang(lang) {
+        var next = lang === "en" ? "en" : "id";
+        document.documentElement.lang = next;
+        document.title = titles[next];
+        buttons.forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-set-lang") === next ? "true" : "false");
+        });
+        try {
+          window.localStorage.setItem("valry_docs_lang", next);
+        } catch (e) {}
+      }
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          applyLang(btn.getAttribute("data-set-lang"));
+        });
+      });
+      var saved = null;
+      try {
+        saved = window.localStorage.getItem("valry_docs_lang");
+      } catch (e) {}
+      if (saved === "en" || saved === "id") {
+        applyLang(saved);
+      }
+    })();
+  </script>
+</body>
+</html>
