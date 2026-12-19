@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhonelinkErase
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -122,6 +123,7 @@ fun SettingsScreen(
     onOpenGlassSettings: (Rect?) -> Unit,
     onOpenLanguageSettings: (Rect?) -> Unit,
     onOpenCategories: (Rect?) -> Unit,
+    onOpenJsonBackup: (Rect?) -> Unit,
     onRequestClearTransactions: (Rect?) -> Unit,
     onOpenAppUpdate: (Rect?) -> Unit,
     onOpenChangelog: (Rect?) -> Unit,
@@ -181,6 +183,7 @@ fun SettingsScreen(
     val glassBounds = remember { BoundsHolder() }
     val languageBounds = remember { BoundsHolder() }
     val categoryBounds = remember { BoundsHolder() }
+    val jsonBackupBounds = remember { BoundsHolder() }
     val clearTransactionsBounds = remember { BoundsHolder() }
     val updateBounds = remember { BoundsHolder() }
     val changelogBounds = remember { BoundsHolder() }
@@ -754,11 +757,24 @@ fun SettingsScreen(
                             "Tambah, ubah, atau arsipkan kategori transaksi",
                             "Add, edit, or archive transaction categories",
                         ),
-                        containerShape = groupedItemShape(0, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(0, 4, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                         onClick = { onOpenCategories(categoryBounds.rect) },
                         modifier = Modifier.onGloballyPositioned { categoryBounds.rect = it.boundsInRoot() },
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Rounded.SaveAs,
+                        title = tr("Backup & Pulihkan JSON", "JSON Backup & Restore"),
+                        subtitle = tr(
+                            "Simpan atau pulihkan seluruh data Valry di perangkat",
+                            "Save or restore your full Valry data on device",
+                        ),
+                        containerShape = groupedItemShape(1, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = { onOpenJsonBackup(jsonBackupBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { jsonBackupBounds.rect = it.boundsInRoot() },
                     )
                     SettingsActionRow(
                         icon = Icons.Rounded.FileDownload,
@@ -767,7 +783,7 @@ fun SettingsScreen(
                             "Simpan seluruh catatan ke berkas spreadsheet",
                             "Save your ledger entries to a spreadsheet file",
                         ),
-                        containerShape = groupedItemShape(1, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(2, 4, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = {
@@ -790,7 +806,7 @@ fun SettingsScreen(
                                 "No transaction entries recorded",
                             )
                         },
-                        containerShape = groupedItemShape(2, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(3, 4, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = valryColors.negativeContainer,
                         iconTint = valryColors.negative,
                         onClick = { onRequestClearTransactions(clearTransactionsBounds.rect) },
