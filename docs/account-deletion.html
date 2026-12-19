@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hapus Akun &amp; Data — Valry</title>
+  <meta name="description" content="Panduan menghapus data transaksi lokal/cloud dan mengajukan penghapusan akun permanen untuk aplikasi Valry (com.valry.app).">
+  <link rel="icon" href="assets/valry-icon.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">
+    <span data-lang="id">Langsung ke konten utama</span>
+    <span data-lang="en">Skip to main content</span>
+  </a>
+
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand-link" href="index.html">
+        <img src="assets/valry-icon.png" alt="Valry" width="34" height="34">
+        <span>Valry</span>
+      </a>
+      <div class="lang-switch" role="group" aria-label="Pilihan bahasa / Language">
+        <button type="button" class="lang-btn" data-set-lang="id" aria-pressed="true">ID</button>
+        <button type="button" class="lang-btn" data-set-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <p class="breadcrumb">
+        <a href="index.html">
+          <span data-lang="id">Beranda</span>
+          <span data-lang="en">Home</span>
+        </a>
+        /
+        <span data-lang="id">Hapus Akun &amp; Data</span>
+        <span data-lang="en">Account &amp; Data Deletion</span>
+      </p>
+
+      <section class="hero">
+        <p class="eyebrow">
+          <span data-lang="id">Kontrol Data Pengguna</span>
+          <span data-lang="en">User Data Controls</span>
+        </p>
+        <h1>
+          <span data-lang="id">Hapus Akun &amp; Data Valry</span>
+          <span data-lang="en">Valry Account &amp; Data Deletion</span>
+        </h1>
+        <p class="lead" data-lang="id">
+          Halaman ini menjelaskan cara menghapus riwayat transaksi langsung dari aplikasi Valry maupun cara mengajukan penghapusan permanen akun Google/Firebase beserta seluruh catatan Cloud Firestore milikmu.
+        </p>
+        <p class="lead" data-lang="en">
+          This page explains how to delete transaction records directly in Valry and how to request permanent deletion of your Firebase account and all associated Cloud Firestore records.
+        </p>
+        <div class="meta-row">
+          <span>
+            <span data-lang="id">Aplikasi:</span>
+            <span data-lang="en">App:</span>
+            <strong>Valry (<code class="code-chip">com.valry.app</code>)</strong>
+          </span>
+          <span>
+            <span data-lang="id">Pengembang:</span>
+            <span data-lang="en">Developer:</span>
+            <strong>Mohajerani</strong>
+          </span>
+        </div>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">Opsi A — Hapus Data Langsung di Aplikasi / Perangkat</h2>
+        <h2 data-lang="en">Option A — Clear Data Directly In-App or on Device</h2>
+        <ul data-lang="id">
+          <li><strong>Cadangkan dulu (opsional):</strong> Buka <strong>Tab Me → Ekspor Transaksi ke CSV</strong> jika kamu masih membutuhkan salinan riwayat transaksi.</li>
+          <li><strong>Hapus semua riwayat transaksi (lokal &amp; cloud):</strong> Buka <strong>Tab Me → Hapus Data Transaksi</strong> dan konfirmasi. Tindakan ini menghapus seluruh catatan transaksi lokal maupun di Cloud Firestore, sementara dompet, kategori, anggaran, dan tujuan tetap tersimpan.</li>
+          <li><strong>Pengguna Mode Tamu (tanpa login Google):</strong> Data Mode Tamu tidak pernah dikirim ke server cloud dan hanya tersimpan di perangkat (Room SQLite). Menghapus data penyimpanan aplikasi di pengaturan Android atau meng-uninstall Valry langsung menghapus seluruh data Mode Tamu secara permanen.</li>
+          <li><strong>Bersihkan cache akun setelah keluar:</strong> Menekan <strong>Keluar (Sign Out)</strong> di Tab Me akan menghapus cache ruang kerja lokal di perangkat tersebut.</li>
+        </ul>
+        <ul data-lang="en">
+          <li><strong>Back up first (optional):</strong> Open <strong>Tab Me → Export Transactions to CSV</strong> if you want a personal copy of your transaction history.</li>
+          <li><strong>Clear all transactions (local &amp; cloud):</strong> Open <strong>Tab Me → Clear Transaction Data</strong> and confirm. This deletes all transactions both locally and in Cloud Firestore while preserving your wallets, categories, budgets, and saving goals.</li>
+          <li><strong>Guest Mode users (no Google sign-in):</strong> Guest Mode data never leaves your device (Room SQLite only). Clearing app storage in Android settings or uninstalling Valry immediately removes all Guest Mode records permanently.</li>
+          <li><strong>Clear local cache on sign-out:</strong> Tapping <strong>Sign Out</strong> in Tab Me removes the cached workspace data from that device.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">Opsi B — Ajukan Penghapusan Akun Cloud Permanen</h2>
+        <h2 data-lang="en">Option B — Request Permanent Cloud Account Deletion</h2>
+        <p data-lang="id">
+          Jika kamu masuk menggunakan akun Google dan ingin menghapus akun Firebase Authentication serta seluruh data Cloud Firestore di bawah jalur <code class="code-chip">/users/{uid}</code> secara permanen, kirimkan permintaan melalui email:
+        </p>
+        <p data-lang="en">
+          If you signed in with Google and want to permanently delete your Firebase Authentication account and all Cloud Firestore records under <code class="code-chip">/users/{uid}</code>, submit a deletion request by email:
+        </p>
+        <ol data-lang="id">
+          <li>Kirim email dari <strong>alamat Gmail yang terdaftar</strong> di Valry (untuk verifikasi kepemilikan akun).</li>
+          <li>Tujuan: <a href="mailto:akhmadariefm145@gmail.com"><code class="code-chip">akhmadariefm145@gmail.com</code></a></li>
+          <li>Subjek: <code class="code-chip">Hapus Akun Valry / Valry Account Deletion</code></li>
+          <li>Cantumkan di isi email bahwa kamu meminta penghapusan permanen akun Valry beserta seluruh data cloud terkait.</li>
+        </ol>
+        <ol data-lang="en">
+          <li>Send the email from the <strong>Gmail address registered</strong> in Valry so ownership can be verified.</li>
+          <li>To: <a href="mailto:akhmadariefm145@gmail.com"><code class="code-chip">akhmadariefm145@gmail.com</code></a></li>
+          <li>Subject: <code class="code-chip">Hapus Akun Valry / Valry Account Deletion</code></li>
+          <li>State in the message that you request permanent deletion of your Valry account and all associated cloud data.</li>
+        </ol>
+
+        <div class="callout callout-warning">
+          <div data-lang="id">
+            <strong>Perhatian:</strong> Penghapusan akun bersifat permanen dan tidak dapat dibatalkan. Ekspor riwayat transaksimu ke CSV terlebih dahulu jika masih diperlukan.
+          </div>
+          <div data-lang="en">
+            <strong>Notice:</strong> Account deletion is permanent and cannot be undone. Export your transactions to CSV beforehand if you want to keep a copy.
+          </div>
+        </div>
+      </section>
+
+      <section class="doc-section">
+        <h2 data-lang="id">Data yang Dihapus dan Retensi</h2>
+        <h2 data-lang="en">Data Deleted &amp; Retention</h2>
+        <div data-lang="id">
+          <p>Setelah permintaan terverifikasi, seluruh data berikut dihapus secara permanen:</p>
+          <ul>
+            <li><strong>Akun Firebase Authentication:</strong> Firebase UID, alamat Gmail, nama panggilan profil, dan URL foto profil Google.</li>
+            <li><strong>Data Cloud Firestore (<code class="code-chip">/users/{uid}</code>):</strong> seluruh transaksi, dompet, kategori, anggaran, tagihan, tujuan tabungan, dan preferensi akun yang tersinkronisasi.</li>
+          </ul>
+          <p><strong>Estimasi waktu proses:</strong> maksimal <strong>7 hari kerja</strong> sejak email verifikasi diterima.</p>
+          <p><strong>Data yang disimpan setelah penghapusan:</strong> Tidak ada data catatan keuangan maupun profil aplikasi yang dipertahankan setelah penghapusan selesai. Korespondensi email permintaan penghapusan hanya disimpan sementara seperlunya sebagai bukti pemenuhan permintaan.</p>
+        </div>
+
+        <div data-lang="en">
+          <p>Once your request is verified, all of the following data is permanently deleted:</p>
+          <ul>
+            <li><strong>Firebase Authentication account:</strong> Firebase UID, Gmail address, profile display name, and Google profile photo URL.</li>
+            <li><strong>Cloud Firestore data (<code class="code-chip">/users/{uid}</code>):</strong> all synced transactions, wallets, categories, budgets, bills, saving goals, and account preferences.</li>
+          </ul>
+          <p><strong>Processing timeline:</strong> completed within <strong>7 business days</strong> of receiving a verified request.</p>
+          <p><strong>Data retained after deletion:</strong> No financial ledger records or in-app profile data are retained once deletion finishes. Deletion request email correspondence is kept only as briefly as needed to confirm completion.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Valry &middot; Mohajerani</span>
+      <div class="footer-links">
+        <a href="index.html">
+          <span data-lang="id">Beranda</span>
+          <span data-lang="en">Home</span>
+        </a>
+        <a href="privacy-policy.html">
+          <span data-lang="id">Kebijakan Privasi</span>
+          <span data-lang="en">Privacy Policy</span>
+        </a>
+        <a href="https://github.com/ariefmohajerani/valry" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var titles = {
+        id: "Hapus Akun & Data — Valry",
+        en: "Account & Data Deletion — Valry"
+      };
+      var buttons = document.querySelectorAll("[data-set-lang]");
+      function applyLang(lang) {
+        var next = lang === "en" ? "en" : "id";
+        document.documentElement.lang = next;
+        document.title = titles[next];
+        buttons.forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-set-lang") === next ? "true" : "false");
+        });
+        try {
+          window.localStorage.setItem("valry_docs_lang", next);
+        } catch (e) {}
+      }
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          applyLang(btn.getAttribute("data-set-lang"));
+        });
+      });
+      var saved = null;
+      try {
+        saved = window.localStorage.getItem("valry_docs_lang");
+      } catch (e) {}
+      if (saved === "en" || saved === "id") {
+        applyLang(saved);
+      }
+    })();
+  </script>
+</body>
+</html>
