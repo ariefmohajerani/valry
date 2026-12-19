@@ -47,7 +47,10 @@ internal object GitHubReleaseParser {
         isLenient = true
     }
 
-    fun parseReleaseJson(rawJson: String): AppReleaseInfo {
+    fun parseReleaseJson(
+        rawJson: String,
+        requireApkAsset: Boolean = true,
+    ): AppReleaseInfo {
         val dto = json.decodeFromString(GitHubReleaseDto.serializer(), rawJson)
         val tagName = dto.tagName.trim()
         require(tagName.isNotEmpty()) { "Tag rilis GitHub tidak ditemukan." }
@@ -55,14 +58,19 @@ internal object GitHubReleaseParser {
         val apkAsset = dto.assets.firstOrNull { asset ->
             asset.name.endsWith(".apk", ignoreCase = true) ||
                 asset.contentType.equals("application/vnd.android.package-archive", ignoreCase = true)
-        } ?: throw IllegalStateException("Berkas APK belum tersedia pada rilis $tagName.")
-
-        val downloadUrl = apkAsset.browserDownloadUrl.trim()
-        require(downloadUrl.startsWith("https://")) {
-            "Tautan unduhan APK tidak valid untuk rilis $tagName."
+        }
+        if (requireApkAsset && apkAsset == null) {
+            throw IllegalStateException("Berkas APK belum tersedia pada rilis $tagName.")
         }
 
-        val sha256Hex = apkAsset.digest
+        val downloadUrl = apkAsset?.browserDownloadUrl?.trim().orEmpty()
+        if (requireApkAsset) {
+            require(downloadUrl.startsWith("https://")) {
+                "Tautan unduhan APK tidak valid untuk rilis $tagName."
+            }
+        }
+
+        val sha256Hex = apkAsset?.digest
             ?.trim()
             ?.removePrefix("sha256:")
             ?.lowercase()
@@ -75,9 +83,11 @@ internal object GitHubReleaseParser {
             versionName = AppVersionHelper.normalizeVersion(tagName).ifEmpty { tagName },
             title = dto.name.trim().ifEmpty { "Valry $tagName" },
             releaseNotes = cleanNotes,
-            apkFileName = apkAsset.name.trim().ifEmpty { "valry-$tagName.apk" },
+            apkFileName = apkAsset?.name?.trim().orEmpty().ifEmpty {
+                if (requireApkAsset) "valry-$tagName.apk" else ""
+            },
             apkDownloadUrl = downloadUrl,
-            apkSizeBytes = apkAsset.size,
+            apkSizeBytes = apkAsset?.size ?: 0L,
             sha256Hex = sha256Hex,
             htmlUrl = dto.htmlUrl.trim().ifEmpty { "https://github.com/ariefmohajerani/valry/releases/tag/$tagName" },
         )
@@ -128,7 +138,9 @@ class AppUpdateRepository @Inject constructor(
         return target
     }
 
-    suspend fun fetchLatestRelease(): AppReleaseInfo = withContext(Dispatchers.IO) {
+    suspend fun fetchLatestRelease(
+        requireApkAsset: Boolean = BuildConfig.ENABLE_SELF_UPDATE,
+    ): AppReleaseInfo = withContext(Dispatchers.IO) {
         val conn = openConnection(
             urlString = LATEST_RELEASE_API_URL,
             acceptHeader = "application/vnd.github+json",
@@ -140,7 +152,7 @@ class AppUpdateRepository @Inject constructor(
                 throw IOException(mapHttpErrorMessage(code, conn.getHeaderField("X-RateLimit-Remaining")))
             }
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            GitHubReleaseParser.parseReleaseJson(body)
+            GitHubReleaseParser.parseReleaseJson(body, requireApkAsset = requireApkAsset)
         } finally {
             conn.disconnect()
         }

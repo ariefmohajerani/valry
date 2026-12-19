@@ -805,67 +805,79 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SettingsSectionHeader(tr("Tentang & legal", "About & legal"))
                 val hasAccount = !isLocalGuest && effectiveEmail.isNotBlank()
-                val showSelfUpdateRow = BuildConfig.ENABLE_SELF_UPDATE
-                val totalRows = if (showSelfUpdateRow) 5 else 4
+                val totalRows = 5
                 var rowIdx = 0
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (showSelfUpdateRow) {
-                        val (updateSubtitle, updateBadge) = when (val state = updateState) {
-                            AppUpdateUiState.Idle -> tr(
+                    val (updateSubtitle, updateBadge) = when (val state = updateState) {
+                        AppUpdateUiState.Idle -> if (BuildConfig.ENABLE_SELF_UPDATE) {
+                            tr(
                                 "Cek & pasang pembaruan langsung dari GitHub",
                                 "Check & install updates directly from GitHub",
                             ) to null
-                            AppUpdateUiState.Checking -> tr(
-                                "Memeriksa pembaruan terbaru...",
-                                "Checking for latest updates...",
+                        } else {
+                            tr(
+                                "Cek versi & catatan perubahan untuk Google Play",
+                                "Check latest version & release notes for Google Play",
                             ) to null
-                            is AppUpdateUiState.UpToDate -> tr(
-                                "Sudah versi terbaru (v${state.currentVersion})",
-                                "Up to date (v${state.currentVersion})",
-                            ) to null
-                            is AppUpdateUiState.UpdateAvailable -> {
+                        }
+                        AppUpdateUiState.Checking -> tr(
+                            "Memeriksa pembaruan terbaru...",
+                            "Checking for latest updates...",
+                        ) to null
+                        is AppUpdateUiState.UpToDate -> tr(
+                            "Sudah versi terbaru (v${state.currentVersion})",
+                            "Up to date (v${state.currentVersion})",
+                        ) to null
+                        is AppUpdateUiState.UpdateAvailable -> {
+                            val detail = if (BuildConfig.ENABLE_SELF_UPDATE) {
                                 val size = AppVersionHelper.formatFileSize(state.release.apkSizeBytes)
                                 tr(
                                     "Versi baru ${state.release.tagName} tersedia ($size)",
                                     "New version ${state.release.tagName} available ($size)",
-                                ) to tr("Baru", "New")
-                            }
-                            is AppUpdateUiState.Downloading -> {
-                                val pctText = if (state.totalBytes > 0L) {
-                                    val pct = ((state.downloadedBytes.toDouble() / state.totalBytes) * 100.0)
-                                        .roundToInt()
-                                        .coerceIn(0, 100)
-                                    " ($pct%)"
-                                } else {
-                                    ""
-                                }
+                                )
+                            } else {
                                 tr(
-                                    "Mengunduh ${state.release.tagName}$pctText...",
-                                    "Downloading ${state.release.tagName}$pctText...",
-                                ) to null
+                                    "Versi baru ${state.release.tagName} tersedia di Google Play",
+                                    "New version ${state.release.tagName} available on Google Play",
+                                )
                             }
-                            is AppUpdateUiState.ReadyToInstall -> tr(
-                                "APK ${state.release.tagName} siap dipasang",
-                                "APK ${state.release.tagName} ready to install",
-                            ) to tr("Siap", "Ready")
-                            is AppUpdateUiState.Error -> tr(
-                                "Gagal memeriksa pembaruan · Ketuk untuk coba lagi",
-                                "Update check failed · Tap to retry",
+                            detail to tr("Baru", "New")
+                        }
+                        is AppUpdateUiState.Downloading -> {
+                            val pctText = if (state.totalBytes > 0L) {
+                                val pct = ((state.downloadedBytes.toDouble() / state.totalBytes) * 100.0)
+                                    .roundToInt()
+                                    .coerceIn(0, 100)
+                                " ($pct%)"
+                            } else {
+                                ""
+                            }
+                            tr(
+                                "Mengunduh ${state.release.tagName}$pctText...",
+                                "Downloading ${state.release.tagName}$pctText...",
                             ) to null
                         }
-
-                        SettingsActionRow(
-                            icon = Icons.Rounded.SystemUpdate,
-                            title = tr("Periksa Pembaruan", "Check for Updates"),
-                            subtitle = updateSubtitle,
-                            containerShape = groupedItemShape(rowIdx++, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
-                            iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            onClick = { onOpenAppUpdate(updateBounds.rect) },
-                            modifier = Modifier.onGloballyPositioned { updateBounds.rect = it.boundsInRoot() },
-                            trailingBadge = updateBadge,
-                        )
+                        is AppUpdateUiState.ReadyToInstall -> tr(
+                            "APK ${state.release.tagName} siap dipasang",
+                            "APK ${state.release.tagName} ready to install",
+                        ) to tr("Siap", "Ready")
+                        is AppUpdateUiState.Error -> tr(
+                            "Gagal memeriksa pembaruan · Ketuk untuk coba lagi",
+                            "Update check failed · Tap to retry",
+                        ) to null
                     }
+
+                    SettingsActionRow(
+                        icon = Icons.Rounded.SystemUpdate,
+                        title = tr("Periksa Pembaruan", "Check for Updates"),
+                        subtitle = updateSubtitle,
+                        containerShape = groupedItemShape(rowIdx++, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = { onOpenAppUpdate(updateBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { updateBounds.rect = it.boundsInRoot() },
+                        trailingBadge = updateBadge,
+                    )
 
                     SettingsActionRow(
                         icon = Icons.Rounded.Description,
