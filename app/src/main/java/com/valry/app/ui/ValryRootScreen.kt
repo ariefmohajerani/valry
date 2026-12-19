@@ -271,6 +271,8 @@ fun ValryRootScreen(
     val settingsUpdateState by settingsViewModel.updateState.collectAsStateWithLifecycle()
     val settingsBackupState by settingsViewModel.backupState.collectAsStateWithLifecycle()
     val localBackupSummary by settingsViewModel.localBackupSummary.collectAsStateWithLifecycle()
+    val autoBackupSettings by settingsViewModel.autoBackupSettings.collectAsStateWithLifecycle()
+    val isRunningAutoBackup by settingsViewModel.isRunningAutoBackup.collectAsStateWithLifecycle()
     val cloudSyncState by settingsViewModel.cloudSyncState.collectAsStateWithLifecycle()
     val meSnapshot by settingsViewModel.meSnapshotState.collectAsStateWithLifecycle()
     val isClearingTransactions by settingsViewModel.isClearingTransactions.collectAsStateWithLifecycle()
@@ -1647,11 +1649,49 @@ fun ValryRootScreen(
                     JsonBackupSheet(
                         backupState = settingsBackupState,
                         localSummary = localBackupSummary,
+                        autoBackupSettings = autoBackupSettings,
+                        isRunningAutoBackup = isRunningAutoBackup,
                         isSignedInToCloud = isSignedInToCloud,
                         onExportBackupJson = settingsViewModel::exportBackupJson,
                         onBackupFileLoaded = settingsViewModel::loadBackupPreview,
                         onBackupFileError = settingsViewModel::reportBackupError,
                         onConfirmRestore = settingsViewModel::confirmRestoreBackup,
+                        onToggleAutoBackup = settingsViewModel::setAutoBackupEnabled,
+                        onSelectAutoBackupFrequency = settingsViewModel::setAutoBackupFrequency,
+                        onAutoBackupFolderPicked = { uri ->
+                            settingsViewModel.onAutoBackupFolderPicked(uri) { result ->
+                                showInfoSnackbar(
+                                    if (result.isSuccess) {
+                                        lang.pick(
+                                            "Auto-backup aktif & cadangan pertama berhasil disimpan",
+                                            "Auto-backup enabled & first snapshot saved",
+                                        )
+                                    } else {
+                                        result.exceptionOrNull()?.message ?: lang.pick(
+                                            "Gagal menyimpan backup ke folder yang dipilih",
+                                            "Failed to save backup to selected folder",
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                        onRunAutoBackupNow = {
+                            settingsViewModel.runAutoBackupNow { result ->
+                                showInfoSnackbar(
+                                    if (result.isSuccess) {
+                                        lang.pick(
+                                            "Backup otomatis berhasil diperbarui",
+                                            "Auto-backup updated successfully",
+                                        )
+                                    } else {
+                                        result.exceptionOrNull()?.message ?: lang.pick(
+                                            "Gagal memperbarui backup otomatis",
+                                            "Failed to update auto-backup",
+                                        )
+                                    },
+                                )
+                            }
+                        },
                         onResetState = settingsViewModel::resetBackupState,
                         onShowMessage = ::showInfoSnackbar,
                         onClose = { activeSettingsModal = null },

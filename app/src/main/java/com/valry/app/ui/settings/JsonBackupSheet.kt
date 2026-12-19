@@ -23,7 +23,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.SaveAs
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
@@ -34,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +58,9 @@ import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
+import com.valry.app.data.local.AutoBackupPreferences
+import com.valry.app.domain.backup.AutoBackupFrequency
+import com.valry.app.domain.backup.AutoBackupSettings
 import com.valry.app.domain.backup.JsonRestoreMode
 import com.valry.app.domain.backup.ValryBackupSummary
 import kotlinx.coroutines.Dispatchers
@@ -73,11 +79,17 @@ private const val MAX_BACKUP_BYTES = 15 * 1024 * 1024
 fun JsonBackupSheet(
     backupState: JsonBackupUiState,
     localSummary: ValryBackupSummary,
+    autoBackupSettings: AutoBackupSettings,
+    isRunningAutoBackup: Boolean,
     isSignedInToCloud: Boolean,
     onExportBackupJson: suspend () -> String,
     onBackupFileLoaded: (rawJson: String, fileName: String) -> Unit,
     onBackupFileError: (String) -> Unit,
     onConfirmRestore: (JsonRestoreMode) -> Unit,
+    onToggleAutoBackup: (Boolean) -> Unit,
+    onSelectAutoBackupFrequency: (AutoBackupFrequency) -> Unit,
+    onAutoBackupFolderPicked: (Uri) -> Unit,
+    onRunAutoBackupNow: () -> Unit,
     onResetState: () -> Unit,
     onShowMessage: (String) -> Unit,
     onClose: () -> Unit,
@@ -90,6 +102,14 @@ fun JsonBackupSheet(
     val lang = ValryThemeTokens.language
     var selectedRestoreMode by remember(backupState) { mutableStateOf(JsonRestoreMode.MERGE) }
     var isExporting by remember { mutableStateOf(false) }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            onAutoBackupFolderPicked(uri)
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -282,6 +302,22 @@ fun JsonBackupSheet(
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
+
+                AutoBackupCard(
+                    settings = autoBackupSettings,
+                    isRunning = isRunningAutoBackup,
+                    lang = lang,
+                    onToggleEnabled = { enable ->
+                        if (enable && !autoBackupSettings.hasFolder) {
+                            folderPickerLauncher.launch(null)
+                        } else {
+                            onToggleAutoBackup(enable)
+                        }
+                    },
+                    onSelectFrequency = onSelectAutoBackupFrequency,
+                    onPickFolder = { folderPickerLauncher.launch(null) },
+                    onRunNow = onRunAutoBackupNow,
+                )
 
                 TextButton(
                     onClick = onClose,
@@ -669,6 +705,209 @@ private fun RestoreModeOptionCard(
                     },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun AutoBackupCard(
+    settings: AutoBackupSettings,
+    isRunning: Boolean,
+    lang: ValryLanguage,
+    onToggleEnabled: (Boolean) -> Unit,
+    onSelectFrequency: (AutoBackupFrequency) -> Unit,
+    onPickFolder: () -> Unit,
+    onRunNow: () -> Unit,
+) {
+    val valryColors = ValryThemeTokens.colors
+    val lastRunText = remember(settings.lastBackupAtMillis, lang) {
+        formatExportedTimestamp(settings.lastBackupAtMillis, lang)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("Auto-Backup Lokal", "Local Auto-Backup"),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = tr(
+                            "Simpan otomatis maks. 2 file (latest & prev) di folder pilihanmu.",
+                            "Keep up to 2 rolling files (latest & prev) in your chosen folder.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = settings.enabled,
+                    onCheckedChange = onToggleEnabled,
+                )
+            }
+
+            if (settings.hasFolder || settings.enabled) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FrequencyOptionChip(
+                        label = tr("Harian", "Daily"),
+                        selected = settings.frequency == AutoBackupFrequency.DAILY,
+                        onClick = { onSelectFrequency(AutoBackupFrequency.DAILY) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    FrequencyOptionChip(
+                        label = tr("Mingguan", "Weekly"),
+                        selected = settings.frequency == AutoBackupFrequency.WEEKLY,
+                        onClick = { onSelectFrequency(AutoBackupFrequency.WEEKLY) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onPickFolder,
+                        enabled = !isRunning,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (settings.hasFolder) {
+                                tr("Ganti Folder", "Change Folder")
+                            } else {
+                                tr("Pilih Folder", "Choose Folder")
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                        )
+                    }
+
+                    Button(
+                        onClick = onRunNow,
+                        enabled = settings.hasFolder && !isRunning,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        if (isRunning) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Sync,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = tr("Backup Kini", "Back Up Now"),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+
+                if (settings.folderDisplayName.isNotBlank()) {
+                    Text(
+                        text = tr(
+                            "Folder: ${settings.folderDisplayName}",
+                            "Folder: ${settings.folderDisplayName}",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (settings.lastBackupStatus == AutoBackupPreferences.STATUS_ERROR && settings.lastBackupError.isNotBlank()) {
+                    Text(
+                        text = settings.lastBackupError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else if (lastRunText != null) {
+                    Text(
+                        text = tr(
+                            "Backup terakhir: $lastRunText",
+                            "Last backup: $lastRunText",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = valryColors.positive,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FrequencyOptionChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        modifier = modifier
+            .height(40.dp)
+            .semantics {
+                this.role = Role.RadioButton
+                this.selected = selected
+            }
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
         }
     }
 }

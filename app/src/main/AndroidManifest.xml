@@ -33,6 +33,15 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".core.backup.AutoBackupReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.valry.app.ACTION_AUTO_BACKUP" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

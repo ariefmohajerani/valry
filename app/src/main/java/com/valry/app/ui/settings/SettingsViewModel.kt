@@ -1,12 +1,17 @@
 package com.valry.app.ui.settings
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valry.app.BuildConfig
+import com.valry.app.core.backup.AutoBackupRunner
+import com.valry.app.core.backup.AutoBackupSafWriter
+import com.valry.app.core.backup.AutoBackupScheduler
 import com.valry.app.core.reminder.AppUpdateNotifier
 import com.valry.app.core.util.PlayStoreHelper
+import com.valry.app.data.local.AutoBackupPreferences
 import com.valry.app.data.remote.CloudSyncManager
 import com.valry.app.data.remote.CloudSyncUiState
 import com.valry.app.data.repository.AppUpdateRepository
@@ -16,6 +21,9 @@ import com.valry.app.data.repository.JsonBackupRepository
 import com.valry.app.data.repository.PlanningRepository
 import com.valry.app.data.repository.TransactionRepository
 import com.valry.app.data.repository.WalletRepository
+import com.valry.app.domain.backup.AutoBackupFrequency
+import com.valry.app.domain.backup.AutoBackupPolicy
+import com.valry.app.domain.backup.AutoBackupSettings
 import com.valry.app.domain.backup.JsonRestoreMode
 import com.valry.app.domain.backup.ValryBackupPayload
 import com.valry.app.domain.backup.ValryBackupSummary
@@ -178,6 +186,9 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val transactionRepository: TransactionRepository,
     private val jsonBackupRepository: JsonBackupRepository,
+    private val autoBackupPreferences: AutoBackupPreferences,
+    private val autoBackupRunner: AutoBackupRunner,
+    private val autoBackupSafWriter: AutoBackupSafWriter,
     private val appUpdateRepository: AppUpdateRepository,
     walletRepository: WalletRepository,
     planningRepository: PlanningRepository,
@@ -193,6 +204,11 @@ class SettingsViewModel @Inject constructor(
 
     private val _localBackupSummary = MutableStateFlow(ValryBackupSummary())
     val localBackupSummary: StateFlow<ValryBackupSummary> = _localBackupSummary.asStateFlow()
+
+    val autoBackupSettings: StateFlow<AutoBackupSettings> = autoBackupPreferences.settingsFlow
+
+    private val _isRunningAutoBackup = MutableStateFlow(false)
+    val isRunningAutoBackup: StateFlow<Boolean> = _isRunningAutoBackup.asStateFlow()
 
     private val _isClearingTransactions = MutableStateFlow(false)
     val isClearingTransactions: StateFlow<Boolean> = _isClearingTransactions.asStateFlow()
@@ -228,6 +244,65 @@ class SettingsViewModel @Inject constructor(
             }
         }
         checkForUpdatesSilently()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { autoBackupRunner.runIfDue() }
+        }
+    }
+
+    fun setAutoBackupEnabled(enabled: Boolean) {
+        val updated = autoBackupPreferences.setEnabled(enabled)
+        AutoBackupScheduler.scheduleOrCancel(
+            context = appContext,
+            enabled = updated.enabled,
+            frequency = updated.frequency,
+            hasFolder = updated.hasFolder,
+        )
+    }
+
+    fun setAutoBackupFrequency(frequency: AutoBackupFrequency) {
+        val updated = autoBackupPreferences.setFrequency(frequency)
+        AutoBackupScheduler.scheduleOrCancel(
+            context = appContext,
+            enabled = updated.enabled,
+            frequency = updated.frequency,
+            hasFolder = updated.hasFolder,
+        )
+    }
+
+    fun onAutoBackupFolderPicked(uri: Uri, onComplete: (Result<Int>) -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                autoBackupSafWriter.persistFolderPermission(uri)
+            }.onFailure { err ->
+                val msg = err.message ?: "Gagal menyimpan izin folder backup."
+                autoBackupPreferences.recordFailure(msg)
+                onComplete(Result.failure(err))
+                return@launch
+            }
+            val displayName = AutoBackupPolicy.formatFolderDisplayName(uri.toString())
+            val saved = autoBackupPreferences.saveFolder(uri.toString(), displayName)
+            val enabled = if (!saved.enabled) autoBackupPreferences.setEnabled(true) else saved
+            AutoBackupScheduler.scheduleOrCancel(
+                context = appContext,
+                enabled = enabled.enabled,
+                frequency = enabled.frequency,
+                hasFolder = enabled.hasFolder,
+            )
+            runAutoBackupNow(onComplete)
+        }
+    }
+
+    fun runAutoBackupNow(onComplete: ((Result<Int>) -> Unit)? = null) {
+        if (_isRunningAutoBackup.value) return
+        viewModelScope.launch {
+            _isRunningAutoBackup.value = true
+            try {
+                val result = autoBackupRunner.runNow()
+                onComplete?.invoke(result)
+            } finally {
+                _isRunningAutoBackup.value = false
+            }
+        }
     }
 
     fun triggerCloudSync() {

@@ -1222,6 +1222,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.6",
+        title = "Backup & Pulihkan JSON Lengkap + Auto-Backup Rolling 2 File",
+        notes = listOf(
+            "Menambahkan menu Backup & Pulihkan JSON di Tab Me > Manajemen data (berlaku untuk Mode Tamu maupun akun Google) guna mengekspor dan memulihkan seluruh 6 tabel data Valry lewat pemilih berkas Android tanpa izin penyimpanan tambahan.",
+            "Menghadirkan pratinjau isi berkas backup, validasi struktur & relasi data, serta pilihan pemulihan Gabungkan (aman, deduplikasi otomatis) atau Ganti Semua Data secara atomik.",
+            "Menambahkan Auto-Backup Lokal terjadwal (default mati) dengan pilihan Harian atau Mingguan ke folder pilihanmu, menyimpan maksimal 2 file terbaru (valry-backup-latest.json dan valry-backup-prev.json) agar hemat ruang dan aman dari penulisan terputus.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.5",
         title = "Pembaruan Google Play & Notifikasi Versi Baru di Tab Me",
         notes = listOf(

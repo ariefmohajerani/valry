@@ -2,6 +2,15 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.6] - 2026-12-19
+
+### Added
+- **Manual JSON Backup & Restore (`JsonBackupModels`, `JsonBackupRepository`, `JsonBackupSheet`)**: Added full 6-table local JSON snapshot export and restore (`categories`, `wallets`, `transactions`, `budgets`, `plannedBills`, `savingGoals`) inside **Tab `Me` > Manajemen data > Backup & Pulihkan JSON** using Android SAF (`CreateDocument` / `OpenDocument`, 15 MB read cap, zero extra storage permissions). Includes unencrypted-file warning, pre-restore preview card, strict JSON/FK validation, and atomic `MERGE` (deduplication + FK remapping) or `REPLACE` (with Cloud Sync delete outbox tracking) modes.
+- **Scheduled Local Rolling Auto-Backup (`AutoBackupModels`, `AutoBackupPreferences`, `AutoBackupSafWriter`, `AutoBackupRunner`, `AutoBackupScheduler`, `AutoBackupReceiver`)**: Added opt-in **Auto-Backup Lokal** (default OFF) inside `JsonBackupSheet` supporting **Harian** / **Mingguan** schedules via `AlarmManager` + `BOOT_COMPLETED` and silent due-check on app open. Persists user-selected SAF folder via `OpenDocumentTree` + `DocumentsContract` (zero new dependencies) and rotates atomically across at most 2 files (`valry-backup-latest.json` and `valry-backup-prev.json`) to protect against interrupted writes without bloating local storage.
+
+### Tested
+- **`JsonBackupTest` & `AutoBackupPolicyTest`**: Added unit test coverage for full 6-table JSON round-trips, corrupt/broken-FK rejection, `MERGE` deduplication and ID collision avoidance, `REPLACE` deletion tracking, scheduling due logic, rolling 2-file rotation planning, and SAF folder name decoding.
+
 ## [v1.9.5] - 2026-12-19
 
 ### Added
