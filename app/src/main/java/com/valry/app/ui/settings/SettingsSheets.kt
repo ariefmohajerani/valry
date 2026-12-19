@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shop
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
@@ -89,6 +90,7 @@ import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.ApkInstallHelper
+import com.valry.app.core.util.PlayStoreHelper
 import com.valry.app.domain.update.AppReleaseInfo
 import com.valry.app.domain.update.AppVersionHelper
 import com.valry.app.ui.navigation.LiquidGlassDockPreviewCard
@@ -1561,10 +1563,17 @@ fun AppUpdateSheet(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = tr(
-                            "Pembaruan v1.4.2+ memakai kunci rilis permanen sehingga data lokal tetap aman.",
-                            "Updates since v1.4.2 use a permanent release key so local data upgrades in-place.",
-                        ),
+                        text = if (BuildConfig.ENABLE_SELF_UPDATE) {
+                            tr(
+                                "Pembaruan v1.4.2+ memakai kunci rilis permanen sehingga data lokal tetap aman.",
+                                "Updates since v1.4.2 use a permanent release key so local data upgrades in-place.",
+                            )
+                        } else {
+                            tr(
+                                "Pembaruan resmi dipasang melalui Google Play Store agar data lokal & akun tetap aman.",
+                                "Official updates install via Google Play Store so your local data and account stay safe.",
+                            )
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1599,10 +1608,17 @@ fun AppUpdateSheet(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = tr(
-                                    "Menghubungi GitHub Releases untuk mengecek pembaruan APK.",
-                                    "Contacting GitHub Releases to check for APK updates.",
-                                ),
+                                text = if (BuildConfig.ENABLE_SELF_UPDATE) {
+                                    tr(
+                                        "Menghubungi GitHub Releases untuk mengecek pembaruan APK.",
+                                        "Contacting GitHub Releases to check for APK updates.",
+                                    )
+                                } else {
+                                    tr(
+                                        "Memeriksa versi terbaru & catatan rilis untuk Google Play.",
+                                        "Checking the latest version and release notes for Google Play.",
+                                    )
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1637,15 +1653,41 @@ fun AppUpdateSheet(
                                 color = valryColors.positive,
                             )
                             Text(
-                                text = tr(
-                                    "Rilis ${state.latestRelease.tagName} adalah versi paling baru di GitHub.",
-                                    "Release ${state.latestRelease.tagName} is the latest version on GitHub.",
-                                ),
+                                text = if (BuildConfig.ENABLE_SELF_UPDATE) {
+                                    tr(
+                                        "Rilis ${state.latestRelease.tagName} adalah versi paling baru di GitHub.",
+                                        "Release ${state.latestRelease.tagName} is the latest version on GitHub.",
+                                    )
+                                } else {
+                                    tr(
+                                        "Rilis ${state.latestRelease.tagName} adalah versi terbaru saat ini.",
+                                        "Release ${state.latestRelease.tagName} is the latest available version.",
+                                    )
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
+                }
+
+                OutlinedButton(
+                    onClick = { PlayStoreHelper.openPlayStoreListing(context) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shop,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = tr("Buka di Google Play", "Open on Google Play"),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
 
                 Button(
@@ -1691,7 +1733,7 @@ fun AppUpdateSheet(
                                 )
                             }
                             Text(
-                                text = sizeLabel,
+                                text = if (BuildConfig.ENABLE_SELF_UPDATE) sizeLabel else "Google Play",
                                 style = numericType.labelMetric,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1701,7 +1743,7 @@ fun AppUpdateSheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 200.dp)
+                                    .heightIn(max = 220.dp)
                                     .verticalScroll(rememberScrollState()),
                             ) {
                                 Text(
@@ -1714,43 +1756,104 @@ fun AppUpdateSheet(
                     }
                 }
 
-                Button(
-                    onClick = { onDownloadUpdate(release) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = tr("Unduh & Pasang ($sizeLabel)", "Download & Install ($sizeLabel)"),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
+                if (BuildConfig.ENABLE_SELF_UPDATE) {
+                    Button(
+                        onClick = { onDownloadUpdate(release) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = tr("Unduh & Pasang ($sizeLabel)", "Download & Install ($sizeLabel)"),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
 
-                OutlinedButton(
-                    onClick = { uriHandler.openUri(release.htmlUrl) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.OpenInBrowser,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                    OutlinedButton(
+                        onClick = { PlayStoreHelper.openPlayStoreListing(context) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shop,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = tr("Buka di Google Play", "Open on Google Play"),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+
+                    Text(
+                        text = tr(
+                            "Pindah dari APK GitHub ke Play Store memerlukan login Google atau ekspor CSV lalu uninstall APK GitHub (kunci sertifikat berbeda).",
+                            "Switching from the GitHub APK to Play Store requires Google sign-in or CSV export and uninstalling the GitHub APK (different signing keys).",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(tr("Buka Halaman Rilis", "Open Release Page"), style = MaterialTheme.typography.labelLarge)
+
+                    TextButton(
+                        onClick = { uriHandler.openUri(release.htmlUrl) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInBrowser,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(tr("Buka Halaman Rilis", "Open Release Page"), style = MaterialTheme.typography.labelLarge)
+                    }
+                } else {
+                    Button(
+                        onClick = { PlayStoreHelper.openPlayStoreListing(context) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shop,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = tr("Perbarui di Google Play", "Update on Google Play"),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+
+                    Text(
+                        text = tr(
+                            "Jika tombol Update belum tampil di Google Play, tunggu beberapa jam sampai peninjauan rilis selesai.",
+                            "If the Update button is not shown on Google Play yet, wait a few hours for release review to finish.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
@@ -2043,20 +2146,38 @@ fun AppUpdateSheet(
                     Text(tr("Coba Lagi", "Retry"), style = MaterialTheme.typography.labelLarge)
                 }
 
-                OutlinedButton(
-                    onClick = { uriHandler.openUri(state.fallbackUrl) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.OpenInBrowser,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(tr("Unduh Manual di Browser", "Download Manually in Browser"), style = MaterialTheme.typography.labelLarge)
+                if (BuildConfig.ENABLE_SELF_UPDATE) {
+                    OutlinedButton(
+                        onClick = { uriHandler.openUri(state.fallbackUrl) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInBrowser,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(tr("Unduh Manual di Browser", "Download Manually in Browser"), style = MaterialTheme.typography.labelLarge)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { PlayStoreHelper.openPlayStoreListing(context) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shop,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(tr("Buka di Google Play", "Open on Google Play"), style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }

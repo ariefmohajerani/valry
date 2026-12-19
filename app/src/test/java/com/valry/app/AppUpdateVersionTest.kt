@@ -79,4 +79,47 @@ class AppUpdateVersionTest {
         )
         assertEquals("2,2 MB", AppVersionHelper.formatFileSize(release.apkSizeBytes))
     }
+
+    @Test
+    fun parseReleaseJsonAllowsMissingApkAssetForPlayStoreChangelogMode() {
+        val sampleJson = """
+            {
+              "tag_name": "v1.9.5",
+              "name": "Valry v1.9.5",
+              "html_url": "https://github.com/ariefmohajerani/valry/releases/tag/v1.9.5",
+              "body": "## Valry v1.9.5\n- Check updates via Google Play with release notes\n- Update notification when a newer version is found",
+              "assets": [
+                {
+                  "name": "valry-v1.9.5-playstore.aab",
+                  "content_type": "application/octet-stream",
+                  "size": 11611468,
+                  "browser_download_url": "https://github.com/ariefmohajerani/valry/releases/download/v1.9.5/valry-v1.9.5-playstore.aab"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val release = GitHubReleaseParser.parseReleaseJson(sampleJson, requireApkAsset = false)
+        assertEquals("v1.9.5", release.tagName)
+        assertEquals("1.9.5", release.versionName)
+        assertEquals("", release.apkFileName)
+        assertEquals("", release.apkDownloadUrl)
+        assertEquals(0L, release.apkSizeBytes)
+        assertTrue(release.releaseNotes.contains("Check updates via Google Play with release notes"))
+        assertTrue(release.releaseNotes.contains("Update notification when a newer version is found"))
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun parseReleaseJsonRequiresApkAssetWhenSelfUpdateEnabled() {
+        val sampleJson = """
+            {
+              "tag_name": "v1.9.5",
+              "name": "Valry v1.9.5",
+              "body": "- Notes only",
+              "assets": []
+            }
+        """.trimIndent()
+
+        GitHubReleaseParser.parseReleaseJson(sampleJson, requireApkAsset = true)
+    }
 }

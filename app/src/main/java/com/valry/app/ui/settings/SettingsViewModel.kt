@@ -1,9 +1,12 @@
 package com.valry.app.ui.settings
 
+import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valry.app.BuildConfig
+import com.valry.app.core.reminder.AppUpdateNotifier
+import com.valry.app.core.util.PlayStoreHelper
 import com.valry.app.data.remote.CloudSyncManager
 import com.valry.app.data.remote.CloudSyncUiState
 import com.valry.app.data.repository.AppUpdateRepository
@@ -19,6 +22,7 @@ import com.valry.app.domain.model.WalletSummary
 import com.valry.app.domain.update.AppReleaseInfo
 import com.valry.app.domain.update.AppVersionHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -146,6 +150,7 @@ sealed interface AppUpdateUiState {
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val transactionRepository: TransactionRepository,
     private val appUpdateRepository: AppUpdateRepository,
     walletRepository: WalletRepository,
@@ -190,6 +195,7 @@ class SettingsViewModel @Inject constructor(
                 appUpdateRepository.purgeStaleCachedApks(BuildConfig.VERSION_NAME)
             }
         }
+        checkForUpdatesSilently()
     }
 
     fun triggerCloudSync() {
@@ -221,15 +227,13 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onUpdateSheetOpened() {
-        if (!BuildConfig.ENABLE_SELF_UPDATE) return
         val current = _updateState.value
         if (current is AppUpdateUiState.Idle || current is AppUpdateUiState.Error) {
-            checkForUpdates()
+            checkForUpdates(forceNotify = true)
         }
     }
 
-    fun checkForUpdates() {
-        if (!BuildConfig.ENABLE_SELF_UPDATE) return
+    fun checkForUpdates(forceNotify: Boolean = true) {
         if (_updateState.value is AppUpdateUiState.Downloading) return
         activeUpdateJob?.cancel()
         _updateState.value = AppUpdateUiState.Checking
@@ -237,7 +241,16 @@ class SettingsViewModel @Inject constructor(
             try {
                 val release = appUpdateRepository.fetchLatestRelease()
                 if (AppVersionHelper.isRemoteNewer(BuildConfig.VERSION_NAME, release.tagName)) {
-                    val cached = appUpdateRepository.getCachedVerifiedApk(release)
+                    AppUpdateNotifier.showUpdateAvailableNotification(
+                        context = appContext,
+                        release = release,
+                        force = forceNotify,
+                    )
+                    val cached = if (BuildConfig.ENABLE_SELF_UPDATE) {
+                        appUpdateRepository.getCachedVerifiedApk(release)
+                    } else {
+                        null
+                    }
                     _updateState.value = if (cached != null) {
                         AppUpdateUiState.ReadyToInstall(
                             release = release,
@@ -258,14 +271,54 @@ class SettingsViewModel @Inject constructor(
             } catch (error: Throwable) {
                 _updateState.value = AppUpdateUiState.Error(
                     message = mapUpdateErrorMessage(error, isDownload = false),
-                    fallbackUrl = AppUpdateRepository.RELEASES_PAGE_URL,
+                    fallbackUrl = defaultFallbackUrl(),
                     retryRelease = null,
                 )
             }
         }
     }
 
+    private fun checkForUpdatesSilently() {
+        viewModelScope.launch {
+            try {
+                val release = appUpdateRepository.fetchLatestRelease()
+                if (_updateState.value !is AppUpdateUiState.Idle) return@launch
+                if (AppVersionHelper.isRemoteNewer(BuildConfig.VERSION_NAME, release.tagName)) {
+                    AppUpdateNotifier.showUpdateAvailableNotification(
+                        context = appContext,
+                        release = release,
+                        force = false,
+                    )
+                    val cached = if (BuildConfig.ENABLE_SELF_UPDATE) {
+                        appUpdateRepository.getCachedVerifiedApk(release)
+                    } else {
+                        null
+                    }
+                    _updateState.value = if (cached != null) {
+                        AppUpdateUiState.ReadyToInstall(
+                            release = release,
+                            apkFile = cached,
+                            installTriggerId = 0,
+                        )
+                    } else {
+                        AppUpdateUiState.UpdateAvailable(release = release)
+                    }
+                } else {
+                    _updateState.value = AppUpdateUiState.UpToDate(
+                        currentVersion = BuildConfig.VERSION_NAME,
+                        latestRelease = release,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                // Silent check stays Idle offline so users never see unsolicited error alerts.
+            }
+        }
+    }
+
     fun downloadUpdate(release: AppReleaseInfo) {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return
         if (_updateState.value is AppUpdateUiState.Downloading) return
         activeUpdateJob?.cancel()
         _updateState.value = AppUpdateUiState.Downloading(
@@ -313,17 +366,25 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    private fun defaultFallbackUrl(): String {
+        return if (BuildConfig.ENABLE_SELF_UPDATE) {
+            AppUpdateRepository.RELEASES_PAGE_URL
+        } else {
+            PlayStoreHelper.WEB_URL
+        }
+    }
+
     private fun mapUpdateErrorMessage(error: Throwable, isDownload: Boolean): String {
         return when (error) {
             is UnknownHostException,
             is ConnectException,
             is SocketTimeoutException,
-            -> "Koneksi ke GitHub gagal atau timeout. Pastikan internet aktif lalu coba lagi."
+            -> "Koneksi ke server pembaruan gagal atau timeout. Pastikan internet aktif lalu coba lagi."
             else -> error.message?.takeIf { it.isNotBlank() }
                 ?: if (isDownload) {
                     "Gagal mengunduh berkas APK pembaruan."
                 } else {
-                    "Gagal memeriksa pembaruan dari GitHub."
+                    "Gagal memeriksa info versi terbaru."
                 }
         }
     }
