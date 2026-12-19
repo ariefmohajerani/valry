@@ -2,6 +2,18 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.5] - 2026-12-19
+
+### Added
+- **Play Store Update Routing & Update Notifications (`PlayStoreHelper`, `AppUpdateNotifier`, `AppUpdateRepository`, `SettingsViewModel`, `SettingsScreen`, `SettingsSheets`, `ValryRootScreen`)**:
+  - Re-enabled **Periksa Pembaruan** in Tab `Me` on the `playstore` distribution flavor with read-only changelog fetching (no APK download or `REQUEST_INSTALL_PACKAGES`), routing users straight to Google Play via `market://details?id=com.valry.app` with web fallback.
+  - Added Android system notifications on channel `valry_app_updates` (`POST_NOTIFICATIONS`-safe) displaying a changelog preview whenever a newer version is detected, deduplicated per tag on silent startup checks and forced on manual checks. Tapping opens Google Play on the `playstore` flavor or `MainActivity` on the `github` flavor.
+  - Preserved in-place APK updates on the `github` flavor while adding a secondary **Buka di Google Play** action with a clear different-signing-key migration note.
+- **Play Store Legal Docs & Submission Kit (`docs/`, `playstore/`)**: Added bilingual GitHub Pages legal hub (`privacy-policy.html`, `account-deletion.html`), `feature-graphic-1024x500.png`, and `PLAY_CONSOLE_GUIDE.md`.
+
+### Tested
+- **`AppUpdateVersionTest`**: Added regression coverage for APK-optional release parsing (`requireApkAsset = false`) and required-APK enforcement (`requireApkAsset = true`).
+
 ## [v1.9.4] - 2026-12-18
 
 ### Changed

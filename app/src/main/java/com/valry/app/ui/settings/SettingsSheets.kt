@@ -1222,6 +1222,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.5",
+        title = "Pembaruan Google Play & Notifikasi Versi Baru di Tab Me",
+        notes = listOf(
+            "Mengaktifkan kembali menu Periksa Pembaruan di Tab Me pada build Google Play untuk mengecek versi terbaru beserta catatan perubahan secara langsung, lalu mengarahkan ke halaman Valry di Play Store tanpa unduhan APK luar.",
+            "Menambahkan notifikasi sistem Android saat versi baru terdeteksi lengkap dengan cuplikan catatan perubahan serta badge Baru di baris Periksa Pembaruan.",
+            "Menambahkan tombol Buka di Google Play pada build GitHub disertai pengingat migrasi aman (login Google atau ekspor CSV lalu uninstall APK GitHub karena kunci tanda tangan berbeda).",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.4",
         title = "Ringkasan Bersih Harian di Tab Transaksi",
         notes = listOf(
