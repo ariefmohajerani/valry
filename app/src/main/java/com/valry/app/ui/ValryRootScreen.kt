@@ -129,6 +129,7 @@ import com.valry.app.ui.settings.AppUpdateSheet
 import com.valry.app.ui.settings.ChangelogSheet
 import com.valry.app.ui.settings.ClearTransactionsConfirmSheet
 import com.valry.app.ui.settings.DailyReminderSheet
+import com.valry.app.ui.settings.JsonBackupSheet
 import com.valry.app.ui.settings.LanguageSettingsSheet
 import com.valry.app.ui.settings.LiquidGlassSettingsSheet
 import com.valry.app.ui.settings.ProfileEditorSheet
@@ -227,6 +228,7 @@ private enum class SettingsModalSheet {
     LIQUID_GLASS,
     LANGUAGE,
     DAILY_REMINDER,
+    JSON_BACKUP,
     CLEAR_TRANSACTIONS_CONFIRM,
     APP_UPDATE,
     CHANGELOG,
@@ -267,6 +269,8 @@ fun ValryRootScreen(
     val planningState by planningViewModel.uiState.collectAsStateWithLifecycle()
     val transactionSheetState by transactionSheetViewModel.uiState.collectAsStateWithLifecycle()
     val settingsUpdateState by settingsViewModel.updateState.collectAsStateWithLifecycle()
+    val settingsBackupState by settingsViewModel.backupState.collectAsStateWithLifecycle()
+    val localBackupSummary by settingsViewModel.localBackupSummary.collectAsStateWithLifecycle()
     val cloudSyncState by settingsViewModel.cloudSyncState.collectAsStateWithLifecycle()
     val meSnapshot by settingsViewModel.meSnapshotState.collectAsStateWithLifecycle()
     val isClearingTransactions by settingsViewModel.isClearingTransactions.collectAsStateWithLifecycle()
@@ -845,6 +849,10 @@ fun ValryRootScreen(
                             secondaryOriginColor = rowOriginColor
                             secondaryOriginCorner = 24.dp
                             showCategoryManagerSheet = true
+                        },
+                        onOpenJsonBackup = { bounds ->
+                            settingsViewModel.onJsonBackupSheetOpened()
+                            openSettingsSheet(SettingsModalSheet.JSON_BACKUP, bounds)
                         },
                         onRequestClearTransactions = { bounds -> openSettingsSheet(SettingsModalSheet.CLEAR_TRANSACTIONS_CONFIRM, bounds) },
                         onOpenAppUpdate = { bounds ->
@@ -1631,6 +1639,24 @@ fun ValryRootScreen(
                     },
                     onClose = { activeSettingsModal = null },
                 )
+                SettingsModalSheet.JSON_BACKUP -> {
+                    val authProfile = (authStage as? AuthStage.Authenticated)?.profile
+                    val isLocalGuest = (authStage as? AuthStage.Authenticated)?.isLocalOfflineGuest == true
+                    val effectiveEmail = authProfile?.email?.ifBlank { prefs.accountEmail } ?: prefs.accountEmail
+                    val isSignedInToCloud = !isLocalGuest && effectiveEmail.isNotBlank()
+                    JsonBackupSheet(
+                        backupState = settingsBackupState,
+                        localSummary = localBackupSummary,
+                        isSignedInToCloud = isSignedInToCloud,
+                        onExportBackupJson = settingsViewModel::exportBackupJson,
+                        onBackupFileLoaded = settingsViewModel::loadBackupPreview,
+                        onBackupFileError = settingsViewModel::reportBackupError,
+                        onConfirmRestore = settingsViewModel::confirmRestoreBackup,
+                        onResetState = settingsViewModel::resetBackupState,
+                        onShowMessage = ::showInfoSnackbar,
+                        onClose = { activeSettingsModal = null },
+                    )
+                }
                 SettingsModalSheet.CLEAR_TRANSACTIONS_CONFIRM -> {
                     val authProfile = (authStage as? AuthStage.Authenticated)?.profile
                     val isLocalGuest = (authStage as? AuthStage.Authenticated)?.isLocalOfflineGuest == true

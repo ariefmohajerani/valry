@@ -12,9 +12,15 @@ import com.valry.app.data.remote.CloudSyncUiState
 import com.valry.app.data.repository.AppUpdateRepository
 import com.valry.app.data.repository.AuthRepository
 import com.valry.app.data.repository.AuthStage
+import com.valry.app.data.repository.JsonBackupRepository
 import com.valry.app.data.repository.PlanningRepository
 import com.valry.app.data.repository.TransactionRepository
 import com.valry.app.data.repository.WalletRepository
+import com.valry.app.domain.backup.JsonRestoreMode
+import com.valry.app.domain.backup.ValryBackupPayload
+import com.valry.app.domain.backup.ValryBackupSummary
+import com.valry.app.domain.backup.ValryJsonBackupCodec
+import com.valry.app.domain.backup.ValryRestoreResult
 import com.valry.app.domain.model.BudgetOverview
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -148,10 +154,30 @@ sealed interface AppUpdateUiState {
     ) : AppUpdateUiState
 }
 
+sealed interface JsonBackupUiState {
+    data object Idle : JsonBackupUiState
+    data object Working : JsonBackupUiState
+
+    data class PreviewReady(
+        val fileName: String,
+        val payload: ValryBackupPayload,
+        val summary: ValryBackupSummary,
+    ) : JsonBackupUiState
+
+    data class Completed(
+        val result: ValryRestoreResult,
+    ) : JsonBackupUiState
+
+    data class Error(
+        val message: String,
+    ) : JsonBackupUiState
+}
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val transactionRepository: TransactionRepository,
+    private val jsonBackupRepository: JsonBackupRepository,
     private val appUpdateRepository: AppUpdateRepository,
     walletRepository: WalletRepository,
     planningRepository: PlanningRepository,
@@ -161,6 +187,12 @@ class SettingsViewModel @Inject constructor(
 
     private val _updateState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
     val updateState: StateFlow<AppUpdateUiState> = _updateState.asStateFlow()
+
+    private val _backupState = MutableStateFlow<JsonBackupUiState>(JsonBackupUiState.Idle)
+    val backupState: StateFlow<JsonBackupUiState> = _backupState.asStateFlow()
+
+    private val _localBackupSummary = MutableStateFlow(ValryBackupSummary())
+    val localBackupSummary: StateFlow<ValryBackupSummary> = _localBackupSummary.asStateFlow()
 
     private val _isClearingTransactions = MutableStateFlow(false)
     val isClearingTransactions: StateFlow<Boolean> = _isClearingTransactions.asStateFlow()
@@ -204,6 +236,69 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun exportTransactionsCsv(): String {
         return transactionRepository.exportCsvContent()
+    }
+
+    fun onJsonBackupSheetOpened() {
+        _backupState.value = JsonBackupUiState.Idle
+        refreshLocalBackupSummary()
+    }
+
+    fun refreshLocalBackupSummary() {
+        viewModelScope.launch {
+            runCatching {
+                jsonBackupRepository.getCurrentSnapshotSummary()
+            }.onSuccess { summary ->
+                _localBackupSummary.value = summary
+            }
+        }
+    }
+
+    suspend fun exportBackupJson(): String {
+        return jsonBackupRepository.exportBackupJson()
+    }
+
+    fun loadBackupPreview(rawJson: String, fileName: String) {
+        _backupState.value = JsonBackupUiState.Working
+        viewModelScope.launch(Dispatchers.Default) {
+            val result = jsonBackupRepository.parseBackupJson(rawJson)
+            result.onSuccess { payload ->
+                _backupState.value = JsonBackupUiState.PreviewReady(
+                    fileName = fileName.ifBlank { "backup.json" },
+                    payload = payload,
+                    summary = ValryJsonBackupCodec.summarize(payload),
+                )
+            }.onFailure { err ->
+                _backupState.value = JsonBackupUiState.Error(
+                    err.message ?: "Berkas backup JSON tidak dapat dibaca.",
+                )
+            }
+        }
+    }
+
+    fun confirmRestoreBackup(mode: JsonRestoreMode) {
+        val current = _backupState.value as? JsonBackupUiState.PreviewReady ?: return
+        _backupState.value = JsonBackupUiState.Working
+        viewModelScope.launch {
+            try {
+                val result = jsonBackupRepository.restoreBackup(current.payload, mode)
+                _backupState.value = JsonBackupUiState.Completed(result)
+                refreshLocalBackupSummary()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (err: Throwable) {
+                _backupState.value = JsonBackupUiState.Error(
+                    err.message ?: "Gagal memulihkan data dari berkas JSON.",
+                )
+            }
+        }
+    }
+
+    fun resetBackupState() {
+        _backupState.value = JsonBackupUiState.Idle
+    }
+
+    fun reportBackupError(message: String) {
+        _backupState.value = JsonBackupUiState.Error(message)
     }
 
     fun clearAllTransactions(
