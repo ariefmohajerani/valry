@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Sync
@@ -83,6 +84,7 @@ fun JsonBackupSheet(
     isRunningAutoBackup: Boolean,
     isSignedInToCloud: Boolean,
     onExportBackupJson: suspend () -> String,
+    onExportTransactionsCsv: suspend () -> String,
     onBackupFileLoaded: (rawJson: String, fileName: String) -> Unit,
     onBackupFileError: (String) -> Unit,
     onConfirmRestore: (JsonRestoreMode) -> Unit,
@@ -102,12 +104,43 @@ fun JsonBackupSheet(
     val lang = ValryThemeTokens.language
     var selectedRestoreMode by remember(backupState) { mutableStateOf(JsonRestoreMode.MERGE) }
     var isExporting by remember { mutableStateOf(false) }
+    var isExportingCsv by remember { mutableStateOf(false) }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
         if (uri != null) {
             onAutoBackupFolderPicked(uri)
+        }
+    }
+
+    val csvExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                isExportingCsv = true
+                val ok = try {
+                    val csv = onExportTransactionsCsv()
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                            stream.write(csv.toByteArray(Charsets.UTF_8))
+                        } ?: error("OutputStream null")
+                    }
+                    true
+                } catch (_: Throwable) {
+                    false
+                } finally {
+                    isExportingCsv = false
+                }
+                onShowMessage(
+                    if (ok) {
+                        lang.pick("Transaksi berhasil diekspor ke CSV", "Transactions exported to CSV")
+                    } else {
+                        lang.pick("Gagal menyimpan berkas CSV", "Failed to save CSV file")
+                    },
+                )
+            }
         }
     }
 
@@ -190,14 +223,14 @@ fun JsonBackupSheet(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tr("Backup & Pulihkan JSON", "JSON Backup & Restore"),
+                    text = tr("Backup & Ekspor Data", "Backup & Export Data"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = tr(
-                        "Snapshot lengkap dompet, kategori, transaksi & perencanaan",
-                        "Full snapshot of wallets, categories, transactions & planning",
+                        "Cadangan JSON lengkap, Auto-Backup & ekspor CSV",
+                        "Full JSON backup, Auto-Backup & CSV export",
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -301,6 +334,39 @@ fun JsonBackupSheet(
                         text = tr("Pilih Berkas JSON untuk Pulihkan", "Choose JSON File to Restore"),
                         style = MaterialTheme.typography.labelLarge,
                     )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val prefix = if (lang.code == "en") "valry-transactions" else "valry-transaksi"
+                        val fileName = "$prefix-${LocalDate.now()}.csv"
+                        csvExportLauncher.launch(fileName)
+                    },
+                    enabled = !isExporting && !isExportingCsv,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    if (isExportingCsv) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(tr("Menyimpan CSV...", "Saving CSV..."), style = MaterialTheme.typography.labelLarge)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.FileDownload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = tr("Ekspor Transaksi ke CSV", "Export Transactions to CSV"),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
 
                 AutoBackupCard(
