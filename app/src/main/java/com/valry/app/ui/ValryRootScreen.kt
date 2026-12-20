@@ -42,6 +42,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -71,6 +72,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.component.FluidMorphSheet
 import com.valry.app.core.designsystem.component.formatInsufficientBalanceMessage
@@ -87,6 +91,7 @@ import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.data.remote.GuestDataMigrationChoice
 import com.valry.app.data.repository.AuthMode
 import com.valry.app.data.repository.AuthStage
+import com.valry.app.data.repository.DraftApprovalResult
 import com.valry.app.data.repository.shouldOfferSampleDataForStage
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlannedBill
@@ -96,6 +101,8 @@ import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.model.WalletSummary
+import com.valry.app.domain.notifcapture.DetectedTransactionDraft
+import com.valry.app.domain.notifcapture.TransferPairCandidate
 import com.valry.app.domain.transaction.TransactionPeriodFilter
 import com.valry.app.domain.transaction.TransactionSortOrder
 import com.valry.app.ui.auth.AuthViewModel
@@ -115,6 +122,8 @@ import com.valry.app.ui.navigation.ValryTab
 import com.valry.app.ui.navigation.rememberDockFabConfig
 import com.valry.app.ui.navigation.rememberTintedLiquidGlassStyle
 import com.valry.app.ui.navigation.resolveActionGlassSpec
+import com.valry.app.ui.notifcapture.NotificationCaptureSheet
+import com.valry.app.ui.notifcapture.NotificationCaptureViewModel
 import com.valry.app.ui.planning.BillEditorSheet
 import com.valry.app.ui.planning.BudgetEditorSheet
 import com.valry.app.ui.planning.BudgetScopePickerSheet
@@ -205,6 +214,10 @@ private enum class PlanningSubPickerModal {
 
 private data class WalletTransferRequest(
     val initialFromWallet: Wallet?,
+    val initialToWalletId: Long? = null,
+    val initialAmount: Long = 0L,
+    val initialNote: String = "",
+    val linkedDraftPairIds: Pair<Long, Long>? = null,
 )
 
 private enum class TransactionModalSheet {
@@ -225,6 +238,7 @@ private enum class SettingsModalSheet {
     APPEARANCE,
     LANGUAGE,
     DAILY_REMINDER,
+    NOTIFICATION_CAPTURE,
     JSON_BACKUP,
     CLEAR_TRANSACTIONS_CONFIRM,
     UPDATES_AND_CHANGELOG,
@@ -238,11 +252,14 @@ fun ValryRootScreen(
     preferencesController: ValryPreferencesController,
     modifier: Modifier = Modifier,
     authViewModel: AuthViewModel = hiltViewModel(),
+    pendingEditDraftId: Long? = null,
+    onPendingEditDraftConsumed: () -> Unit = {},
 ) {
     val prefs = preferencesController.preferences
     val lang = ValryThemeTokens.language
     val valryColors = ValryThemeTokens.colors
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val hazeState = rememberHazeState()
@@ -256,6 +273,7 @@ fun ValryRootScreen(
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     val categoryViewModel: CategoryViewModel = hiltViewModel()
     val transactionSheetViewModel: TransactionSheetViewModel = hiltViewModel()
+    val notificationCaptureViewModel: NotificationCaptureViewModel = hiltViewModel()
 
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val geminiAnalysisState by homeViewModel.geminiAnalysisState.collectAsStateWithLifecycle()
@@ -274,6 +292,17 @@ fun ValryRootScreen(
     val authStage by settingsViewModel.authStage.collectAsStateWithLifecycle()
     val authUiState by authViewModel.authUiState.collectAsStateWithLifecycle()
     val guestDataSummary by authViewModel.guestDataSummary.collectAsStateWithLifecycle()
+    val notifCaptureState by notificationCaptureViewModel.uiState.collectAsStateWithLifecycle()
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationCaptureViewModel.refreshSystemAccess()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val tabs = ValryTab.entries
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
@@ -519,6 +548,88 @@ fun ValryRootScreen(
         showTransactionSheet = true
     }
 
+    fun openEditDraft(draft: DetectedTransactionDraft) {
+        isTxSpeedDialExpanded = false
+        transactionSheetViewModel.startFromDetectedDraft(draft)
+        transactionOriginBounds = contextualFabBounds.rect
+        transactionOriginColor = rowOriginColor
+        transactionOriginCorner = 22.dp
+        transactionOriginIsFab = false
+        showTransactionSheet = true
+    }
+
+    fun handleApproveDraft(draft: DetectedTransactionDraft) {
+        notificationCaptureViewModel.approveDraft(draft) { result ->
+            when (result) {
+                is DraftApprovalResult.Saved -> showInfoSnackbar(
+                    lang.pick("Draft disimpan ke transaksi", "Draft saved to transactions"),
+                )
+                is DraftApprovalResult.InsufficientBalance -> showInfoSnackbar(
+                    formatInsufficientBalanceMessage(
+                        check = result.check,
+                        isEnglish = lang == ValryLanguage.ENGLISH,
+                    ),
+                )
+                DraftApprovalResult.NotFound -> showInfoSnackbar(
+                    lang.pick("Draft sudah diproses atau tidak ditemukan", "Draft already handled or missing"),
+                )
+            }
+        }
+    }
+
+    fun handleMergeTransferPair(pair: TransferPairCandidate) {
+        notificationCaptureViewModel.mergeTransferPair(pair) { result ->
+            when (result) {
+                is DraftApprovalResult.Saved -> showInfoSnackbar(
+                    lang.pick(
+                        "Digabung menjadi Transfer antar dompet",
+                        "Merged as a wallet Transfer",
+                    ),
+                )
+                is DraftApprovalResult.InsufficientBalance -> showInfoSnackbar(
+                    formatInsufficientBalanceMessage(
+                        check = result.check,
+                        isEnglish = lang == ValryLanguage.ENGLISH,
+                    ),
+                )
+                DraftApprovalResult.NotFound -> {
+                    val activeWallets = walletState.walletSummaries.map { it.wallet }
+                    if (activeWallets.size >= 2) {
+                        val fromWallet = pair.fromWalletId?.let { id ->
+                            activeWallets.firstOrNull { it.id == id }
+                        } ?: activeWallets.first()
+                        secondaryOriginBounds = contextualFabBounds.rect
+                        secondaryOriginColor = tonalCtaColor
+                        secondaryOriginCorner = 22.dp
+                        walletTransferRequest = WalletTransferRequest(
+                            initialFromWallet = fromWallet,
+                            initialToWalletId = pair.toWalletId,
+                            initialAmount = pair.amount,
+                            initialNote = "${pair.outflowDraft.sourceAppName} -> ${pair.inflowDraft.sourceAppName}",
+                            linkedDraftPairIds = pair.outflowDraft.id to pair.inflowDraft.id,
+                        )
+                    } else {
+                        showInfoSnackbar(
+                            lang.pick(
+                                "Tambahkan minimal 2 dompet untuk menggabungkan Transfer",
+                                "Add at least 2 wallets to merge a Transfer",
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(pendingEditDraftId) {
+        val draftId = pendingEditDraftId ?: return@LaunchedEffect
+        val loaded = notificationCaptureViewModel.getDraftById(draftId)
+        if (loaded != null) {
+            openEditDraft(loaded)
+        }
+        onPendingEditDraftConsumed()
+    }
+
     fun openWalletEditor(wallet: Wallet?, originBounds: Rect?, fromFab: Boolean = false) {
         secondaryOriginBounds = originBounds ?: contextualFabBounds.rect
         secondaryOriginColor = if (fromFab) primaryFabOriginColor else rowOriginColor
@@ -740,6 +851,14 @@ fun ValryRootScreen(
                                 forceRefresh = false,
                             )
                         },
+                        pendingDrafts = notifCaptureState.pendingDrafts,
+                        transferPairs = notifCaptureState.transferPairs,
+                        draftWallets = notifCaptureState.wallets,
+                        onApproveDraft = ::handleApproveDraft,
+                        onEditDraft = ::openEditDraft,
+                        onDismissDraft = notificationCaptureViewModel::dismissDraft,
+                        onDismissAllDrafts = notificationCaptureViewModel::dismissAllDrafts,
+                        onMergeTransferPair = ::handleMergeTransferPair,
                     )
 
                     ValryTab.TRANSACTIONS -> TransactionsScreen(
@@ -779,6 +898,14 @@ fun ValryRootScreen(
                         },
                         onFloatingSearchVisibleChanged = { visible -> isFloatingSearchVisible = visible },
                         modifier = pageModifier,
+                        hideAmounts = prefs.hideWalletBalance,
+                        pendingDrafts = notifCaptureState.pendingDrafts,
+                        transferPairs = notifCaptureState.transferPairs,
+                        onApproveDraft = ::handleApproveDraft,
+                        onEditDraft = ::openEditDraft,
+                        onDismissDraft = notificationCaptureViewModel::dismissDraft,
+                        onDismissAllDrafts = notificationCaptureViewModel::dismissAllDrafts,
+                        onMergeTransferPair = ::handleMergeTransferPair,
                     )
 
                     ValryTab.WALLETS -> WalletScreen(
@@ -832,38 +959,62 @@ fun ValryRootScreen(
                         onToggleHideBalance = preferencesController.onToggleHideWalletBalance,
                     )
 
-                    ValryTab.SETTINGS -> SettingsScreen(
-                        viewModel = settingsViewModel,
-                        preferencesController = preferencesController,
-                        onOpenProfileEditor = { bounds -> openSettingsSheet(SettingsModalSheet.PROFILE, bounds) },
-                        onOpenDailyReminder = { bounds -> openSettingsSheet(SettingsModalSheet.DAILY_REMINDER, bounds) },
-                        onOpenPlanning = { selectedTab = ValryTab.PLANNING },
-                        onOpenAppearanceSettings = { bounds -> openSettingsSheet(SettingsModalSheet.APPEARANCE, bounds) },
-                        onOpenLanguageSettings = { bounds -> openSettingsSheet(SettingsModalSheet.LANGUAGE, bounds) },
-                        onOpenCategories = { bounds ->
-                            secondaryOriginBounds = bounds
-                            secondaryOriginColor = rowOriginColor
-                            secondaryOriginCorner = 24.dp
-                            showCategoryManagerSheet = true
-                        },
-                        onOpenJsonBackup = { bounds ->
-                            settingsViewModel.onJsonBackupSheetOpened()
-                            openSettingsSheet(SettingsModalSheet.JSON_BACKUP, bounds)
-                        },
-                        onRequestClearTransactions = { bounds -> openSettingsSheet(SettingsModalSheet.CLEAR_TRANSACTIONS_CONFIRM, bounds) },
-                        onOpenUpdatesAndChangelog = { bounds ->
-                            settingsViewModel.onUpdateSheetOpened()
-                            openSettingsSheet(SettingsModalSheet.UPDATES_AND_CHANGELOG, bounds)
-                        },
-                        onOpenLegalDocs = { bounds -> openSettingsSheet(SettingsModalSheet.LEGAL_DOCS, bounds) },
-                        onRequestSignOut = { bounds -> openSettingsSheet(SettingsModalSheet.SIGN_OUT_CONFIRM, bounds) },
-                        onConnectGmailFromGuest = { bounds ->
-                            openSettingsSheet(SettingsModalSheet.GUEST_GOOGLE_UPGRADE, bounds)
-                        },
-                        onReturnToAuthScreen = { authViewModel.openAuthFromGuestMode() },
-                        onShowMessage = ::showInfoSnackbar,
-                        modifier = pageModifier,
-                    )
+                    ValryTab.SETTINGS -> {
+                        val notifSettings = notifCaptureState.settings
+                        val notifActive = notifSettings.masterEnabled && notifCaptureState.isSystemAccessGranted
+                        val notifSubtitle = when {
+                            notifActive -> lang.pick(
+                                "Aktif · ${notifSettings.enabledAppsCount} aplikasi dipantau",
+                                "Active · ${notifSettings.enabledAppsCount} apps monitored",
+                            )
+                            notifSettings.masterEnabled && !notifCaptureState.isSystemAccessGranted -> lang.pick(
+                                "Perlu izin Akses Notifikasi Android",
+                                "Android Notification Access required",
+                            )
+                            else -> lang.pick(
+                                "Nonaktif · Deteksi otomatis lokal (opt-in)",
+                                "Off · Local auto-detection (opt-in)",
+                            )
+                        }
+                        SettingsScreen(
+                            viewModel = settingsViewModel,
+                            preferencesController = preferencesController,
+                            onOpenProfileEditor = { bounds -> openSettingsSheet(SettingsModalSheet.PROFILE, bounds) },
+                            onOpenDailyReminder = { bounds -> openSettingsSheet(SettingsModalSheet.DAILY_REMINDER, bounds) },
+                            onOpenPlanning = { selectedTab = ValryTab.PLANNING },
+                            onOpenAppearanceSettings = { bounds -> openSettingsSheet(SettingsModalSheet.APPEARANCE, bounds) },
+                            onOpenLanguageSettings = { bounds -> openSettingsSheet(SettingsModalSheet.LANGUAGE, bounds) },
+                            onOpenNotificationCapture = { bounds ->
+                                notificationCaptureViewModel.refreshSystemAccess()
+                                openSettingsSheet(SettingsModalSheet.NOTIFICATION_CAPTURE, bounds)
+                            },
+                            onOpenCategories = { bounds ->
+                                secondaryOriginBounds = bounds
+                                secondaryOriginColor = rowOriginColor
+                                secondaryOriginCorner = 24.dp
+                                showCategoryManagerSheet = true
+                            },
+                            onOpenJsonBackup = { bounds ->
+                                settingsViewModel.onJsonBackupSheetOpened()
+                                openSettingsSheet(SettingsModalSheet.JSON_BACKUP, bounds)
+                            },
+                            onRequestClearTransactions = { bounds -> openSettingsSheet(SettingsModalSheet.CLEAR_TRANSACTIONS_CONFIRM, bounds) },
+                            onOpenUpdatesAndChangelog = { bounds ->
+                                settingsViewModel.onUpdateSheetOpened()
+                                openSettingsSheet(SettingsModalSheet.UPDATES_AND_CHANGELOG, bounds)
+                            },
+                            onOpenLegalDocs = { bounds -> openSettingsSheet(SettingsModalSheet.LEGAL_DOCS, bounds) },
+                            onRequestSignOut = { bounds -> openSettingsSheet(SettingsModalSheet.SIGN_OUT_CONFIRM, bounds) },
+                            onConnectGmailFromGuest = { bounds ->
+                                openSettingsSheet(SettingsModalSheet.GUEST_GOOGLE_UPGRADE, bounds)
+                            },
+                            onReturnToAuthScreen = { authViewModel.openAuthFromGuestMode() },
+                            onShowMessage = ::showInfoSnackbar,
+                            modifier = pageModifier,
+                            notificationCaptureActive = notifActive,
+                            notificationCaptureSubtitle = notifSubtitle,
+                        )
+                    }
                 }
             }
         }
@@ -1252,6 +1403,9 @@ fun ValryRootScreen(
                     wallets = activeWallets,
                     initialFromWallet = req.initialFromWallet,
                     walletSummaries = walletState.walletSummaries,
+                    initialToWalletId = req.initialToWalletId,
+                    initialAmount = req.initialAmount,
+                    initialNote = req.initialNote,
                     onConfirmTransfer = { fromWallet, toWallet, amount, note, epochDay ->
                         walletViewModel.transferBetweenWallets(
                             fromWallet = fromWallet,
@@ -1260,6 +1414,9 @@ fun ValryRootScreen(
                             note = note,
                             epochDay = epochDay,
                             onSuccess = {
+                                req.linkedDraftPairIds?.let { (outId, inId) ->
+                                    notificationCaptureViewModel.markTransferPairMerged(outId, inId)
+                                }
                                 walletTransferRequest = null
                                 showInfoSnackbar(
                                     lang.pick(
@@ -1626,6 +1783,58 @@ fun ValryRootScreen(
                             },
                         )
                     },
+                    onClose = { activeSettingsModal = null },
+                )
+                SettingsModalSheet.NOTIFICATION_CAPTURE -> NotificationCaptureSheet(
+                    state = notifCaptureState,
+                    onAcceptDisclosureAndEnable = {
+                        notificationCaptureViewModel.acceptDisclosureAndEnable()
+                        showInfoSnackbar(
+                            lang.pick(
+                                "Pengungkapan diterima. Beri izin Akses Notifikasi Android untuk mulai memantau.",
+                                "Notice accepted. Grant Android Notification Access to begin monitoring.",
+                            ),
+                        )
+                    },
+                    onToggleMaster = notificationCaptureViewModel::setMasterEnabled,
+                    onToggleApp = notificationCaptureViewModel::toggleApp,
+                    onSelectAppWallet = notificationCaptureViewModel::setAppWallet,
+                    onToggleAppAutoSave = notificationCaptureViewModel::setAppAutoSave,
+                    onRunSimulationSingle = {
+                        notificationCaptureViewModel.runSimulationSingle { posted ->
+                            showInfoSnackbar(
+                                if (posted) {
+                                    lang.pick(
+                                        "Notifikasi simulasi QRIS dikirim & masuk Draft",
+                                        "Sample QRIS notification sent & queued as Draft",
+                                    )
+                                } else {
+                                    lang.pick(
+                                        "Draft simulasi QRIS ditambahkan di Beranda & Transaksi",
+                                        "Sample QRIS draft added to Home & Transactions",
+                                    )
+                                },
+                            )
+                        }
+                    },
+                    onRunSimulationTransferPair = {
+                        notificationCaptureViewModel.runSimulationTransferPair { posted ->
+                            showInfoSnackbar(
+                                if (posted) {
+                                    lang.pick(
+                                        "Simulasi transfer BCA ke GoPay dikirim & siap digabung",
+                                        "Sample BCA to GoPay transfer sent & ready to merge",
+                                    )
+                                } else {
+                                    lang.pick(
+                                        "Dua draft transfer ditambahkan di Beranda & Transaksi",
+                                        "Two transfer drafts added to Home & Transactions",
+                                    )
+                                },
+                            )
+                        }
+                    },
+                    onShowMessage = ::showInfoSnackbar,
                     onClose = { activeSettingsModal = null },
                 )
                 SettingsModalSheet.JSON_BACKUP -> {

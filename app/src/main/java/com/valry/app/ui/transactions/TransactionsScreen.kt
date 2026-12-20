@@ -77,9 +77,12 @@ import com.valry.app.core.i18n.shortTagOrNull
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.domain.model.Transaction
+import com.valry.app.domain.notifcapture.DetectedTransactionDraft
+import com.valry.app.domain.notifcapture.TransferPairCandidate
 import com.valry.app.domain.transaction.TransactionPeriodFilter
 import com.valry.app.domain.transaction.TransactionSortOrder
 import com.valry.app.ui.home.components.DailyTransactionSection
+import com.valry.app.ui.notifcapture.DetectedDraftQueueCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -95,6 +98,14 @@ fun TransactionsScreen(
     onOpenWalletSheet: (Rect?) -> Unit,
     onFloatingSearchVisibleChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    hideAmounts: Boolean = false,
+    pendingDrafts: List<DetectedTransactionDraft> = emptyList(),
+    transferPairs: List<TransferPairCandidate> = emptyList(),
+    onApproveDraft: (DetectedTransactionDraft) -> Unit = {},
+    onEditDraft: (DetectedTransactionDraft) -> Unit = {},
+    onDismissDraft: (Long) -> Unit = {},
+    onDismissAllDrafts: () -> Unit = {},
+    onMergeTransferPair: (TransferPairCandidate) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val criteria = state.criteria
@@ -300,17 +311,31 @@ fun TransactionsScreen(
                     .navigationBarsPadding(),
             ) {
                 val clearViewportHeight = (maxHeight - 144.dp).coerceAtLeast(0.dp)
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 136.dp),
-                    contentAlignment = Alignment.Center,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    if (pendingDrafts.isNotEmpty()) {
+                        DetectedDraftQueueCard(
+                            pendingDrafts = pendingDrafts,
+                            transferPairs = transferPairs,
+                            wallets = state.wallets,
+                            hideAmounts = hideAmounts,
+                            onApproveDraft = onApproveDraft,
+                            onEditDraft = onEditDraft,
+                            onDismissDraft = onDismissDraft,
+                            onDismissAll = onDismissAllDrafts,
+                            onMergeTransferPair = onMergeTransferPair,
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = clearViewportHeight),
+                            .heightIn(min = if (pendingDrafts.isNotEmpty()) 0.dp else clearViewportHeight),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (!state.hasAnyTransaction) {
@@ -341,6 +366,21 @@ fun TransactionsScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                if (pendingDrafts.isNotEmpty()) {
+                    item(key = "detected_draft_queue") {
+                        DetectedDraftQueueCard(
+                            pendingDrafts = pendingDrafts,
+                            transferPairs = transferPairs,
+                            wallets = state.wallets,
+                            hideAmounts = hideAmounts,
+                            onApproveDraft = onApproveDraft,
+                            onEditDraft = onEditDraft,
+                            onDismissDraft = onDismissDraft,
+                            onDismissAll = onDismissAllDrafts,
+                            onMergeTransferPair = onMergeTransferPair,
+                        )
+                    }
+                }
                 items(
                     items = state.dailyGroups,
                     key = { group -> group.epochDay },

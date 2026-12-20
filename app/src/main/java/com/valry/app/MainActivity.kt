@@ -1,5 +1,6 @@
 package com.valry.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -12,12 +13,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.theme.ValryTheme
 import com.valry.app.core.designsystem.theme.ValryThemeMode
 import com.valry.app.core.designsystem.theme.rememberValryPreferencesController
+import com.valry.app.core.notifcapture.DraftNotificationNotifier
 import com.valry.app.core.reminder.DailyReminderScheduler
 import com.valry.app.core.util.AdaptiveRefreshRateManager
 import com.valry.app.data.repository.AuthStage
@@ -30,8 +33,11 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val pendingEditDraftIdState = mutableStateOf<Long?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        captureDraftEditIntent(intent)
         enableEdgeToEdge()
         AdaptiveRefreshRateManager.observeAdaptiveRefreshRate(this)
         AdaptiveRefreshRateManager.applyAdaptiveRefreshRate(this)
@@ -129,9 +135,27 @@ class MainActivity : ComponentActivity() {
                         is AuthStage.Authenticated -> ValryRootScreen(
                             preferencesController = prefsController,
                             authViewModel = authViewModel,
+                            pendingEditDraftId = pendingEditDraftIdState.value,
+                            onPendingEditDraftConsumed = { pendingEditDraftIdState.value = null },
                         )
                     }
                 }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureDraftEditIntent(intent)
+    }
+
+    private fun captureDraftEditIntent(intent: Intent?) {
+        if (intent?.hasExtra(DraftNotificationNotifier.EXTRA_DRAFT_ID) == true) {
+            val draftId = intent.getLongExtra(DraftNotificationNotifier.EXTRA_DRAFT_ID, -1L)
+            if (draftId > 0L) {
+                pendingEditDraftIdState.value = draftId
+                intent.removeExtra(DraftNotificationNotifier.EXTRA_DRAFT_ID)
             }
         }
     }

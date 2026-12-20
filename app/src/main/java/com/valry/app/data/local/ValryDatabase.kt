@@ -6,12 +6,14 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.valry.app.data.local.dao.CategoryDao
+import com.valry.app.data.local.dao.DetectedDraftDao
 import com.valry.app.data.local.dao.PendingSyncDao
 import com.valry.app.data.local.dao.PlanningDao
 import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.local.dao.WalletDao
 import com.valry.app.data.local.entity.BudgetEntity
 import com.valry.app.data.local.entity.CategoryEntity
+import com.valry.app.data.local.entity.DetectedDraftEntity
 import com.valry.app.data.local.entity.PendingSyncEntity
 import com.valry.app.data.local.entity.PlannedBillEntity
 import com.valry.app.data.local.entity.SavingGoalEntity
@@ -27,8 +29,9 @@ import com.valry.app.data.local.entity.WalletEntity
         PlannedBillEntity::class,
         SavingGoalEntity::class,
         PendingSyncEntity::class,
+        DetectedDraftEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -38,6 +41,7 @@ abstract class ValryDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun planningDao(): PlanningDao
     abstract fun pendingSyncDao(): PendingSyncDao
+    abstract fun detectedDraftDao(): DetectedDraftDao
 }
 
 object ValryMigrations {
@@ -153,6 +157,35 @@ object ValryMigrations {
                 )
                 """.trimIndent(),
             )
+        }
+    }
+
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `detected_transaction_drafts` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `fingerprint` TEXT NOT NULL,
+                    `sourceAppKey` TEXT NOT NULL,
+                    `sourceAppName` TEXT NOT NULL,
+                    `sourcePackage` TEXT NOT NULL,
+                    `amount` INTEGER NOT NULL,
+                    `type` TEXT NOT NULL,
+                    `merchantOrTitle` TEXT NOT NULL,
+                    `suggestedNote` TEXT NOT NULL,
+                    `suggestedCategoryId` INTEGER,
+                    `suggestedWalletId` INTEGER,
+                    `detectedAtMillis` INTEGER NOT NULL,
+                    `epochDay` INTEGER NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `isSimulation` INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_detected_transaction_drafts_status` ON `detected_transaction_drafts` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_detected_transaction_drafts_detectedAtMillis` ON `detected_transaction_drafts` (`detectedAtMillis`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_detected_transaction_drafts_fingerprint` ON `detected_transaction_drafts` (`fingerprint`)")
         }
     }
 }

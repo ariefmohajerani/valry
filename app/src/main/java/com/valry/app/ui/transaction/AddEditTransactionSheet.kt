@@ -113,6 +113,7 @@ fun AddEditTransactionSheet(
             TransactionTypeStateBadge(
                 type = state.type,
                 isEditing = state.isEditing,
+                isFromDraft = state.sourceDraftId != null,
                 modifier = Modifier.weight(1f),
             )
 
@@ -324,6 +325,7 @@ fun AddEditTransactionSheet(
 private fun TransactionTypeStateBadge(
     type: TransactionType,
     isEditing: Boolean,
+    isFromDraft: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val valryColors = ValryThemeTokens.colors
@@ -332,6 +334,7 @@ private fun TransactionTypeStateBadge(
     val contentColor = if (isIncome) valryColors.positive else valryColors.negative
     val icon = if (isIncome) Icons.Rounded.SouthWest else Icons.Rounded.NorthEast
     val label = when {
+        isFromDraft -> tr("Ulas Draft Notifikasi", "Review Notification Draft")
         isEditing && isIncome -> tr("Ubah Pemasukan", "Edit Income")
         isEditing -> tr("Ubah Pengeluaran", "Edit Expense")
         isIncome -> tr("Tambah Pemasukan", "New Income")

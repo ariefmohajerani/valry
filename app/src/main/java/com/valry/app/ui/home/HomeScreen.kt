@@ -91,12 +91,16 @@ import com.valry.app.domain.ai.SmartInsightEngine
 import com.valry.app.domain.model.AnalyticsFocusMode
 import com.valry.app.domain.model.AnalyticsPeriod
 import com.valry.app.domain.model.TransactionType
+import com.valry.app.domain.model.Wallet
+import com.valry.app.domain.notifcapture.DetectedTransactionDraft
+import com.valry.app.domain.notifcapture.TransferPairCandidate
 import com.valry.app.ui.analytics.components.CategoryBreakdownCard
 import com.valry.app.ui.analytics.components.SpendingTrendChart
 import com.valry.app.ui.home.components.CashflowSummaryHeader
 import com.valry.app.ui.home.components.PinnedCashflowStickyHeader
 import com.valry.app.ui.home.components.SmartInsightAndGeminiCard
 import com.valry.app.ui.home.components.computeCashflowHeaderCollapseProgress
+import com.valry.app.ui.notifcapture.DetectedDraftQueueCard
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -115,6 +119,14 @@ fun HomeScreen(
     showLoadSampleData: Boolean = false,
     onOpenTransactionsByType: (TransactionType) -> Unit = {},
     onOpenDeepAnalysis: (Rect?) -> Unit = {},
+    pendingDrafts: List<DetectedTransactionDraft> = emptyList(),
+    transferPairs: List<TransferPairCandidate> = emptyList(),
+    draftWallets: List<Wallet> = emptyList(),
+    onApproveDraft: (DetectedTransactionDraft) -> Unit = {},
+    onEditDraft: (DetectedTransactionDraft) -> Unit = {},
+    onDismissDraft: (Long) -> Unit = {},
+    onDismissAllDrafts: () -> Unit = {},
+    onMergeTransferPair: (TransferPairCandidate) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val analyticsTab by viewModel.analyticsTab.collectAsStateWithLifecycle()
@@ -207,6 +219,22 @@ fun HomeScreen(
                         translationY = -p * 14.dp.toPx()
                     },
                 )
+            }
+
+            if (pendingDrafts.isNotEmpty()) {
+                item(key = "detected_draft_queue") {
+                    DetectedDraftQueueCard(
+                        pendingDrafts = pendingDrafts,
+                        transferPairs = transferPairs,
+                        wallets = draftWallets,
+                        hideAmounts = hideWalletBalance,
+                        onApproveDraft = onApproveDraft,
+                        onEditDraft = onEditDraft,
+                        onDismissDraft = onDismissDraft,
+                        onDismissAll = onDismissAllDrafts,
+                        onMergeTransferPair = onMergeTransferPair,
+                    )
+                }
             }
 
             if (state.isLoading) {
