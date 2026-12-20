@@ -1,10 +1,13 @@
 package com.valry.app.ui.transaction
 
+import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valry.app.core.notifcapture.DraftNotificationNotifier
 import com.valry.app.core.util.KeypadInputReducer
 import com.valry.app.data.repository.CategoryRepository
+import com.valry.app.data.repository.NotificationDraftRepository
 import com.valry.app.data.repository.TransactionRepository
 import com.valry.app.data.repository.WalletRepository
 import com.valry.app.domain.model.Category
@@ -12,9 +15,11 @@ import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.model.WalletSummary
+import com.valry.app.domain.notifcapture.DetectedTransactionDraft
 import com.valry.app.domain.wallet.WalletBalanceCheck
 import com.valry.app.domain.wallet.WalletBalanceValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +32,7 @@ import javax.inject.Inject
 
 private data class TransactionDraft(
     val editingTransaction: Transaction? = null,
+    val sourceDraftId: Long? = null,
     val amount: Long = 0L,
     val type: TransactionType = TransactionType.EXPENSE,
     val selectedCategoryId: Long? = null,
@@ -39,6 +45,7 @@ private data class TransactionDraft(
 @Immutable
 data class TransactionSheetUiState(
     val isEditing: Boolean = false,
+    val sourceDraftId: Long? = null,
     val editingTransaction: Transaction? = null,
     val amount: Long = 0L,
     val type: TransactionType = TransactionType.EXPENSE,
@@ -59,9 +66,11 @@ data class TransactionSheetUiState(
 
 @HiltViewModel
 class TransactionSheetViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val transactionRepository: TransactionRepository,
     private val categoryRepository: CategoryRepository,
     private val walletRepository: WalletRepository,
+    private val notificationDraftRepository: NotificationDraftRepository,
 ) : ViewModel() {
 
     private val draft = MutableStateFlow(TransactionDraft())
@@ -108,6 +117,7 @@ class TransactionSheetViewModel @Inject constructor(
 
         TransactionSheetUiState(
             isEditing = currentDraft.editingTransaction != null,
+            sourceDraftId = currentDraft.sourceDraftId,
             editingTransaction = currentDraft.editingTransaction,
             amount = currentDraft.amount,
             type = currentDraft.type,
@@ -134,6 +144,7 @@ class TransactionSheetViewModel @Inject constructor(
     ) {
         draft.value = TransactionDraft(
             editingTransaction = null,
+            sourceDraftId = null,
             amount = 0L,
             type = defaultType,
             selectedCategoryId = null,
@@ -144,9 +155,24 @@ class TransactionSheetViewModel @Inject constructor(
         )
     }
 
+    fun startFromDetectedDraft(detectedDraft: DetectedTransactionDraft) {
+        draft.value = TransactionDraft(
+            editingTransaction = null,
+            sourceDraftId = detectedDraft.id,
+            amount = detectedDraft.amount,
+            type = detectedDraft.type,
+            selectedCategoryId = detectedDraft.suggestedCategoryId,
+            selectedWalletId = detectedDraft.suggestedWalletId,
+            note = detectedDraft.suggestedNote.take(80),
+            epochDay = detectedDraft.epochDay,
+            isSaving = false,
+        )
+    }
+
     fun startEdit(transaction: Transaction) {
         draft.value = TransactionDraft(
             editingTransaction = transaction,
+            sourceDraftId = null,
             amount = transaction.amount,
             type = transaction.type,
             selectedCategoryId = transaction.category.id,
@@ -262,7 +288,11 @@ class TransactionSheetViewModel @Inject constructor(
                 epochDay = currentState.epochDay,
                 createdAtMillis = editing?.createdAtMillis ?: System.currentTimeMillis(),
             )
-            draft.value = draft.value.copy(isSaving = false)
+            currentState.sourceDraftId?.let { draftId ->
+                notificationDraftRepository.markDraftSavedAfterEdit(draftId)
+                DraftNotificationNotifier.cancelDraftNotification(appContext, draftId)
+            }
+            draft.value = draft.value.copy(isSaving = false, sourceDraftId = null)
             onSuccess()
         }
     }

@@ -50,16 +50,20 @@ fun WalletTransferSheet(
     wallets: List<Wallet>,
     initialFromWallet: Wallet?,
     walletSummaries: List<com.valry.app.domain.model.WalletSummary> = emptyList(),
+    initialToWalletId: Long? = null,
+    initialAmount: Long = 0L,
+    initialNote: String = "",
     onConfirmTransfer: (fromWallet: Wallet, toWallet: Wallet, amount: Long, note: String, epochDay: Long) -> Unit,
 ) {
     if (wallets.size < 2) return
     val defaultFrom = initialFromWallet?.id ?: wallets.first().id
+    val defaultTo = initialToWalletId
+        ?.takeIf { candidate -> candidate != defaultFrom && wallets.any { it.id == candidate } }
+        ?: wallets.first { it.id != defaultFrom }.id
     var fromId by remember(wallets, defaultFrom) { mutableLongStateOf(defaultFrom) }
-    var toId by remember(wallets, defaultFrom) {
-        mutableLongStateOf(wallets.first { it.id != defaultFrom }.id)
-    }
-    var amount by remember { mutableLongStateOf(0L) }
-    var note by remember { mutableStateOf("") }
+    var toId by remember(wallets, defaultFrom, defaultTo) { mutableLongStateOf(defaultTo) }
+    var amount by remember(initialAmount) { mutableLongStateOf(initialAmount.coerceAtLeast(0L)) }
+    var note by remember(initialNote) { mutableStateOf(initialNote) }
 
     val fromWallet = wallets.firstOrNull { it.id == fromId } ?: wallets.first()
     val toWallet = wallets.firstOrNull { it.id == toId } ?: wallets.first { it.id != fromWallet.id }

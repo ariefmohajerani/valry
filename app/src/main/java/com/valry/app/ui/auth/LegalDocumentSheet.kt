@@ -207,12 +207,16 @@ private fun privacySections(lang: ValryLanguage): List<LegalSection> {
                 body = "Valry does not embed third-party ad networks, behavioral tracking SDKs, or credit-scoring brokers. Your spending history is never sold, shared, or scanned for advertising.",
             ),
             LegalSection(
-                heading = "4. External Network Connections",
+                heading = "4. Optional Payment Notification Detection",
+                body = "If you explicitly enable Capture from Notifications (off by default) and grant Android Notification Access (BIND_NOTIFICATION_LISTENER_SERVICE), Valry reads only notifications from the bank or e-wallet apps you select to prepare local transaction drafts. Personal chats, OTP SMS, and promos are ignored. Parsing runs 100% on-device and raw notification text is never sent to any server or AI service.",
+            ),
+            LegalSection(
+                heading = "5. External Network Connections",
                 body = "Internet connections are used only for Google Sign-In via Firebase Authentication, syncing your ledger with Cloud Firestore, optional Deep Gemini Analysis requests, loading your cached Google profile image, and checking optional app updates on GitHub Releases.",
             ),
             LegalSection(
-                heading = "5. Your Control",
-                body = "You can hide balances visually using Privacy Mode, customize your display nickname at any time, choose whether to carry over Guest data when connecting Google, export your ledger to CSV, or sign out in Tab Me.",
+                heading = "6. Your Control",
+                body = "You can hide balances visually using Privacy Mode, customize your display nickname at any time, choose whether to carry over Guest data when connecting Google, revoke notification access at any time, export your ledger to CSV or JSON, or sign out in Tab Me.",
             ),
         )
     } else {
@@ -230,12 +234,16 @@ private fun privacySections(lang: ValryLanguage): List<LegalSection> {
                 body = "Valry tidak menggunakan SDK iklan, pelacak perilaku pihak ketiga, atau broker data. Riwayat pengeluaranmu tidak pernah dijual, dibagikan, atau dipindai untuk iklan.",
             ),
             LegalSection(
-                heading = "4. Penggunaan Koneksi Internet",
+                heading = "4. Deteksi Notifikasi Pembayaran Opsional",
+                body = "Jika kamu secara sadar mengaktifkan Catat dari Notifikasi (mati secara default) dan memberi izin Akses Notifikasi Android (BIND_NOTIFICATION_LISTENER_SERVICE), Valry hanya membaca notifikasi dari aplikasi bank atau e-wallet yang kamu centang untuk membuat draft transaksi lokal. Chat pribadi, SMS OTP, dan promo diabaikan. Pemrosesan berjalan 100% di perangkat dan teks notifikasi mentah tidak pernah dikirim ke server atau layanan AI mana pun.",
+            ),
+            LegalSection(
+                heading = "5. Penggunaan Koneksi Internet",
                 body = "Akses internet hanya dipakai untuk autentikasi Google melalui Firebase Auth, sinkronisasi data ke Cloud Firestore, analisis opsional Deep Gemini Analysis, memuat foto profil Gmail ke cache lokal, serta memeriksa pembaruan aplikasi di GitHub Releases saat kamu memintanya.",
             ),
             LegalSection(
-                heading = "5. Kontrol Penuh di Tanganmu",
-                body = "Kamu dapat menyembunyikan nominal layar lewat tombol mata privasi, mengganti nama panggilan kapan saja, memilih membawa atau membersihkan data Tamu saat login Google, mengekspor data ke CSV, atau keluar akun di Tab Me.",
+                heading = "6. Kontrol Penuh di Tanganmu",
+                body = "Kamu dapat menyembunyikan nominal layar lewat tombol mata privasi, mengganti nama panggilan kapan saja, memilih membawa atau membersihkan data Tamu saat login Google, mencabut izin akses notifikasi kapan saja, mengekspor data ke CSV atau JSON, atau keluar akun di Tab Me.",
             ),
         )
     }

@@ -56,8 +56,8 @@
           <span>
             <span data-lang="id">Terakhir diperbarui:</span>
             <span data-lang="en">Last updated:</span>
-            <strong data-lang="id">18 Desember 2026</strong>
-            <strong data-lang="en">December 18, 2026</strong>
+            <strong data-lang="id">20 Desember 2026</strong>
+            <strong data-lang="en">December 20, 2026</strong>
           </span>
           <span>
             <span data-lang="id">Paket:</span>
@@ -75,8 +75,8 @@
           <p>Pengumpulan data di Valry bergantung pada mode yang kamu pilih:</p>
           <ul>
             <li><strong>Mode Tamu (tanpa login):</strong> Valry tidak mengirim identitas maupun catatan keuanganmu ke server cloud. Seluruh transaksi, dompet, kategori, anggaran, tagihan, dan tujuan tabungan hanya tersimpan di penyimpanan lokal perangkat.</li>
-            <li><strong>Masuk dengan Google (opsional):</strong> Valry menyimpan <strong>Firebase UID</strong>, <strong>alamat Gmail</strong>, <strong>nama panggilan profil</strong>, <strong>URL foto profil Google</strong> (di-cache lokal di perangkat), serta catatan keuangan yang kamu input secara manual.</li>
-            <li><strong>Catatan Keuangan:</strong> Semua nominal pemasukan, pengeluaran, transfer antar-dompet, kategori, anggaran, tagihan, dan tujuan tabungan berasal dari input pengguna sendiri. Valry tidak terhubung langsung ke rekening bank, kartu kredit, atau mutasi SMS.</li>
+            <li><strong>Masuk dengan Google (opsional):</strong> Valry menyimpan <strong>Firebase UID</strong>, <strong>alamat Gmail</strong>, <strong>nama panggilan profil</strong>, <strong>URL foto profil Google</strong> (di-cache lokal di perangkat), serta catatan keuangan yang kamu buat atau setujui.</li>
+            <li><strong>Catatan Keuangan:</strong> Semua nominal pemasukan, pengeluaran, transfer antar-dompet, kategori, anggaran, tagihan, dan tujuan tabungan berasal dari input pengguna sendiri atau dari draft yang kamu setujui lewat fitur opsional <em>Catat dari Notifikasi</em>. Valry tidak terhubung langsung ke rekening bank, kartu kredit, atau mutasi SMS.</li>
           </ul>
         </div>
 
@@ -84,8 +84,8 @@
           <p>Data collection in Valry depends on the mode you choose:</p>
           <ul>
             <li><strong>Guest Mode (no sign-in):</strong> Valry does not send your identity or financial ledger to any cloud server. All transactions, wallets, categories, budgets, bills, and saving goals remain strictly on your device.</li>
-            <li><strong>Google Sign-In (optional):</strong> Valry stores your <strong>Firebase UID</strong>, <strong>Gmail address</strong>, <strong>profile display name</strong>, <strong>Google profile photo URL</strong> (cached locally), and the ledger items you enter manually.</li>
-            <li><strong>Financial Records:</strong> All income, expenses, wallet transfers, categories, budgets, bills, and saving goals are entered manually by you. Valry does not link directly to bank accounts, credit cards, or SMS banking messages.</li>
+            <li><strong>Google Sign-In (optional):</strong> Valry stores your <strong>Firebase UID</strong>, <strong>Gmail address</strong>, <strong>profile display name</strong>, <strong>Google profile photo URL</strong> (cached locally), and the ledger items you create or approve.</li>
+            <li><strong>Financial Records:</strong> All income, expenses, wallet transfers, categories, budgets, bills, and saving goals come from your manual entries or drafts you approve via the optional <em>Capture from Notifications</em> feature. Valry does not link directly to bank accounts, credit cards, or SMS banking messages.</li>
           </ul>
         </div>
       </section>
@@ -131,11 +131,13 @@
           <li><strong>Enkripsi dalam Transit:</strong> Seluruh komunikasi antara aplikasi Valry, Firebase Authentication, Cloud Firestore, dan layanan AI Logic dienkripsi melalui HTTPS/TLS.</li>
           <li><strong>Firebase App Check &amp; Play Integrity:</strong> Digunakan pada build distribusi untuk membantu memverifikasi bahwa permintaan ke layanan backend berasal dari aplikasi Valry yang asli dan mencegah penyalahgunaan.</li>
           <li><strong>Pengingat Lokal:</strong> Izin notifikasi (<code class="code-chip">POST_NOTIFICATIONS</code>) dan boot selesai (<code class="code-chip">RECEIVE_BOOT_COMPLETED</code>) hanya dipakai untuk menjadwalkan pengingat pencatatan harian di perangkat.</li>
+          <li><strong>Deteksi Notifikasi Pembayaran Opsional:</strong> Izin Akses Notifikasi (<code class="code-chip">BIND_NOTIFICATION_LISTENER_SERVICE</code>) bersifat opsional dan mati secara default. Jika diaktifkan pengguna, Valry hanya membaca notifikasi dari aplikasi bank atau e-wallet yang dicentang untuk membuat draft transaksi lokal. Chat pribadi, SMS OTP, dan promo diabaikan. Pemrosesan berjalan 100% di perangkat dan teks notifikasi mentah tidak pernah dikirim ke server atau layanan AI.</li>
         </ul>
         <ul data-lang="en">
           <li><strong>Encryption in Transit:</strong> All traffic between Valry, Firebase Authentication, Cloud Firestore, and Firebase AI Logic is encrypted using HTTPS/TLS.</li>
           <li><strong>Firebase App Check &amp; Play Integrity:</strong> Used in distribution builds to verify that backend requests originate from the authentic Valry app and help prevent abuse.</li>
           <li><strong>Local Reminders:</strong> Notification (<code class="code-chip">POST_NOTIFICATIONS</code>) and boot-completed (<code class="code-chip">RECEIVE_BOOT_COMPLETED</code>) permissions are used strictly to schedule daily logging reminders on your device.</li>
+          <li><strong>Optional Payment Notification Detection:</strong> Android Notification Access (<code class="code-chip">BIND_NOTIFICATION_LISTENER_SERVICE</code>) is optional and off by default. When enabled by you, Valry reads only notifications from the bank or e-wallet apps you select to prepare local transaction drafts. Personal chats, OTP SMS, and promos are ignored. Parsing runs 100% on-device and raw notification text is never sent to any server or AI service.</li>
         </ul>
       </section>
 

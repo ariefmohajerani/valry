@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhonelinkErase
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Sync
@@ -105,6 +106,7 @@ fun SettingsScreen(
     onOpenPlanning: () -> Unit,
     onOpenAppearanceSettings: (Rect?) -> Unit,
     onOpenLanguageSettings: (Rect?) -> Unit,
+    onOpenNotificationCapture: (Rect?) -> Unit,
     onOpenCategories: (Rect?) -> Unit,
     onOpenJsonBackup: (Rect?) -> Unit,
     onRequestClearTransactions: (Rect?) -> Unit,
@@ -115,6 +117,8 @@ fun SettingsScreen(
     onReturnToAuthScreen: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    notificationCaptureActive: Boolean = false,
+    notificationCaptureSubtitle: String? = null,
 ) {
     val prefs = preferencesController.preferences
     val lang = ValryThemeTokens.language
@@ -136,6 +140,7 @@ fun SettingsScreen(
     val reminderBounds = remember { BoundsHolder() }
     val appearanceBounds = remember { BoundsHolder() }
     val languageBounds = remember { BoundsHolder() }
+    val notifCaptureBounds = remember { BoundsHolder() }
     val categoryBounds = remember { BoundsHolder() }
     val jsonBackupBounds = remember { BoundsHolder() }
     val clearTransactionsBounds = remember { BoundsHolder() }
@@ -684,11 +689,29 @@ fun SettingsScreen(
             }
         }
 
-        // Data Management Group (3 rows)
+        // Data Management Group (4 rows)
         item(key = "section_data_management") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SettingsSectionHeader(tr("Manajemen Data", "Data Management"))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Payments,
+                        title = tr("Catat dari Notifikasi", "Capture from Notifications"),
+                        subtitle = notificationCaptureSubtitle ?: tr(
+                            "Nonaktif · Deteksi otomatis lokal (opt-in)",
+                            "Off · Local auto-detection (opt-in)",
+                        ),
+                        containerShape = groupedItemShape(0, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        onClick = { onOpenNotificationCapture(notifCaptureBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { notifCaptureBounds.rect = it.boundsInRoot() },
+                        trailingBadge = if (notificationCaptureActive) {
+                            tr("Aktif", "On")
+                        } else {
+                            "Beta"
+                        },
+                    )
                     SettingsActionRow(
                         icon = Icons.Rounded.Category,
                         title = tr("Kelola Kategori", "Manage Categories"),
@@ -696,7 +719,7 @@ fun SettingsScreen(
                             "Tambah, ubah, atau arsipkan kategori",
                             "Add, edit, or archive categories",
                         ),
-                        containerShape = groupedItemShape(0, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(1, 4, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                         onClick = { onOpenCategories(categoryBounds.rect) },
@@ -709,7 +732,7 @@ fun SettingsScreen(
                             "Backup JSON, Auto-Backup & Ekspor CSV",
                             "JSON backup, Auto-Backup & CSV export",
                         ),
-                        containerShape = groupedItemShape(1, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(2, 4, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                         onClick = { onOpenJsonBackup(jsonBackupBounds.rect) },
@@ -729,7 +752,7 @@ fun SettingsScreen(
                                 "No transactions recorded",
                             )
                         },
-                        containerShape = groupedItemShape(2, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(3, 4, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = valryColors.negativeContainer,
                         iconTint = valryColors.negative,
                         onClick = { onRequestClearTransactions(clearTransactionsBounds.rect) },

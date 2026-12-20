@@ -9,6 +9,7 @@ import com.google.firebase.firestore.PersistentCacheSettings
 import com.valry.app.data.local.ValryDatabase
 import com.valry.app.data.local.ValryMigrations
 import com.valry.app.data.local.dao.CategoryDao
+import com.valry.app.data.local.dao.DetectedDraftDao
 import com.valry.app.data.local.dao.PendingSyncDao
 import com.valry.app.data.local.dao.PlanningDao
 import com.valry.app.data.local.dao.TransactionDao
@@ -34,7 +35,11 @@ object DatabaseModule {
             ValryDatabase::class.java,
             "valry_finance.db",
         )
-            .addMigrations(ValryMigrations.MIGRATION_1_2, ValryMigrations.MIGRATION_2_3)
+            .addMigrations(
+                ValryMigrations.MIGRATION_1_2,
+                ValryMigrations.MIGRATION_2_3,
+                ValryMigrations.MIGRATION_3_4,
+            )
             .build()
     }
 
@@ -52,6 +57,9 @@ object DatabaseModule {
 
     @Provides
     fun providePendingSyncDao(database: ValryDatabase): PendingSyncDao = database.pendingSyncDao()
+
+    @Provides
+    fun provideDetectedDraftDao(database: ValryDatabase): DetectedDraftDao = database.detectedDraftDao()
 
     @Provides
     @Singleton
