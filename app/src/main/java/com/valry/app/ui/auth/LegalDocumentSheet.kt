@@ -22,10 +22,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.i18n.tr
@@ -46,13 +51,14 @@ fun LegalDocumentSheet(
     onClose: () -> Unit,
 ) {
     val lang = ValryThemeTokens.language
-    val isTerms = documentType == LegalDocumentType.TERMS_OF_USE
+    var activeDoc by remember(documentType) { mutableStateOf(documentType) }
+    val isTerms = activeDoc == LegalDocumentType.TERMS_OF_USE
     val sections = if (isTerms) termsSections(lang) else privacySections(lang)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 620.dp)
+            .heightIn(max = 640.dp)
             .padding(horizontal = 20.dp)
             .padding(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -76,11 +82,7 @@ fun LegalDocumentSheet(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isTerms) {
-                        tr("Ketentuan Penggunaan", "Terms of Use")
-                    } else {
-                        tr("Kebijakan Privasi", "Privacy Policy")
-                    },
+                    text = tr("Ketentuan & Privasi", "Terms & Privacy"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -91,6 +93,18 @@ fun LegalDocumentSheet(
                 )
             }
         }
+
+        val termsLabel = tr("Ketentuan", "Terms")
+        val privacyLabel = tr("Privasi", "Privacy")
+        ExpressiveSegmentedControl(
+            items = listOf(LegalDocumentType.TERMS_OF_USE, LegalDocumentType.PRIVACY_POLICY),
+            selectedItem = activeDoc,
+            onItemSelected = { activeDoc = it },
+            label = { doc ->
+                if (doc == LegalDocumentType.TERMS_OF_USE) termsLabel else privacyLabel
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         Column(
             modifier = Modifier

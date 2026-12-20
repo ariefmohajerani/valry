@@ -2201,3 +2201,84 @@ fun AppUpdateSheet(
         }
     }
 }
+
+@Composable
+fun AppearanceSettingsSheet(
+    preferencesController: ValryPreferencesController,
+    onShowMessage: (String) -> Unit,
+    onClose: () -> Unit,
+    initialTab: Int = 0,
+) {
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
+    val prefs = preferencesController.preferences
+
+    val themeTabLabel = tr("Tema & Warna", "Theme & Colors")
+    val glassTabLabel = tr("Liquid Glass", "Liquid Glass")
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        ExpressiveSegmentedControl(
+            items = listOf(0, 1),
+            selectedItem = selectedTab,
+            onItemSelected = { selectedTab = it },
+            label = { tab -> if (tab == 0) themeTabLabel else glassTabLabel },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 12.dp),
+        )
+
+        if (selectedTab == 0) {
+            ThemeSettingsSheet(
+                preferencesController = preferencesController,
+                onShowMessage = onShowMessage,
+                onClose = onClose,
+            )
+        } else {
+            LiquidGlassSettingsSheet(
+                glassIntensity = prefs.glassIntensity,
+                onUpdateGlassIntensity = preferencesController.onUpdateGlassIntensity,
+                onClose = onClose,
+            )
+        }
+    }
+}
+
+@Composable
+fun UpdatesAndChangelogSheet(
+    updateState: AppUpdateUiState,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: (AppReleaseInfo) -> Unit,
+    onCancelDownload: () -> Unit,
+    onClose: () -> Unit,
+    initialTab: Int = 0,
+) {
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
+    val updatesTabLabel = tr("Pembaruan", "Updates")
+    val changelogTabLabel = tr("Catatan Rilis", "Release Notes")
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        ExpressiveSegmentedControl(
+            items = listOf(0, 1),
+            selectedItem = selectedTab,
+            onItemSelected = { selectedTab = it },
+            label = { tab -> if (tab == 0) updatesTabLabel else changelogTabLabel },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 12.dp),
+        )
+
+        if (selectedTab == 0) {
+            AppUpdateSheet(
+                state = updateState,
+                onCheckUpdates = onCheckUpdates,
+                onDownloadUpdate = onDownloadUpdate,
+                onCancelDownload = onCancelDownload,
+                onClose = onClose,
+            )
+        } else {
+            ChangelogSheet(onClose = onClose)
+        }
+    }
+}
+

@@ -125,18 +125,16 @@ import com.valry.app.ui.planning.GoalIconPickerSheet
 import com.valry.app.ui.planning.PlanningCategoryPickerSheet
 import com.valry.app.ui.planning.PlanningScreen
 import com.valry.app.ui.planning.PlanningViewModel
-import com.valry.app.ui.settings.AppUpdateSheet
-import com.valry.app.ui.settings.ChangelogSheet
+import com.valry.app.ui.settings.AppearanceSettingsSheet
 import com.valry.app.ui.settings.ClearTransactionsConfirmSheet
 import com.valry.app.ui.settings.DailyReminderSheet
 import com.valry.app.ui.settings.JsonBackupSheet
 import com.valry.app.ui.settings.LanguageSettingsSheet
-import com.valry.app.ui.settings.LiquidGlassSettingsSheet
 import com.valry.app.ui.settings.ProfileEditorSheet
 import com.valry.app.ui.settings.SettingsScreen
 import com.valry.app.ui.settings.SettingsViewModel
 import com.valry.app.ui.settings.SignOutConfirmSheet
-import com.valry.app.ui.settings.ThemeSettingsSheet
+import com.valry.app.ui.settings.UpdatesAndChangelogSheet
 import com.valry.app.ui.transaction.AddEditTransactionSheet
 import com.valry.app.ui.transaction.TransactionCategoryPickerSheet
 import com.valry.app.ui.transaction.TransactionSheetViewModel
@@ -224,16 +222,13 @@ private enum class TransactionPickerModal {
 
 private enum class SettingsModalSheet {
     PROFILE,
-    THEME,
-    LIQUID_GLASS,
+    APPEARANCE,
     LANGUAGE,
     DAILY_REMINDER,
     JSON_BACKUP,
     CLEAR_TRANSACTIONS_CONFIRM,
-    APP_UPDATE,
-    CHANGELOG,
-    TERMS_OF_USE,
-    PRIVACY_POLICY,
+    UPDATES_AND_CHANGELOG,
+    LEGAL_DOCS,
     SIGN_OUT_CONFIRM,
     GUEST_GOOGLE_UPGRADE,
 }
@@ -843,8 +838,7 @@ fun ValryRootScreen(
                         onOpenProfileEditor = { bounds -> openSettingsSheet(SettingsModalSheet.PROFILE, bounds) },
                         onOpenDailyReminder = { bounds -> openSettingsSheet(SettingsModalSheet.DAILY_REMINDER, bounds) },
                         onOpenPlanning = { selectedTab = ValryTab.PLANNING },
-                        onOpenThemeSettings = { bounds -> openSettingsSheet(SettingsModalSheet.THEME, bounds) },
-                        onOpenGlassSettings = { bounds -> openSettingsSheet(SettingsModalSheet.LIQUID_GLASS, bounds) },
+                        onOpenAppearanceSettings = { bounds -> openSettingsSheet(SettingsModalSheet.APPEARANCE, bounds) },
                         onOpenLanguageSettings = { bounds -> openSettingsSheet(SettingsModalSheet.LANGUAGE, bounds) },
                         onOpenCategories = { bounds ->
                             secondaryOriginBounds = bounds
@@ -857,13 +851,11 @@ fun ValryRootScreen(
                             openSettingsSheet(SettingsModalSheet.JSON_BACKUP, bounds)
                         },
                         onRequestClearTransactions = { bounds -> openSettingsSheet(SettingsModalSheet.CLEAR_TRANSACTIONS_CONFIRM, bounds) },
-                        onOpenAppUpdate = { bounds ->
+                        onOpenUpdatesAndChangelog = { bounds ->
                             settingsViewModel.onUpdateSheetOpened()
-                            openSettingsSheet(SettingsModalSheet.APP_UPDATE, bounds)
+                            openSettingsSheet(SettingsModalSheet.UPDATES_AND_CHANGELOG, bounds)
                         },
-                        onOpenChangelog = { bounds -> openSettingsSheet(SettingsModalSheet.CHANGELOG, bounds) },
-                        onOpenTermsOfUse = { bounds -> openSettingsSheet(SettingsModalSheet.TERMS_OF_USE, bounds) },
-                        onOpenPrivacyPolicy = { bounds -> openSettingsSheet(SettingsModalSheet.PRIVACY_POLICY, bounds) },
+                        onOpenLegalDocs = { bounds -> openSettingsSheet(SettingsModalSheet.LEGAL_DOCS, bounds) },
                         onRequestSignOut = { bounds -> openSettingsSheet(SettingsModalSheet.SIGN_OUT_CONFIRM, bounds) },
                         onConnectGmailFromGuest = { bounds ->
                             openSettingsSheet(SettingsModalSheet.GUEST_GOOGLE_UPGRADE, bounds)
@@ -1603,14 +1595,9 @@ fun ValryRootScreen(
                         showInfoSnackbar(lang.pick("Profil diperbarui", "Profile updated"))
                     },
                 )
-                SettingsModalSheet.THEME -> ThemeSettingsSheet(
+                SettingsModalSheet.APPEARANCE -> AppearanceSettingsSheet(
                     preferencesController = preferencesController,
                     onShowMessage = ::showInfoSnackbar,
-                    onClose = { activeSettingsModal = null },
-                )
-                SettingsModalSheet.LIQUID_GLASS -> LiquidGlassSettingsSheet(
-                    glassIntensity = prefs.glassIntensity,
-                    onUpdateGlassIntensity = preferencesController.onUpdateGlassIntensity,
                     onClose = { activeSettingsModal = null },
                 )
                 SettingsModalSheet.LANGUAGE -> LanguageSettingsSheet(
@@ -1653,6 +1640,7 @@ fun ValryRootScreen(
                         isRunningAutoBackup = isRunningAutoBackup,
                         isSignedInToCloud = isSignedInToCloud,
                         onExportBackupJson = settingsViewModel::exportBackupJson,
+                        onExportTransactionsCsv = settingsViewModel::exportTransactionsCsv,
                         onBackupFileLoaded = settingsViewModel::loadBackupPreview,
                         onBackupFileError = settingsViewModel::reportBackupError,
                         onConfirmRestore = settingsViewModel::confirmRestoreBackup,
@@ -1735,22 +1723,15 @@ fun ValryRootScreen(
                         },
                     )
                 }
-                SettingsModalSheet.APP_UPDATE -> AppUpdateSheet(
-                    state = settingsUpdateState,
+                SettingsModalSheet.UPDATES_AND_CHANGELOG -> UpdatesAndChangelogSheet(
+                    updateState = settingsUpdateState,
                     onCheckUpdates = { settingsViewModel.checkForUpdates(forceNotify = true) },
                     onDownloadUpdate = settingsViewModel::downloadUpdate,
                     onCancelDownload = settingsViewModel::cancelDownload,
                     onClose = { activeSettingsModal = null },
                 )
-                SettingsModalSheet.CHANGELOG -> ChangelogSheet(
-                    onClose = { activeSettingsModal = null },
-                )
-                SettingsModalSheet.TERMS_OF_USE -> LegalDocumentSheet(
+                SettingsModalSheet.LEGAL_DOCS -> LegalDocumentSheet(
                     documentType = LegalDocumentType.TERMS_OF_USE,
-                    onClose = { activeSettingsModal = null },
-                )
-                SettingsModalSheet.PRIVACY_POLICY -> LegalDocumentSheet(
-                    documentType = LegalDocumentType.PRIVACY_POLICY,
                     onClose = { activeSettingsModal = null },
                 )
                 SettingsModalSheet.SIGN_OUT_CONFIRM -> SignOutConfirmSheet(

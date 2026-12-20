@@ -2,8 +2,6 @@ package com.valry.app.ui.settings
 
 import android.animation.ValueAnimator
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
@@ -31,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -40,33 +37,26 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhonelinkErase
-import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,7 +65,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -102,15 +91,10 @@ import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.data.remote.CloudSyncStatus
 import com.valry.app.data.repository.AuthStage
-import com.valry.app.domain.update.AppVersionHelper
 import java.text.SimpleDateFormat
-import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(
@@ -119,16 +103,13 @@ fun SettingsScreen(
     onOpenProfileEditor: (Rect?) -> Unit,
     onOpenDailyReminder: (Rect?) -> Unit,
     onOpenPlanning: () -> Unit,
-    onOpenThemeSettings: (Rect?) -> Unit,
-    onOpenGlassSettings: (Rect?) -> Unit,
+    onOpenAppearanceSettings: (Rect?) -> Unit,
     onOpenLanguageSettings: (Rect?) -> Unit,
     onOpenCategories: (Rect?) -> Unit,
     onOpenJsonBackup: (Rect?) -> Unit,
     onRequestClearTransactions: (Rect?) -> Unit,
-    onOpenAppUpdate: (Rect?) -> Unit,
-    onOpenChangelog: (Rect?) -> Unit,
-    onOpenTermsOfUse: (Rect?) -> Unit,
-    onOpenPrivacyPolicy: (Rect?) -> Unit,
+    onOpenUpdatesAndChangelog: (Rect?) -> Unit,
+    onOpenLegalDocs: (Rect?) -> Unit,
     onRequestSignOut: (Rect?) -> Unit,
     onConnectGmailFromGuest: (Rect?) -> Unit,
     onReturnToAuthScreen: () -> Unit,
@@ -142,8 +123,6 @@ fun SettingsScreen(
     val cloudSyncState by viewModel.cloudSyncState.collectAsStateWithLifecycle()
     val meSnapshot by viewModel.meSnapshotState.collectAsStateWithLifecycle()
     val authStage by viewModel.authStage.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val systemDark = isSystemInDarkTheme()
     val isDark = when (prefs.themeMode) {
         ValryThemeMode.SYSTEM -> systemDark
@@ -152,43 +131,16 @@ fun SettingsScreen(
     }
     val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
 
-    val csvLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv"),
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val csv = viewModel.exportTransactionsCsv()
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(uri)?.use { stream ->
-                            stream.write(csv.toByteArray(Charsets.UTF_8))
-                        } ?: error("OutputStream null")
-                    }.isSuccess
-                }
-                onShowMessage(
-                    if (ok) {
-                        lang.pick("Transaksi berhasil diekspor ke CSV", "Transactions exported to CSV")
-                    } else {
-                        lang.pick("Gagal menyimpan berkas CSV", "Failed to save CSV file")
-                    },
-                )
-            }
-        }
-    }
-
     val profileBounds = remember { BoundsHolder() }
     val connectGoogleBounds = remember { BoundsHolder() }
     val reminderBounds = remember { BoundsHolder() }
-    val themeBounds = remember { BoundsHolder() }
-    val glassBounds = remember { BoundsHolder() }
+    val appearanceBounds = remember { BoundsHolder() }
     val languageBounds = remember { BoundsHolder() }
     val categoryBounds = remember { BoundsHolder() }
     val jsonBackupBounds = remember { BoundsHolder() }
     val clearTransactionsBounds = remember { BoundsHolder() }
-    val updateBounds = remember { BoundsHolder() }
-    val changelogBounds = remember { BoundsHolder() }
-    val termsBounds = remember { BoundsHolder() }
-    val privacyBounds = remember { BoundsHolder() }
+    val updatesBounds = remember { BoundsHolder() }
+    val legalBounds = remember { BoundsHolder() }
     val signOutBounds = remember { BoundsHolder() }
 
     val authProfile = (authStage as? AuthStage.Authenticated)?.profile
@@ -214,7 +166,7 @@ fun SettingsScreen(
             top = 12.dp,
             bottom = bottomNavReserve,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "me_header") {
             Text(
@@ -599,87 +551,8 @@ fun SettingsScreen(
             }
         }
 
-        // Habits & Privacy Group (Task 4)
-        item(key = "section_me_habits") {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsSectionHeader(tr("Kebiasaan & Privasi", "Habits & Privacy"))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 68.dp),
-                        shape = groupedItemShape(0, 2, outerRadius = 24.dp, innerRadius = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SettingsIconBadge(
-                                icon = Icons.Rounded.VisibilityOff,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr("Sembunyikan Saldo Saat Buka", "Auto-Hide Balances on Launch"),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = tr(
-                                        "Samarkan angka Beranda & Dompet otomatis tiap kali dibuka",
-                                        "Automatically mask Home & Wallet figures at app launch",
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
-                                checked = prefs.autoHideOnLaunch,
-                                onCheckedChange = { next ->
-                                    preferencesController.onToggleAutoHideOnLaunch(next)
-                                    if (next) {
-                                        preferencesController.onToggleHideWalletBalance(true)
-                                    }
-                                },
-                            )
-                        }
-                    }
-
-                    SettingsActionRow(
-                        icon = Icons.Rounded.NotificationsActive,
-                        title = tr("Pengingat Catat Harian", "Daily Ledger Reminder"),
-                        subtitle = if (prefs.dailyReminderEnabled) {
-                            tr(
-                                "Aktif · Setiap hari pukul %02d:%02d".format(
-                                    prefs.dailyReminderHour,
-                                    prefs.dailyReminderMinute,
-                                ),
-                                "Active · Daily at %02d:%02d".format(
-                                    prefs.dailyReminderHour,
-                                    prefs.dailyReminderMinute,
-                                ),
-                            )
-                        } else {
-                            tr("Nonaktif · Atur pengingat harianmu", "Off · Set a gentle daily nudge")
-                        },
-                        containerShape = groupedItemShape(1, 2, outerRadius = 24.dp, innerRadius = 6.dp),
-                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        onClick = { onOpenDailyReminder(reminderBounds.rect) },
-                        modifier = Modifier.onGloballyPositioned { reminderBounds.rect = it.boundsInRoot() },
-                    )
-                }
-            }
-        }
-
-        // Appearance & Preferences Group
-        item(key = "section_appearance_preferences") {
+        // Preferences Group (4 rows)
+        item(key = "section_preferences") {
             val themeAccentName = if (prefs.dynamicColorEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 "Dynamic Color"
             } else {
@@ -701,17 +574,92 @@ fun SettingsScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsSectionHeader(tr("Tampilan & preferensi", "Appearance & preferences"))
+                SettingsSectionHeader(tr("Preferensi", "Preferences"))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 60.dp),
+                        shape = groupedItemShape(0, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SettingsIconBadge(
+                                icon = Icons.Rounded.VisibilityOff,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("Sembunyikan Saldo Saat Buka", "Auto-Hide on Launch"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = tr(
+                                        "Samarkan saldo Beranda & Dompet otomatis",
+                                        "Mask Home & Wallet figures at launch",
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = prefs.autoHideOnLaunch,
+                                onCheckedChange = { next ->
+                                    preferencesController.onToggleAutoHideOnLaunch(next)
+                                    if (next) {
+                                        preferencesController.onToggleHideWalletBalance(true)
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    SettingsActionRow(
+                        icon = Icons.Rounded.NotificationsActive,
+                        title = tr("Pengingat Harian", "Daily Reminder"),
+                        subtitle = if (prefs.dailyReminderEnabled) {
+                            tr(
+                                "Aktif · %02d:%02d setiap hari".format(
+                                    prefs.dailyReminderHour,
+                                    prefs.dailyReminderMinute,
+                                ),
+                                "On · Daily at %02d:%02d".format(
+                                    prefs.dailyReminderHour,
+                                    prefs.dailyReminderMinute,
+                                ),
+                            )
+                        } else {
+                            tr("Nonaktif · Atur jadwal catat harian", "Off · Set a daily logging nudge")
+                        },
+                        containerShape = groupedItemShape(1, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = { onOpenDailyReminder(reminderBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { reminderBounds.rect = it.boundsInRoot() },
+                    )
+
                     SettingsActionRow(
                         icon = Icons.Rounded.ColorLens,
-                        title = tr("Tema & Warna", "Theme & Colors"),
-                        subtitle = "${prefs.themeMode.localizedLabel(lang)} · $themeAccentName",
-                        containerShape = groupedItemShape(0, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        title = tr("Tema & Liquid Glass", "Theme & Liquid Glass"),
+                        subtitle = "${prefs.themeMode.localizedLabel(lang)} · $themeAccentName · $glassModeShort $glassPercent%",
+                        containerShape = groupedItemShape(2, 4, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        onClick = { onOpenThemeSettings(themeBounds.rect) },
-                        modifier = Modifier.onGloballyPositioned { themeBounds.rect = it.boundsInRoot() },
+                        onClick = { onOpenAppearanceSettings(appearanceBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { appearanceBounds.rect = it.boundsInRoot() },
                         trailingContent = {
                             Box(
                                 modifier = Modifier
@@ -721,21 +669,12 @@ fun SettingsScreen(
                             )
                         },
                     )
-                    SettingsActionRow(
-                        icon = Icons.Rounded.WaterDrop,
-                        title = tr("Efek Liquid Glass", "Liquid Glass Effect"),
-                        subtitle = "$glassModeShort · $glassPercent%",
-                        containerShape = groupedItemShape(1, 3, outerRadius = 24.dp, innerRadius = 6.dp),
-                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        onClick = { onOpenGlassSettings(glassBounds.rect) },
-                        modifier = Modifier.onGloballyPositioned { glassBounds.rect = it.boundsInRoot() },
-                    )
+
                     SettingsActionRow(
                         icon = Icons.Rounded.Language,
                         title = tr("Bahasa", "Language"),
                         subtitle = prefs.language.nativeLabel,
-                        containerShape = groupedItemShape(2, 3, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(3, 4, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = { onOpenLanguageSettings(languageBounds.rect) },
@@ -745,19 +684,19 @@ fun SettingsScreen(
             }
         }
 
-        // Data Management Group
+        // Data Management Group (3 rows)
         item(key = "section_data_management") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsSectionHeader(tr("Manajemen data", "Data management"))
+                SettingsSectionHeader(tr("Manajemen Data", "Data Management"))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingsActionRow(
                         icon = Icons.Rounded.Category,
                         title = tr("Kelola Kategori", "Manage Categories"),
                         subtitle = tr(
-                            "Tambah, ubah, atau arsipkan kategori transaksi",
-                            "Add, edit, or archive transaction categories",
+                            "Tambah, ubah, atau arsipkan kategori",
+                            "Add, edit, or archive categories",
                         ),
-                        containerShape = groupedItemShape(0, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(0, 3, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                         onClick = { onOpenCategories(categoryBounds.rect) },
@@ -765,48 +704,32 @@ fun SettingsScreen(
                     )
                     SettingsActionRow(
                         icon = Icons.Rounded.SaveAs,
-                        title = tr("Backup & Pulihkan JSON", "JSON Backup & Restore"),
+                        title = tr("Backup & Ekspor Data", "Backup & Export Data"),
                         subtitle = tr(
-                            "Simpan atau pulihkan seluruh data Valry di perangkat",
-                            "Save or restore your full Valry data on device",
+                            "Backup JSON, Auto-Backup & Ekspor CSV",
+                            "JSON backup, Auto-Backup & CSV export",
                         ),
-                        containerShape = groupedItemShape(1, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(1, 3, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                         onClick = { onOpenJsonBackup(jsonBackupBounds.rect) },
                         modifier = Modifier.onGloballyPositioned { jsonBackupBounds.rect = it.boundsInRoot() },
                     )
                     SettingsActionRow(
-                        icon = Icons.Rounded.FileDownload,
-                        title = tr("Ekspor Transaksi ke CSV", "Export Transactions to CSV"),
-                        subtitle = tr(
-                            "Simpan seluruh catatan ke berkas spreadsheet",
-                            "Save your ledger entries to a spreadsheet file",
-                        ),
-                        containerShape = groupedItemShape(2, 4, outerRadius = 24.dp, innerRadius = 6.dp),
-                        iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
-                        onClick = {
-                            val prefix = if (lang.code == "en") "valry-transactions" else "valry-transaksi"
-                            val fileName = "$prefix-${LocalDate.now()}.csv"
-                            csvLauncher.launch(fileName)
-                        },
-                    )
-                    SettingsActionRow(
                         icon = Icons.Rounded.DeleteSweep,
                         title = tr("Hapus Data Transaksi", "Clear Transaction Data"),
                         subtitle = if (meSnapshot.totalTransactionsCount > 0) {
                             tr(
-                                "Kosongkan seluruh ${meSnapshot.totalTransactionsCount} catatan pemasukan & pengeluaran",
-                                "Remove all ${meSnapshot.totalTransactionsCount} income & expense entries",
+                                "Kosongkan ${meSnapshot.totalTransactionsCount} catatan pemasukan & pengeluaran",
+                                "Remove all ${meSnapshot.totalTransactionsCount} ledger entries",
                             )
                         } else {
                             tr(
-                                "Belum ada catatan transaksi tersimpan",
-                                "No transaction entries recorded",
+                                "Belum ada catatan transaksi",
+                                "No transactions recorded",
                             )
                         },
-                        containerShape = groupedItemShape(3, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(2, 3, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = valryColors.negativeContainer,
                         iconTint = valryColors.negative,
                         onClick = { onRequestClearTransactions(clearTransactionsBounds.rect) },
@@ -816,124 +739,68 @@ fun SettingsScreen(
             }
         }
 
-        // About, Legal & Account Actions Group
+        // About & Legal Group (3 rows)
         item(key = "section_about_legal") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsSectionHeader(tr("Tentang & legal", "About & legal"))
+                SettingsSectionHeader(tr("Tentang & Legal", "About & Legal"))
                 val hasAccount = !isLocalGuest && effectiveEmail.isNotBlank()
-                val totalRows = 5
-                var rowIdx = 0
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val (updateSubtitle, updateBadge) = when (val state = updateState) {
-                        AppUpdateUiState.Idle -> if (BuildConfig.ENABLE_SELF_UPDATE) {
-                            tr(
-                                "Cek & pasang pembaruan langsung dari GitHub",
-                                "Check & install updates directly from GitHub",
-                            ) to null
+                val baseVersion = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+                val (updateStatusLabel, updateBadge) = when (val state = updateState) {
+                    AppUpdateUiState.Idle -> tr("Cek pembaruan", "Check updates") to null
+                    AppUpdateUiState.Checking -> tr("Memeriksa...", "Checking...") to null
+                    is AppUpdateUiState.UpToDate -> tr("Terbaru", "Up to date") to null
+                    is AppUpdateUiState.UpdateAvailable -> tr(
+                        "${state.release.tagName} tersedia",
+                        "${state.release.tagName} available",
+                    ) to tr("Baru", "New")
+                    is AppUpdateUiState.Downloading -> {
+                        val pctText = if (state.totalBytes > 0L) {
+                            val pct = ((state.downloadedBytes.toDouble() / state.totalBytes) * 100.0)
+                                .roundToInt()
+                                .coerceIn(0, 100)
+                            " $pct%"
                         } else {
-                            tr(
-                                "Cek versi & catatan perubahan untuk Google Play",
-                                "Check latest version & release notes for Google Play",
-                            ) to null
+                            ""
                         }
-                        AppUpdateUiState.Checking -> tr(
-                            "Memeriksa pembaruan terbaru...",
-                            "Checking for latest updates...",
-                        ) to null
-                        is AppUpdateUiState.UpToDate -> tr(
-                            "Sudah versi terbaru (v${state.currentVersion})",
-                            "Up to date (v${state.currentVersion})",
-                        ) to null
-                        is AppUpdateUiState.UpdateAvailable -> {
-                            val detail = if (BuildConfig.ENABLE_SELF_UPDATE) {
-                                val size = AppVersionHelper.formatFileSize(state.release.apkSizeBytes)
-                                tr(
-                                    "Versi baru ${state.release.tagName} tersedia ($size)",
-                                    "New version ${state.release.tagName} available ($size)",
-                                )
-                            } else {
-                                tr(
-                                    "Versi baru ${state.release.tagName} tersedia di Google Play",
-                                    "New version ${state.release.tagName} available on Google Play",
-                                )
-                            }
-                            detail to tr("Baru", "New")
-                        }
-                        is AppUpdateUiState.Downloading -> {
-                            val pctText = if (state.totalBytes > 0L) {
-                                val pct = ((state.downloadedBytes.toDouble() / state.totalBytes) * 100.0)
-                                    .roundToInt()
-                                    .coerceIn(0, 100)
-                                " ($pct%)"
-                            } else {
-                                ""
-                            }
-                            tr(
-                                "Mengunduh ${state.release.tagName}$pctText...",
-                                "Downloading ${state.release.tagName}$pctText...",
-                            ) to null
-                        }
-                        is AppUpdateUiState.ReadyToInstall -> tr(
-                            "APK ${state.release.tagName} siap dipasang",
-                            "APK ${state.release.tagName} ready to install",
-                        ) to tr("Siap", "Ready")
-                        is AppUpdateUiState.Error -> tr(
-                            "Gagal memeriksa pembaruan · Ketuk untuk coba lagi",
-                            "Update check failed · Tap to retry",
-                        ) to null
+                        tr("Mengunduh$pctText", "Downloading$pctText") to null
                     }
+                    is AppUpdateUiState.ReadyToInstall -> tr("APK siap", "APK ready") to tr("Siap", "Ready")
+                    is AppUpdateUiState.Error -> tr("Gagal cek", "Check failed") to null
+                }
 
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingsActionRow(
                         icon = Icons.Rounded.SystemUpdate,
-                        title = tr("Periksa Pembaruan", "Check for Updates"),
-                        subtitle = updateSubtitle,
-                        containerShape = groupedItemShape(rowIdx++, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                        title = tr("Pembaruan & Catatan Rilis", "Updates & Release Notes"),
+                        subtitle = "$baseVersion · $updateStatusLabel",
+                        containerShape = groupedItemShape(0, 3, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        onClick = { onOpenAppUpdate(updateBounds.rect) },
-                        modifier = Modifier.onGloballyPositioned { updateBounds.rect = it.boundsInRoot() },
+                        onClick = { onOpenUpdatesAndChangelog(updatesBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { updatesBounds.rect = it.boundsInRoot() },
                         trailingBadge = updateBadge,
                     )
 
                     SettingsActionRow(
-                        icon = Icons.Rounded.Description,
-                        title = tr("Catatan Rilis", "Release Notes"),
-                        subtitle = "Valry v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                        containerShape = groupedItemShape(rowIdx++, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
-                        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        onClick = { onOpenChangelog(changelogBounds.rect) },
-                        modifier = Modifier.onGloballyPositioned { changelogBounds.rect = it.boundsInRoot() },
-                    )
-
-                    SettingsActionRow(
                         icon = Icons.Rounded.Gavel,
-                        title = tr("Ketentuan Penggunaan", "Terms of Use"),
-                        subtitle = tr("Aturan pemakaian akun & layanan Valry", "Service rules and account terms"),
-                        containerShape = groupedItemShape(rowIdx++, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                        title = tr("Ketentuan & Privasi", "Terms & Privacy"),
+                        subtitle = tr(
+                            "Ketentuan penggunaan & kebijakan privasi",
+                            "Terms of use & privacy policy",
+                        ),
+                        containerShape = groupedItemShape(1, 3, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = { onOpenTermsOfUse(termsBounds.rect) },
-                        modifier = Modifier.onGloballyPositioned { termsBounds.rect = it.boundsInRoot() },
-                    )
-
-                    SettingsActionRow(
-                        icon = Icons.Rounded.PrivacyTip,
-                        title = tr("Kebijakan Privasi", "Privacy Policy"),
-                        subtitle = tr("Cara penyimpanan lokal & Firebase Cloud", "How Room cache and Cloud Firestore store your data"),
-                        containerShape = groupedItemShape(rowIdx++, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
-                        iconContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = { onOpenPrivacyPolicy(privacyBounds.rect) },
-                        modifier = Modifier.onGloballyPositioned { privacyBounds.rect = it.boundsInRoot() },
+                        onClick = { onOpenLegalDocs(legalBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { legalBounds.rect = it.boundsInRoot() },
                     )
 
                     if (hasAccount) {
                         SettingsActionRow(
                             icon = Icons.AutoMirrored.Rounded.Logout,
                             title = tr("Keluar Akun", "Sign Out"),
-                            subtitle = tr("Putuskan sesi Gmail pada perangkat ini", "Sign out of Gmail session on this phone"),
-                            containerShape = groupedItemShape(rowIdx, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                            subtitle = tr("Putuskan sesi Gmail di perangkat ini", "Sign out of Gmail on this device"),
+                            containerShape = groupedItemShape(2, 3, outerRadius = 24.dp, innerRadius = 6.dp),
                             iconContainerColor = valryColors.negativeContainer,
                             iconTint = valryColors.negative,
                             onClick = { onRequestSignOut(signOutBounds.rect) },
@@ -942,9 +809,9 @@ fun SettingsScreen(
                     } else {
                         SettingsActionRow(
                             icon = Icons.AutoMirrored.Rounded.Logout,
-                            title = tr("Ke Halaman Login", "Back to Sign-In Screen"),
-                            subtitle = tr("Kembali ke layar awal tanpa menghapus catatan lokal", "Return to sign-in screen while keeping local data"),
-                            containerShape = groupedItemShape(rowIdx, totalRows, outerRadius = 24.dp, innerRadius = 6.dp),
+                            title = tr("Ke Halaman Login", "Back to Sign-In"),
+                            subtitle = tr("Data lokal di HP tetap aman", "Keeps local records on device"),
+                            containerShape = groupedItemShape(2, 3, outerRadius = 24.dp, innerRadius = 6.dp),
                             iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                             iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                             onClick = onReturnToAuthScreen,
@@ -1018,7 +885,7 @@ private fun SettingsIconBadge(
 ) {
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .background(containerColor),
         contentAlignment = Alignment.Center,
@@ -1027,7 +894,7 @@ private fun SettingsIconBadge(
             imageVector = icon,
             contentDescription = null,
             tint = iconColor,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
@@ -1048,7 +915,7 @@ private fun SettingsActionRow(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = 58.dp)
             .tactilePress(pressedScale = 0.985f, withHaptic = true, onClick = onClick),
         shape = containerShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1056,7 +923,7 @@ private fun SettingsActionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SettingsIconBadge(
@@ -1064,17 +931,21 @@ private fun SettingsActionRow(
                 containerColor = iconContainerColor,
                 iconColor = iconTint,
             )
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (trailingBadge != null) {
