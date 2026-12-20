@@ -2,6 +2,22 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.7] - 2026-12-20
+
+### Added
+- **On-Device Payment Notification Auto-Capture (`ValryNotificationListenerService`, `PaymentNotificationParser`, `NotificationDeduplicator`, `TransferPairDetector`, `NotificationDraftRepository`, `DraftNotificationNotifier`, `DraftNotificationActionReceiver`, `NotificationCaptureSheet`, `DetectedDraftQueueCard`)**:
+  - Added 100% opt-in (default OFF) **Catat dari Notifikasi** in **Tab `Me` > Manajemen Data** with a Play Store Prominent Disclosure notice and whitelist-only monitoring for 12 Indonesian banks and e-wallets (GoPay/Gojek, DANA, OVO, ShopeePay/Shopee, BCA mobile/myBCA, Livin' by Mandiri, BRImo, wondr/BNI Mobile, BYOND/BSI Mobile, Bank Jago, SeaBank, blu by BCA Digital). Non-whitelisted apps (chats, SMS, social media) are discarded before reading extras.
+  - Added pure-Kotlin on-device Rupiah parser with OTP/promo/failed-payment blocklist, remaining-balance lookbehind guard, Bank vs E-Wallet top-up direction disambiguation, 2-minute exact fingerprint + 45-second same-app/amount deduplication, and 3-minute outflow/inflow **Transfer Pair** detection.
+  - Added local-only Room v4 table `detected_transaction_drafts` (`MIGRATION_3_4`, `DetectedDraftEntity`, `DetectedDraftDao`). Drafts stay local until approved/merged, respect `WalletBalanceValidator`, and support an optional per-app `Simpan otomatis tanpa konfirmasi` toggle (default OFF) that automatically pauses as a draft on transfer pairs or insufficient balance.
+  - Added 1-tap Android notifications (`[Simpan]`, `[Edit]`, `[Abaikan]`, or `[Gabung Transfer]`), deep-link `[Edit]` into `AddEditTransactionSheet`, the `DetectedDraftQueueCard` inbox on `HomeScreen` and `TransactionsScreen`, plus 2 tester simulation buttons (`Simulasi QRIS`, `BCA ke GoPay`).
+- **Updated Privacy Disclosures (`LegalDocumentSheet`, `docs/privacy-policy.html`)**: Disclosed optional, opt-in, 100% on-device `BIND_NOTIFICATION_LISTENER_SERVICE` processing in both Indonesian and English.
+
+### Changed
+- **Compact Tab `Me` Refactor (`SettingsScreen`, `SettingsSheets`, `JsonBackupSheet`, `LegalDocumentSheet`, `ValryRootScreen`)**: Consolidated Tab `Me` from 4 groups / 14 rows down to 3 cleaner groups / 10 rows (now 4 rows in `Manajemen Data` including `Catat dari Notifikasi`) with zero feature loss using unified modal sheets (`AppearanceSettingsSheet`, `JsonBackupSheet` with CSV export, `UpdatesAndChangelogSheet`, and tabbed `LegalDocumentSheet`).
+
+### Tested
+- **`NotificationCaptureTest`**: Added 13 unit tests covering Rupiah parsing, Bank vs E-Wallet top-up disambiguation, remaining-balance guard, OTP/promo/failed-payment rejection, deduplication fingerprints, transfer pair matching/rejection/greedy pairing, and whitelist-only defaults (96 tests total per flavor).
+
 ## [v1.9.6] - 2026-12-19
 
 ### Added

@@ -1222,6 +1222,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.7",
+        title = "Catat Otomatis dari Notifikasi (Beta) & Tab Me Lebih Ringkas",
+        notes = listOf(
+            "Menambahkan fitur opsional Catat dari Notifikasi di Tab Me > Manajemen Data (mati secara default, 100% lokal di HP) dengan daftar putih 12 bank & e-wallet Indonesia, pengungkapan privasi jelas, dan tombol simulasi untuk tester.",
+            "Menghadirkan parser anti-OTP/promo/gagal, deduplikasi otomatis, deteksi pasangan Transfer (misal BCA ke GoPay), antrean Draft Terdeteksi di Beranda & Transaksi, serta notifikasi 1-tap [Simpan], [Edit], [Abaikan], atau [Gabung Transfer].",
+            "Merapikan Tab Me dengan menyatukan Tema & Liquid Glass, Backup & Ekspor Data (JSON, Auto-Backup, dan CSV), Pembaruan & Catatan Rilis, serta Ketentuan & Privasi ke dalam modal sheet bertab.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.6",
         title = "Backup & Pulihkan JSON Lengkap + Auto-Backup Rolling 2 File",
         notes = listOf(
