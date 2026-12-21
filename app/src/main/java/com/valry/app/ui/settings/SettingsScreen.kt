@@ -38,9 +38,11 @@ import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhonelinkErase
@@ -92,6 +94,8 @@ import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.data.remote.CloudSyncStatus
 import com.valry.app.data.repository.AuthStage
+import com.valry.app.domain.security.AppLockSettings
+import com.valry.app.domain.security.AppLockTimeout
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -119,6 +123,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     notificationCaptureActive: Boolean = false,
     notificationCaptureSubtitle: String? = null,
+    appLockSettings: AppLockSettings = AppLockSettings(),
+    onOpenAppLock: (Rect?) -> Unit = {},
 ) {
     val prefs = preferencesController.preferences
     val lang = ValryThemeTokens.language
@@ -137,6 +143,7 @@ fun SettingsScreen(
 
     val profileBounds = remember { BoundsHolder() }
     val connectGoogleBounds = remember { BoundsHolder() }
+    val appLockBounds = remember { BoundsHolder() }
     val reminderBounds = remember { BoundsHolder() }
     val appearanceBounds = remember { BoundsHolder() }
     val languageBounds = remember { BoundsHolder() }
@@ -585,7 +592,7 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 60.dp),
-                        shape = groupedItemShape(0, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        shape = groupedItemShape(0, 5, outerRadius = 24.dp, innerRadius = 6.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
                         Row(
@@ -632,6 +639,31 @@ fun SettingsScreen(
                         }
                     }
 
+                    val timeoutLabel = when (appLockSettings.timeout) {
+                        AppLockTimeout.IMMEDIATE -> tr("Langsung", "Immediate")
+                        AppLockTimeout.ONE_MINUTE -> tr("1 mnt", "1 min")
+                        AppLockTimeout.FIVE_MINUTES -> tr("5 mnt", "5 min")
+                    }
+                    SettingsActionRow(
+                        icon = if (appLockSettings.biometricEnabled) Icons.Rounded.Fingerprint else Icons.Rounded.Lock,
+                        title = tr("Kunci Aplikasi", "App Lock"),
+                        subtitle = if (appLockSettings.enabled) {
+                            val modePart = if (appLockSettings.biometricEnabled) {
+                                tr("PIN 6 digit + Biometrik", "6-digit PIN + Biometrics")
+                            } else {
+                                tr("PIN 6 digit", "6-digit PIN")
+                            }
+                            tr("Aktif · $modePart · $timeoutLabel", "On · $modePart · $timeoutLabel")
+                        } else {
+                            tr("Nonaktif · Kunci dengan PIN 6 digit & biometrik", "Off · Lock with 6-digit PIN & biometrics")
+                        },
+                        containerShape = groupedItemShape(1, 5, outerRadius = 24.dp, innerRadius = 6.dp),
+                        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = { onOpenAppLock(appLockBounds.rect) },
+                        modifier = Modifier.onGloballyPositioned { appLockBounds.rect = it.boundsInRoot() },
+                    )
+
                     SettingsActionRow(
                         icon = Icons.Rounded.NotificationsActive,
                         title = tr("Pengingat Harian", "Daily Reminder"),
@@ -649,7 +681,7 @@ fun SettingsScreen(
                         } else {
                             tr("Nonaktif · Atur jadwal catat harian", "Off · Set a daily logging nudge")
                         },
-                        containerShape = groupedItemShape(1, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(2, 5, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                         onClick = { onOpenDailyReminder(reminderBounds.rect) },
@@ -660,7 +692,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.ColorLens,
                         title = tr("Tema & Liquid Glass", "Theme & Liquid Glass"),
                         subtitle = "${prefs.themeMode.localizedLabel(lang)} · $themeAccentName · $glassModeShort $glassPercent%",
-                        containerShape = groupedItemShape(2, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(3, 5, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                         onClick = { onOpenAppearanceSettings(appearanceBounds.rect) },
@@ -679,7 +711,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.Language,
                         title = tr("Bahasa", "Language"),
                         subtitle = prefs.language.nativeLabel,
-                        containerShape = groupedItemShape(3, 4, outerRadius = 24.dp, innerRadius = 6.dp),
+                        containerShape = groupedItemShape(4, 5, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = { onOpenLanguageSettings(languageBounds.rect) },

@@ -134,6 +134,9 @@ import com.valry.app.ui.planning.GoalIconPickerSheet
 import com.valry.app.ui.planning.PlanningCategoryPickerSheet
 import com.valry.app.ui.planning.PlanningScreen
 import com.valry.app.ui.planning.PlanningViewModel
+import com.valry.app.core.security.AppLockBiometricHelper
+import com.valry.app.ui.security.AppLockSettingsSheet
+import com.valry.app.ui.security.AppLockViewModel
 import com.valry.app.ui.settings.AppearanceSettingsSheet
 import com.valry.app.ui.settings.ClearTransactionsConfirmSheet
 import com.valry.app.ui.settings.DailyReminderSheet
@@ -235,6 +238,7 @@ private enum class TransactionPickerModal {
 
 private enum class SettingsModalSheet {
     PROFILE,
+    APP_LOCK,
     APPEARANCE,
     LANGUAGE,
     DAILY_REMINDER,
@@ -276,7 +280,9 @@ fun ValryRootScreen(
     val categoryViewModel: CategoryViewModel = hiltViewModel()
     val transactionSheetViewModel: TransactionSheetViewModel = hiltViewModel()
     val notificationCaptureViewModel: NotificationCaptureViewModel = hiltViewModel()
+    val appLockViewModel: AppLockViewModel = hiltViewModel()
 
+    val appLockSettings by appLockViewModel.settings.collectAsStateWithLifecycle()
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val geminiAnalysisState by homeViewModel.geminiAnalysisState.collectAsStateWithLifecycle()
     val transactionsState by transactionsViewModel.uiState.collectAsStateWithLifecycle()
@@ -1009,7 +1015,9 @@ fun ValryRootScreen(
                             viewModel = settingsViewModel,
                             preferencesController = preferencesController,
                             onOpenProfileEditor = { bounds -> openSettingsSheet(SettingsModalSheet.PROFILE, bounds) },
+                            onOpenAppLock = { bounds -> openSettingsSheet(SettingsModalSheet.APP_LOCK, bounds) },
                             onOpenDailyReminder = { bounds -> openSettingsSheet(SettingsModalSheet.DAILY_REMINDER, bounds) },
+                            appLockSettings = appLockSettings,
                             onOpenPlanning = { selectedTab = ValryTab.PLANNING },
                             onOpenAppearanceSettings = { bounds -> openSettingsSheet(SettingsModalSheet.APPEARANCE, bounds) },
                             onOpenLanguageSettings = { bounds -> openSettingsSheet(SettingsModalSheet.LANGUAGE, bounds) },
@@ -1791,6 +1799,17 @@ fun ValryRootScreen(
                     onSelectLanguage = { selectedLang ->
                         preferencesController.onSelectLanguage(selectedLang)
                     },
+                    onClose = { activeSettingsModal = null },
+                )
+                SettingsModalSheet.APP_LOCK -> AppLockSettingsSheet(
+                    settings = appLockSettings,
+                    biometricAvailable = AppLockBiometricHelper.canUseBiometric(context),
+                    onVerifyPin = { pin -> appLockViewModel.verifyPin(pin) },
+                    onSavePin = { pin, enableBio -> appLockViewModel.setupOrUpdatePin(pin, enableBio) },
+                    onToggleBiometric = { enabled -> appLockViewModel.setBiometricEnabled(enabled) },
+                    onSelectTimeout = { timeout -> appLockViewModel.setTimeout(timeout) },
+                    onDisableLock = { appLockViewModel.disableLockAndClearPin() },
+                    onShowMessage = ::showInfoSnackbar,
                     onClose = { activeSettingsModal = null },
                 )
                 SettingsModalSheet.DAILY_REMINDER -> DailyReminderSheet(

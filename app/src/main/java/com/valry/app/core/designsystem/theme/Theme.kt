@@ -165,6 +165,7 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
             onToggleHideWalletBalance = { next ->
                 state = state.copy(hideWalletBalance = next)
                 prefs.edit { putBoolean(KEY_HIDE_WALLET_BALANCE, next) }
+                com.valry.app.core.widget.ValryWidgetUpdater.requestUpdate(context)
             },
             onToggleAutoHideOnLaunch = { next ->
                 state = state.copy(autoHideOnLaunch = next)
@@ -178,6 +179,7 @@ fun rememberValryPreferencesController(): ValryPreferencesController {
             onSelectLanguage = { next ->
                 state = state.copy(language = next)
                 prefs.edit { putString(KEY_APP_LANGUAGE, next.code) }
+                com.valry.app.core.widget.ValryWidgetUpdater.requestUpdate(context)
             },
             onUpdateDailyReminder = { enabled, hour, minute ->
                 val clampedHour = hour.coerceIn(0, 23)

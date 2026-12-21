@@ -1,8 +1,11 @@
 package com.valry.app.data.local
 
+import android.content.Context
+import com.valry.app.core.widget.ValryWidgetUpdater
 import com.valry.app.data.local.dao.PendingSyncDao
 import com.valry.app.data.local.entity.PendingSyncEntity
 import com.valry.app.data.local.entity.SyncAction
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -11,6 +14,7 @@ import javax.inject.Singleton
 
 @Singleton
 class SyncOutboxHelper @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val pendingSyncDao: PendingSyncDao,
 ) {
     private val _flushSignals = MutableSharedFlow<Unit>(extraBufferCapacity = 64)
@@ -27,6 +31,7 @@ class SyncOutboxHelper @Inject constructor(
             ),
         )
         _flushSignals.tryEmit(Unit)
+        ValryWidgetUpdater.requestUpdate(appContext)
     }
 
     suspend fun recordDelete(entityType: String, entityId: Long) {
@@ -40,12 +45,14 @@ class SyncOutboxHelper @Inject constructor(
             ),
         )
         _flushSignals.tryEmit(Unit)
+        ValryWidgetUpdater.requestUpdate(appContext)
     }
 
     suspend fun recordBulkUpserts(ops: List<PendingSyncEntity>) {
         if (ops.isEmpty()) return
         pendingSyncDao.upsertOps(ops)
         _flushSignals.tryEmit(Unit)
+        ValryWidgetUpdater.requestUpdate(appContext)
     }
 
     fun requestFlush() {

@@ -700,7 +700,10 @@ class CloudSyncManager @Inject constructor(
                 syncMutex.withLock {
                     val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.WALLET).toSet()
                     val toUpsert = items.filter { it.id !in pending }
-                    if (toUpsert.isNotEmpty()) walletDao.upsertAll(toUpsert)
+                    if (toUpsert.isNotEmpty()) {
+                        walletDao.upsertAll(toUpsert)
+                        com.valry.app.core.widget.ValryWidgetUpdater.requestUpdate(context)
+                    }
                 }
             }
         }
@@ -712,6 +715,7 @@ class CloudSyncManager @Inject constructor(
             val remoteIds = items.map { it.id }.toSet()
             launchGuarded {
                 syncMutex.withLock {
+                    var changed = false
                     database.withTransaction {
                         val pending = pendingSyncDao.getPendingIdsForType(SyncEntityType.TRANSACTION).toSet()
                         val validCats = categoryDao.getAllSnapshot().map { it.id }.toSet()
@@ -720,12 +724,21 @@ class CloudSyncManager @Inject constructor(
                             it.id !in pending && it.categoryId in validCats &&
                                 (it.walletId == null || it.walletId in validWals)
                         }
-                        if (toUpsert.isNotEmpty()) transactionDao.insertAll(toUpsert)
-                        if (isServerSnapshot) {
-                            transactionDao.getAllEntitiesSnapshot()
-                                .filter { it.id !in remoteIds && it.id !in pending }
-                                .forEach { transactionDao.deleteTransactionById(it.id) }
+                        if (toUpsert.isNotEmpty()) {
+                            transactionDao.insertAll(toUpsert)
+                            changed = true
                         }
+                        if (isServerSnapshot) {
+                            val toDelete = transactionDao.getAllEntitiesSnapshot()
+                                .filter { it.id !in remoteIds && it.id !in pending }
+                            if (toDelete.isNotEmpty()) {
+                                toDelete.forEach { transactionDao.deleteTransactionById(it.id) }
+                                changed = true
+                            }
+                        }
+                    }
+                    if (changed) {
+                        com.valry.app.core.widget.ValryWidgetUpdater.requestUpdate(context)
                     }
                 }
             }
