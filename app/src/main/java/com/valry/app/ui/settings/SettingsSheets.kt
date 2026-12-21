@@ -1350,6 +1350,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.10",
+        title = "Perbaikan Deteksi myBCA & ShopeePay, Gabung Top-Up dengan Biaya Admin, dan Ikon Aplikasi Ekspresif",
+        notes = listOf(
+            "Memperbaiki deteksi notifikasi myBCA bahasa Inggris (You spent / You Received) dan pembayaran ShopeePay dengan nominal di tengah kalimat, sekaligus merapikan nama merchant generik menjadi Top Up atau Transfer Masuk.",
+            "Deteksi pasangan Transfer/Top-Up kini tetap mengenali selisih biaya admin (hingga Rp 6.500, misalnya keluar BCA Rp 35.000 dan masuk ShopeePay Rp 34.500 admin Rp 500) agar saldo kedua dompet akurat.",
+            "Daftar aplikasi di Catat dari Notifikasi kini memakai 8 shape khas MD3 Expressive dan warna brand masing-masing bank/e-wallet.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.9",
         title = "Kunci Aplikasi Biometrik & PIN, Widget Beranda, Shape Dompet MD3 Expressive, dan Auto-Capture Lebih Cerdas",
         notes = listOf(

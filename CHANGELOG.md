@@ -2,6 +2,18 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.10] - 2026-12-21
+
+### Added
+- **Expressive Brand Badges in Notification Capture (`NotificationCaptureSheet`)**: Replaced uniform circular icons on the monitored apps list with deterministic MD3 Expressive shapes (`walletExpressiveShape`) and WCAG-AA-verified Indonesian bank & e-wallet brand colors (`CategoryCatalog.colorFor`).
+- **Admin-Fee-Aware Top-Up & Transfer Pairing (`TransferPairDetector`, `WalletRepository`, `NotificationDraftRepository`, `DetectedDraftQueueCard`, `DraftNotificationNotifier`)**: Detects bank-to-e-wallet top-up and transfer pairs even when outflow and inflow differ by common admin fees (up to Rp 6.500), records exact outflow/inflow amounts with `(admin Rp X)` notes, and surfaces fee details on draft cards and notifications.
+
+### Fixed
+- **myBCA & ShopeePay Notification Parsing (`PaymentNotificationParser`)**: Added English and Indonesian expense/income signals (`you spent`, `spent `, `pembayaran sebesar`, `incoming transfer`, `menerima sebesar`, `masuk sebesar`), `EXPENSE_SUCCESS_PATTERN` for mid-sentence amounts (such as `Pembayaran sebesar Rp32.400 berhasil`), and generic title/possessive cleanup (`financial diary`, `mybca`, `isi saldo`, `ShopeePay-mu` -> `Top Up` / `Transfer Masuk`).
+
+### Tested
+- Added 6 unit tests in `NotificationCaptureTest` covering myBCA `Financial Diary` spent & `You Received`, ShopeePay standalone payment & `Isi Saldo Berhasil`, admin-fee top-up pairing (positive & negative cases), and brand color mapping across all 12 supported apps (124 tests passing per flavor).
+
 ## [v1.9.9] - 2026-12-21
 
 ### Added
