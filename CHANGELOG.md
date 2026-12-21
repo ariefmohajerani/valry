@@ -2,6 +2,22 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.9] - 2026-12-21
+
+### Added
+- **MD3 Expressive Wallet Shapes (`Shape.kt`, wallet screens & pickers)**: Deterministic 8-shape Material 3 Expressive polygon pool for wallets across Wallet screen, Wallet editor, transaction pickers/filters, wallet deletion sheet, and onboarding.
+- **Transaction & Draft Timestamps (`DateRangeHelper`, `DetectedDraftQueueCard`, `DailyTransactionSection`, `TransactionSheetViewModel`)**: Local-time timestamps (`HH:mm`, tabular numerals) on detected drafts and daily transaction rows, preserving original `detectedAtMillis` on Edit -> Save and deduplicating repeated app/wallet labels on draft cards.
+- **On-Device Smart Category Learning (`SmartCategoryClassifier`, `CategoryLearningStore`)**: Weighted keyword scoring plus local user-correction learning for automatic category suggestions across notification drafts and manual note entry.
+- **Launcher App Shortcuts (`shortcuts.xml`, `ValryDeepLinkActions`, `MainActivity`, `ValryRootScreen`)**: Long-press launcher shortcuts for `+ Pengeluaran` and `+ Pemasukan`.
+- **Biometric & 6-Digit PIN App Lock (`AppLockScreen`, `AppLockViewModel`, `AppLockPreferences`, `AppLockBiometricHelper`)**: Local salted PBKDF2-HMAC-SHA256 6-digit PIN + BiometricPrompt unlock with randomized MD3 Expressive PIN shapes, smooth spring animations, configurable lock timeout (`Langsung`, `1 menit`, `5 menit`), and `FLAG_SECURE` privacy protection.
+- **Material You Home Screen Widget (`ValryWidgetProvider`, `ValryWidgetSummary`, `widget_valry_summary.xml`)**: 4x2 home screen summary widget showing total balance, monthly income/expense, privacy mask toggle, and `+ Pengeluaran` / `+ Pemasukan` quick actions with Material You Dynamic Color on Android 12+ and auto-refresh on transaction/sync/theme changes.
+
+### Fixed
+- **Cross-Device Notification Deduplication (`NotificationDeduplicator`, `TransactionDao`, `TransactionRepository`, `NotificationDraftRepository`)**: Deterministic 2-minute auto-save IDs plus ±3-minute similar-transaction check (`DraftApprovalResult.AlreadyRecorded`) to prevent duplicate entries when the same payment notification fires on multiple synced devices.
+
+### Tested
+- Added unit tests across `WalletExpressiveShapeTest`, `SmartCategoryClassifierTest`, `DateRangeHelperTest`, `NotificationCaptureTest`, `AppLockCryptoTest`, and `ValryWidgetSummaryTest` (118 tests passing per flavor).
+
 ## [v1.9.8] - 2026-12-21
 
 ### Added

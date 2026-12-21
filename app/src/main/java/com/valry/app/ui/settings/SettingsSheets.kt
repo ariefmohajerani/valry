@@ -1350,6 +1350,17 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.9",
+        title = "Kunci Aplikasi Biometrik & PIN, Widget Beranda, Shape Dompet MD3 Expressive, dan Auto-Capture Lebih Cerdas",
+        notes = listOf(
+            "Kunci Aplikasi opsional dengan 6 digit PIN + biometrik (sidik jari/wajah), animasi tombol & shape angka acak khas MD3 Expressive, opsi jeda kunci otomatis (Langsung / 1 menit / 5 menit), dan perlindungan layar FLAG_SECURE.",
+            "Widget Beranda Material You (4x2) untuk melihat total saldo, pemasukan/pengeluaran bulan ini, tombol sembunyikan saldo, serta akses cepat + Pengeluaran dan + Pemasukan.",
+            "Bentuk ikon dompet kini tampil variatif mengikuti 8 shape khas Material 3 Expressive secara konsisten di seluruh layar dompet, pemilih transaksi, filter, dan onboarding.",
+            "Auto-Capture Notifikasi lebih pintar: menampilkan jam transaksi di kartu draft & daftar transaksi, auto-belajar kategori berdasarkan catatan & koreksi pengguna 100% di perangkat, serta pencegahan duplikat lintas perangkat.",
+            "Pintasan cepat ikon aplikasi (App Shortcuts) saat menahan ikon Valry di layar utama untuk langsung mencatat + Pengeluaran atau + Pemasukan.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.8",
         title = "Warna Bank & E-Wallet Indonesia + Perbaikan Pengingat Harian",
         notes = listOf(
