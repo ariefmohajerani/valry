@@ -339,6 +339,29 @@ class NotificationCaptureTest {
     }
 
     @Test
+    fun parsesMyBcaEnglishYouReceivedIncomingNotifications() {
+        val withSender = PaymentNotificationParser.parse(
+            app = bca,
+            title = "Financial Diary",
+            text = "You Received IDR 250,000.00 from Budi Santoso.",
+        )
+        assertNotNull(withSender)
+        assertEquals(250_000L, withSender!!.amount)
+        assertEquals(TransactionType.INCOME, withSender.type)
+        assertEquals("Budi Santoso", withSender.merchant)
+
+        val withoutSender = PaymentNotificationParser.parse(
+            app = bca,
+            title = "myBCA",
+            text = "You Received IDR 100,000.00.",
+        )
+        assertNotNull(withoutSender)
+        assertEquals(100_000L, withoutSender!!.amount)
+        assertEquals(TransactionType.INCOME, withoutSender.type)
+        assertEquals("Transfer Masuk", withoutSender.merchant)
+    }
+
+    @Test
     fun parsesShopeePayStandalonePaymentNotificationWithAmountInMiddle() {
         val result = PaymentNotificationParser.parse(
             app = shopeepay,
