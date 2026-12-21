@@ -1350,6 +1350,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.8",
+        title = "Warna Bank & E-Wallet Indonesia + Perbaikan Pengingat Harian",
+        notes = listOf(
+            "Menambahkan 12 warna khas bank & e-wallet Indonesia (GoPay, DANA, OVO, ShopeePay, BCA, Mandiri, BRI, BNI, BSI, Jago, SeaBank, blu) khusus di pemilih warna dompet, terbagi rapi menjadi Bank & E-Wallet dan Warna Umum.",
+            "Memperbaiki Pengingat Harian agar lebih tepat waktu dan tahan mode hemat daya menggunakan alarm presisi (SCHEDULE_EXACT_ALARM dengan fallback aman), mengikuti zona waktu HP otomatis (WIB/WITA/WIT/lainnya), serta otomatis dijadwalkan ulang saat ganti zona waktu, ubah jam, atau update aplikasi.",
+            "Menampilkan label zona waktu perangkat di Pengingat Harian lengkap dengan pintasan Izinkan Alarm Tepat Waktu (Android 12+) dan tombol Kirim Notifikasi Tes.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.7",
         title = "Catat Otomatis dari Notifikasi (Beta) & Tab Me Lebih Ringkas",
         notes = listOf(

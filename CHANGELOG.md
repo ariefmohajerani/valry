@@ -2,6 +2,18 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.8] - 2026-12-21
+
+### Added
+- **Indonesian Bank & E-Wallet Wallet Brand Colors (`CategoryCatalog`, `WalletStylePickerSheets`)**: Added 12 WCAG-AA-verified brand colors (**GoPay**, **DANA**, **OVO**, **ShopeePay**, **BCA**, **Mandiri**, **BRI**, **BNI**, **BSI**, **Jago**, **SeaBank**, **blu**) exclusively to the wallet color picker in two sections (**Bank & E-Wallet** and **Warna Umum**), keeping Category and Goal pickers clean.
+- **Exact Alarm Shortcut & Test Notification (`DailyReminderSheet`)**: Displays the active automatic device time zone label (such as `WIB (UTC+7)`), offers a 1-tap `Izinkan Alarm Tepat Waktu` shortcut on Android 12+ when not yet granted, and adds a `Kirim Notifikasi Tes` button to verify notifications immediately.
+
+### Fixed
+- **Doze-Safe Daily Reminder Scheduling (`DailyReminderScheduler`, `DailyReminderReceiver`, `AndroidManifest.xml`)**: Replaced `AlarmManager.setInexactRepeating(...)` with one-shot `setExactAndAllowWhileIdle` (safe fallback to `setAndAllowWhileIdle`) driven by `ZoneId.systemDefault()` and `ZonedDateTime.plusDays(1)`. Added `SCHEDULE_EXACT_ALARM` permission (Play Store-safe), `POST_NOTIFICATIONS` check on Android 13+, `IMPORTANCE_HIGH` / `PRIORITY_HIGH` delivery, and automatic rescheduling on fire, `BOOT_COMPLETED`, `TIMEZONE_CHANGED`, `TIME_SET`, `MY_PACKAGE_REPLACED`, and `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`.
+
+### Tested
+- **`DailyReminderSchedulerTest`**: Added 6 unit tests covering same-day `11:00` to `11:13` WIB scheduling, exact/past next-day rollover, WIB/WITA/WIT offset calculations, midnight wrapping, hour/minute clamping, and timezone label formatting (102 tests total per flavor).
+
 ## [v1.9.7] - 2026-12-20
 
 ### Added
