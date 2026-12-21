@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.icon.CategoryCatalog
+import com.valry.app.core.designsystem.icon.ValryColorToken
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
@@ -59,6 +60,7 @@ fun WalletColorPickerSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(max = 560.dp)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = 20.dp),
@@ -70,7 +72,49 @@ fun WalletColorPickerSheet(
             color = MaterialTheme.colorScheme.onSurface,
         )
 
-        CategoryCatalog.colors.chunked(3).forEach { rowTokens ->
+        Text(
+            text = tr("Bank & E-Wallet", "Banks & E-Wallets"),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        WalletColorGrid(
+            tokens = CategoryCatalog.walletBrandColors,
+            selectedColorKey = selectedColorKey,
+            isDark = isDark,
+            animationsEnabled = animationsEnabled,
+            onSelectColor = onSelectColor,
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        Text(
+            text = tr("Warna Umum", "General Colors"),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        WalletColorGrid(
+            tokens = CategoryCatalog.colors,
+            selectedColorKey = selectedColorKey,
+            isDark = isDark,
+            animationsEnabled = animationsEnabled,
+            onSelectColor = onSelectColor,
+        )
+    }
+}
+
+@Composable
+private fun WalletColorGrid(
+    tokens: List<ValryColorToken>,
+    selectedColorKey: String,
+    isDark: Boolean,
+    animationsEnabled: Boolean,
+    onSelectColor: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        tokens.chunked(3).forEach { rowTokens ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
