@@ -5,4 +5,8 @@
     <string name="shortcut_add_expense_long">Log New Expense</string>
     <string name="shortcut_add_income_short">+ Income</string>
     <string name="shortcut_add_income_long">Log New Income</string>
+    <string name="widget_total_balance">Total Balance</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_toggle_balance_cd">Show or hide balance</string>
+    <string name="widget_summary_description">Valry balance summary, today cashflow, and quick-add buttons.</string>
 </resources>
