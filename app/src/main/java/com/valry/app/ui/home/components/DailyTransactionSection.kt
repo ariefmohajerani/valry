@@ -580,20 +580,22 @@ private fun TransactionRowContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val timeText = remember(transaction.createdAtMillis) {
+                    DateRangeHelper.formatLocalTime(transaction.createdAtMillis)
+                }
                 val subtitle = listOfNotNull(
+                    timeText,
                     transaction.wallet?.localizedName(lang)?.takeIf { it.isNotBlank() },
                     transaction.note.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
-                if (subtitle.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
             Spacer(modifier = Modifier.width(10.dp))

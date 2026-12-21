@@ -71,4 +71,31 @@ class DateRangeHelperTest {
         assertTrue(older.contains("2026"))
         assertTrue(older.contains("13"))
     }
+
+    @Test
+    fun formatLocalTimeAndDraftTimestamp_respectZoneAndRelativeDay() {
+        val jakarta = java.time.ZoneId.of("Asia/Jakarta")
+        val today = LocalDate.of(2026, 12, 21)
+        val sameDayMillis = today.atTime(14, 25).atZone(jakarta).toInstant().toEpochMilli()
+        val yesterdayMillis = today.minusDays(1).atTime(9, 5).atZone(jakarta).toInstant().toEpochMilli()
+        val olderMillis = today.minusDays(5).atTime(21, 40).atZone(jakarta).toInstant().toEpochMilli()
+
+        assertEquals("14:25", DateRangeHelper.formatLocalTime(sameDayMillis, jakarta))
+        assertEquals(
+            "14:25",
+            DateRangeHelper.formatDraftTimestamp(sameDayMillis, today, jakarta, ValryLanguage.INDONESIAN),
+        )
+        assertEquals(
+            "Kemarin, 09:05",
+            DateRangeHelper.formatDraftTimestamp(yesterdayMillis, today, jakarta, ValryLanguage.INDONESIAN),
+        )
+        assertEquals(
+            "Yesterday, 09:05",
+            DateRangeHelper.formatDraftTimestamp(yesterdayMillis, today, jakarta, ValryLanguage.ENGLISH),
+        )
+        val olderId = DateRangeHelper.formatDraftTimestamp(olderMillis, today, jakarta, ValryLanguage.INDONESIAN)
+        val olderEn = DateRangeHelper.formatDraftTimestamp(olderMillis, today, jakarta, ValryLanguage.ENGLISH)
+        assertTrue(olderId.contains("16") && olderId.endsWith("21:40"))
+        assertTrue(olderEn.contains("16") && olderEn.endsWith("21:40"))
+    }
 }

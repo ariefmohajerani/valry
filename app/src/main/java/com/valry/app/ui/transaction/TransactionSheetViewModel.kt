@@ -6,10 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valry.app.core.notifcapture.DraftNotificationNotifier
 import com.valry.app.core.util.KeypadInputReducer
+import com.valry.app.data.local.CategoryLearningStore
 import com.valry.app.data.repository.CategoryRepository
 import com.valry.app.data.repository.NotificationDraftRepository
 import com.valry.app.data.repository.TransactionRepository
 import com.valry.app.data.repository.WalletRepository
+import com.valry.app.domain.category.SmartCategoryClassifier
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
@@ -33,6 +35,10 @@ import javax.inject.Inject
 private data class TransactionDraft(
     val editingTransaction: Transaction? = null,
     val sourceDraftId: Long? = null,
+    val sourceDraftDetectedAtMillis: Long? = null,
+    val sourceDraftOriginalEpochDay: Long? = null,
+    val sourceDraftMerchant: String? = null,
+    val hasUserManuallyPickedCategory: Boolean = false,
     val amount: Long = 0L,
     val type: TransactionType = TransactionType.EXPENSE,
     val selectedCategoryId: Long? = null,
@@ -71,6 +77,7 @@ class TransactionSheetViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val walletRepository: WalletRepository,
     private val notificationDraftRepository: NotificationDraftRepository,
+    private val categoryLearningStore: CategoryLearningStore,
 ) : ViewModel() {
 
     private val draft = MutableStateFlow(TransactionDraft())
@@ -145,6 +152,10 @@ class TransactionSheetViewModel @Inject constructor(
         draft.value = TransactionDraft(
             editingTransaction = null,
             sourceDraftId = null,
+            sourceDraftDetectedAtMillis = null,
+            sourceDraftOriginalEpochDay = null,
+            sourceDraftMerchant = null,
+            hasUserManuallyPickedCategory = false,
             amount = 0L,
             type = defaultType,
             selectedCategoryId = null,
@@ -159,6 +170,10 @@ class TransactionSheetViewModel @Inject constructor(
         draft.value = TransactionDraft(
             editingTransaction = null,
             sourceDraftId = detectedDraft.id,
+            sourceDraftDetectedAtMillis = detectedDraft.detectedAtMillis,
+            sourceDraftOriginalEpochDay = detectedDraft.epochDay,
+            sourceDraftMerchant = detectedDraft.merchantOrTitle,
+            hasUserManuallyPickedCategory = false,
             amount = detectedDraft.amount,
             type = detectedDraft.type,
             selectedCategoryId = detectedDraft.suggestedCategoryId,
@@ -173,6 +188,10 @@ class TransactionSheetViewModel @Inject constructor(
         draft.value = TransactionDraft(
             editingTransaction = transaction,
             sourceDraftId = null,
+            sourceDraftDetectedAtMillis = null,
+            sourceDraftOriginalEpochDay = null,
+            sourceDraftMerchant = null,
+            hasUserManuallyPickedCategory = true,
             amount = transaction.amount,
             type = transaction.type,
             selectedCategoryId = transaction.category.id,
@@ -184,21 +203,37 @@ class TransactionSheetViewModel @Inject constructor(
     }
 
     fun selectType(type: TransactionType) {
-        if (draft.value.type == type) return
-        draft.value = draft.value.copy(
+        val current = draft.value
+        if (current.type == type) return
+        val predictedCategoryId = if (current.editingTransaction == null && current.note.trim().length >= 2) {
+            SmartCategoryClassifier.classify(
+                text = current.note,
+                type = type,
+                categories = uiState.value.allActiveCategories,
+                learningProfile = categoryLearningStore.readProfile(),
+            )
+        } else {
+            null
+        }
+        draft.value = current.copy(
             type = type,
-            selectedCategoryId = null,
+            selectedCategoryId = predictedCategoryId,
+            hasUserManuallyPickedCategory = false,
         )
     }
 
     fun selectCategory(categoryId: Long) {
-        draft.value = draft.value.copy(selectedCategoryId = categoryId)
+        draft.value = draft.value.copy(
+            selectedCategoryId = categoryId,
+            hasUserManuallyPickedCategory = true,
+        )
     }
 
     fun selectCategoryWithType(category: Category) {
         draft.value = draft.value.copy(
             type = category.type,
             selectedCategoryId = category.id,
+            hasUserManuallyPickedCategory = true,
         )
     }
 
@@ -210,12 +245,31 @@ class TransactionSheetViewModel @Inject constructor(
         draft.value = draft.value.copy(
             type = type,
             selectedCategoryId = categoryId,
+            hasUserManuallyPickedCategory = true,
         )
     }
 
     fun updateNote(note: String) {
         if (note.length <= 80) {
-            draft.value = draft.value.copy(note = note)
+            val current = draft.value
+            val predictedCategoryId = if (
+                current.editingTransaction == null &&
+                !current.hasUserManuallyPickedCategory &&
+                note.trim().length >= 2
+            ) {
+                SmartCategoryClassifier.classify(
+                    text = note,
+                    type = current.type,
+                    categories = uiState.value.categories,
+                    learningProfile = categoryLearningStore.readProfile(),
+                )
+            } else {
+                null
+            }
+            draft.value = current.copy(
+                note = note,
+                selectedCategoryId = predictedCategoryId ?: current.selectedCategoryId,
+            )
         }
     }
 
@@ -259,6 +313,7 @@ class TransactionSheetViewModel @Inject constructor(
 
     fun save(onSuccess: () -> Unit) {
         val currentState = uiState.value
+        val currentDraft = draft.value
         val categoryId = currentState.selectedCategoryId ?: return
         if (currentState.amount <= 0L || currentState.isSaving) return
         if (currentState.balanceCheck !is WalletBalanceCheck.Valid) return
@@ -278,6 +333,13 @@ class TransactionSheetViewModel @Inject constructor(
                 draft.value = draft.value.copy(isSaving = false)
                 return@launch
             }
+            val resolvedCreatedAtMillis = when {
+                editing != null -> editing.createdAtMillis
+                currentDraft.sourceDraftDetectedAtMillis != null &&
+                    currentState.epochDay == currentDraft.sourceDraftOriginalEpochDay ->
+                    currentDraft.sourceDraftDetectedAtMillis
+                else -> System.currentTimeMillis()
+            }
             transactionRepository.upsertTransaction(
                 id = editing?.id ?: 0L,
                 amount = currentState.amount,
@@ -286,13 +348,30 @@ class TransactionSheetViewModel @Inject constructor(
                 walletId = currentState.selectedWalletId,
                 note = currentState.note,
                 epochDay = currentState.epochDay,
-                createdAtMillis = editing?.createdAtMillis ?: System.currentTimeMillis(),
+                createdAtMillis = resolvedCreatedAtMillis,
             )
+            val chosenCategory = currentState.allActiveCategories.firstOrNull { it.id == categoryId }
+            if (chosenCategory != null && !SmartCategoryClassifier.isFallbackCategoryName(chosenCategory.name)) {
+                val learningText = listOfNotNull(
+                    currentDraft.sourceDraftMerchant?.takeIf { it.isNotBlank() },
+                    currentState.note.takeIf { it.isNotBlank() },
+                ).joinToString(" ")
+                if (learningText.isNotBlank()) {
+                    categoryLearningStore.recordSelection(learningText, categoryId)
+                }
+            }
             currentState.sourceDraftId?.let { draftId ->
                 notificationDraftRepository.markDraftSavedAfterEdit(draftId)
                 DraftNotificationNotifier.cancelDraftNotification(appContext, draftId)
             }
-            draft.value = draft.value.copy(isSaving = false, sourceDraftId = null)
+            draft.value = draft.value.copy(
+                isSaving = false,
+                sourceDraftId = null,
+                sourceDraftDetectedAtMillis = null,
+                sourceDraftOriginalEpochDay = null,
+                sourceDraftMerchant = null,
+                hasUserManuallyPickedCategory = false,
+            )
             onSuccess()
         }
     }

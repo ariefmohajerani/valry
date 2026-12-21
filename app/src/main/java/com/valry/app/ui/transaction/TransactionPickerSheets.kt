@@ -51,6 +51,7 @@ import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.designsystem.theme.walletExpressiveShape
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
@@ -348,7 +349,7 @@ fun TransactionWalletPickerSheet(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(walletExpressiveShape(wallet.id, wallet.name))
                                 .background(containerColor),
                             contentAlignment = Alignment.Center,
                         ) {

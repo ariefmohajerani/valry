@@ -37,6 +37,7 @@ import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.designsystem.theme.walletExpressiveShape
 import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.tr
 import com.valry.app.domain.model.Wallet
@@ -168,7 +169,10 @@ fun WalletEditorSheet(
                 icon = previewIconOption.icon,
                 iconContainerColor = resolvedContainer,
                 iconTint = resolvedAccent,
-                badgeShape = RoundedCornerShape(11.dp),
+                badgeShape = walletExpressiveShape(
+                    walletId = editingWallet?.id ?: 0L,
+                    fallbackSeed = name.ifBlank { selectedIconKey },
+                ),
                 onClick = { onOpenIconPicker(iconCardBounds.rect) },
                 modifier = Modifier
                     .weight(1f)

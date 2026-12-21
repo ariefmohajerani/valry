@@ -81,6 +81,7 @@ import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryPreferencesController
 import com.valry.app.core.designsystem.theme.ValryThemeMode
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.designsystem.theme.walletExpressiveShape
 import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.localizedName
@@ -531,7 +532,7 @@ fun ValryOnboardingScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Surface(
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = walletExpressiveShape(wallet.id, wallet.name),
                                             color = token.container(valryColors.isDark),
                                             modifier = Modifier.size(38.dp),
                                         ) {

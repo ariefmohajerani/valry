@@ -69,6 +69,7 @@ import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.designsystem.theme.walletExpressiveShape
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
@@ -137,7 +138,7 @@ fun WalletDeleteSheet(
                 Box(
                     modifier = Modifier
                         .size(46.dp)
-                        .clip(RoundedCornerShape(15.dp))
+                        .clip(walletExpressiveShape(targetSummary.wallet.id, targetSummary.wallet.name))
                         .background(walletColorToken.container(valryColors.isDark)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -367,7 +368,7 @@ fun WalletDeleteSheet(
                                             Box(
                                                 modifier = Modifier
                                                     .size(42.dp)
-                                                    .clip(RoundedCornerShape(13.dp))
+                                                    .clip(walletExpressiveShape(dest.wallet.id, dest.wallet.name))
                                                     .background(destColor.container(valryColors.isDark)),
                                                 contentAlignment = Alignment.Center,
                                             ) {

@@ -16,6 +16,7 @@ import com.valry.app.data.local.entity.SyncEntityType
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
+import com.valry.app.domain.notifcapture.NotificationDeduplicator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -75,13 +76,28 @@ class TransactionRepository @Inject constructor(
             epochDay = epochDay,
             createdAtMillis = createdAtMillis,
         )
-        if (id == 0L) {
-            transactionDao.insertTransaction(entity)
-        } else {
-            transactionDao.updateTransaction(entity)
-        }
+        // insertTransaction performs insert-or-update so explicit deterministic IDs work on first write.
+        transactionDao.insertTransaction(entity)
         syncOutboxHelper.recordUpsert(SyncEntityType.TRANSACTION, assignedId)
         return assignedId
+    }
+
+    suspend fun hasRecentSimilarTransaction(
+        type: TransactionType,
+        amount: Long,
+        walletId: Long?,
+        aroundMillis: Long,
+        windowMillis: Long = NotificationDeduplicator.CROSS_DEVICE_LEDGER_WINDOW_MS,
+    ): Boolean {
+        val fromMillis = (aroundMillis - windowMillis).coerceAtLeast(0L)
+        val toMillis = aroundMillis + windowMillis
+        return transactionDao.countRecentSimilar(
+            type = type,
+            amount = amount,
+            walletId = walletId,
+            fromMillis = fromMillis,
+            toMillis = toMillis,
+        ) > 0
     }
 
     suspend fun restoreTransaction(transaction: Transaction): Long {

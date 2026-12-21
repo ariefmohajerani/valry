@@ -1,11 +1,13 @@
 package com.valry.app.data.repository
 
+import com.valry.app.data.local.CategoryLearningStore
 import com.valry.app.data.local.NotificationCapturePreferences
 import com.valry.app.data.local.dao.CategoryDao
 import com.valry.app.data.local.dao.DetectedDraftDao
 import com.valry.app.data.local.dao.WalletDao
 import com.valry.app.data.local.entity.DetectedDraftEntity
 import com.valry.app.data.local.entity.DetectedDraftStatus
+import com.valry.app.domain.category.SmartCategoryClassifier
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.notifcapture.DetectedTransactionDraft
 import com.valry.app.domain.notifcapture.NotificationDeduplicator
@@ -26,6 +28,7 @@ import javax.inject.Singleton
 sealed interface DraftApprovalResult {
     data class Saved(val transactionId: Long? = null) : DraftApprovalResult
     data class InsufficientBalance(val check: WalletBalanceCheck.InsufficientBalance) : DraftApprovalResult
+    data object AlreadyRecorded : DraftApprovalResult
     data object NotFound : DraftApprovalResult
 }
 
@@ -58,6 +61,7 @@ class NotificationDraftRepository @Inject constructor(
     private val categoryDao: CategoryDao,
     private val walletDao: WalletDao,
     private val preferences: NotificationCapturePreferences,
+    private val categoryLearningStore: CategoryLearningStore,
 ) {
     fun observePendingDrafts(): Flow<List<DetectedTransactionDraft>> =
         detectedDraftDao.observeByStatus(DetectedDraftStatus.PENDING)
@@ -104,10 +108,20 @@ class NotificationDraftRepository @Inject constructor(
         walletRepository.ensureSeeded()
 
         val categories = categoryDao.observeActiveCategories().first()
-        val typeCategories = categories.filter { it.type == parsed.type }
-        val resolvedCategoryId = parsed.categoryHintKey?.let { hint ->
-            typeCategories.firstOrNull { it.name.startsWith(hint, ignoreCase = true) }?.id
-        } ?: typeCategories.firstOrNull { it.name.equals("Lainnya", ignoreCase = true) }?.id
+        val domainCategories = categories.map { it.toDomain() }
+        val typeCategories = domainCategories.filter { it.type == parsed.type }
+        val classifiedCategoryId = SmartCategoryClassifier.classify(
+            text = "$title $text ${parsed.merchant} ${parsed.suggestedNote}",
+            type = parsed.type,
+            categories = domainCategories,
+            learningProfile = categoryLearningStore.readProfile(),
+            hintKey = parsed.categoryHintKey,
+        )
+        val resolvedCategoryId = classifiedCategoryId
+            ?: parsed.categoryHintKey?.let { hint ->
+                typeCategories.firstOrNull { it.name.startsWith(hint, ignoreCase = true) }?.id
+            }
+            ?: typeCategories.firstOrNull { SmartCategoryClassifier.isFallbackCategoryName(it.name) }?.id
             ?: typeCategories.firstOrNull()?.id
 
         val wallets = walletDao.observeActiveWallets().first()
@@ -115,6 +129,16 @@ class NotificationDraftRepository @Inject constructor(
             wallets.any { it.id == mapped }
         } ?: wallets.firstOrNull { it.name.contains(app.defaultWalletHint, ignoreCase = true) }?.id
             ?: wallets.firstOrNull()?.id
+
+        if (!isSimulation && transactionRepository.hasRecentSimilarTransaction(
+                type = parsed.type,
+                amount = parsed.amount,
+                walletId = resolvedWalletId,
+                aroundMillis = postedAtMillis,
+            )
+        ) {
+            return IngestResult.Duplicate
+        }
 
         val epochDay = Instant.ofEpochMilli(postedAtMillis)
             .atZone(ZoneId.systemDefault())
@@ -145,7 +169,12 @@ class NotificationDraftRepository @Inject constructor(
                 newType = parsed.type,
             )
             if (balanceCheck is WalletBalanceCheck.Valid) {
+                val deterministicId = NotificationDeduplicator.buildDeterministicAutoSaveId(
+                    fingerprint = fingerprint,
+                    postedAtMillis = postedAtMillis,
+                )
                 val txId = transactionRepository.upsertTransaction(
+                    id = deterministicId,
                     amount = parsed.amount,
                     type = parsed.type,
                     categoryId = resolvedCategoryId,
@@ -234,7 +263,7 @@ class NotificationDraftRepository @Inject constructor(
         val categories = categoryDao.observeActiveCategories().first()
         val resolvedCategoryId = entity.suggestedCategoryId?.takeIf { id ->
             categories.any { it.id == id && it.type == entity.type }
-        } ?: categories.firstOrNull { it.type == entity.type && it.name.equals("Lainnya", ignoreCase = true) }?.id
+        } ?: categories.firstOrNull { it.type == entity.type && SmartCategoryClassifier.isFallbackCategoryName(it.name) }?.id
             ?: categories.firstOrNull { it.type == entity.type }?.id
             ?: return DraftApprovalResult.NotFound
 
@@ -242,6 +271,17 @@ class NotificationDraftRepository @Inject constructor(
         val resolvedWalletId = entity.suggestedWalletId?.takeIf { id ->
             wallets.any { it.id == id }
         } ?: wallets.firstOrNull()?.id
+
+        if (!entity.isSimulation && transactionRepository.hasRecentSimilarTransaction(
+                type = entity.type,
+                amount = entity.amount,
+                walletId = resolvedWalletId,
+                aroundMillis = entity.detectedAtMillis,
+            )
+        ) {
+            detectedDraftDao.updateStatus(draftId, DetectedDraftStatus.DISMISSED)
+            return DraftApprovalResult.AlreadyRecorded
+        }
 
         val summaries = walletRepository.observeWalletSummaries().first()
         val check = WalletBalanceValidator.validateTransactionUpsert(
@@ -263,6 +303,13 @@ class NotificationDraftRepository @Inject constructor(
             epochDay = entity.epochDay,
             createdAtMillis = entity.detectedAtMillis,
         )
+        val chosenCategory = categories.firstOrNull { it.id == resolvedCategoryId }
+        if (!entity.isSimulation && chosenCategory != null && !SmartCategoryClassifier.isFallbackCategoryName(chosenCategory.name)) {
+            categoryLearningStore.recordSelection(
+                text = "${entity.merchantOrTitle} ${entity.suggestedNote}",
+                categoryId = resolvedCategoryId,
+            )
+        }
         detectedDraftDao.updateStatus(draftId, DetectedDraftStatus.APPROVED)
         return DraftApprovalResult.Saved(txId)
     }

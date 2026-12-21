@@ -46,6 +46,7 @@ import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.groupedItemShape
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
+import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.notifcapture.DetectedTransactionDraft
@@ -68,6 +69,7 @@ fun DetectedDraftQueueCard(
 
     val valryColors = ValryThemeTokens.colors
     val numericType = ValryThemeTokens.numeric
+    val lang = ValryThemeTokens.language
     var showAll by remember(pendingDrafts.size) { mutableStateOf(false) }
 
     val visibleDrafts = remember(pendingDrafts, showAll) {
@@ -262,19 +264,33 @@ fun DetectedDraftQueueCard(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    val formattedTime = remember(draft.detectedAtMillis, lang) {
+                                        DateRangeHelper.formatDraftTimestamp(
+                                            detectedAtMillis = draft.detectedAtMillis,
+                                            language = lang,
+                                        )
+                                    }
+                                    val simLabel = tr("Simulasi", "Simulation")
                                     val sourceSubtitle = buildString {
                                         append(draft.sourceAppName)
-                                        if (!walletName.isNullOrBlank()) {
+                                        if (!walletName.isNullOrBlank() &&
+                                            !walletName.equals(draft.sourceAppName, ignoreCase = true)
+                                        ) {
                                             append(" · ")
                                             append(walletName)
                                         }
+                                        append(" · ")
+                                        append(formattedTime)
                                         if (draft.isSimulation) {
-                                            append(" · Simulasi")
+                                            append(" · ")
+                                            append(simLabel)
                                         }
                                     }
                                     Text(
                                         text = sourceSubtitle,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontFeatureSettings = "tnum",
+                                        ),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,

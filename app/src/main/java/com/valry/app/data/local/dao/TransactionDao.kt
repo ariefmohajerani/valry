@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.data.local.entity.TransactionWithCategory
+import com.valry.app.domain.model.TransactionType
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -45,6 +46,23 @@ interface TransactionDao {
 
     @Query("SELECT COUNT(*) FROM transactions WHERE walletId = :walletId")
     suspend fun countByWalletId(walletId: Long): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM transactions
+        WHERE type = :type
+          AND amount = :amount
+          AND (:walletId IS NULL OR walletId = :walletId)
+          AND createdAtMillis BETWEEN :fromMillis AND :toMillis
+        """,
+    )
+    suspend fun countRecentSimilar(
+        type: TransactionType,
+        amount: Long,
+        walletId: Long?,
+        fromMillis: Long,
+        toMillis: Long,
+    ): Int
 
     @Query("SELECT COUNT(*) FROM transactions")
     suspend fun countAll(): Int
