@@ -184,6 +184,8 @@ data class TransferPairCandidate(
     val outflowDraft: DetectedTransactionDraft,
     val inflowDraft: DetectedTransactionDraft,
     val amount: Long,
+    val inflowAmount: Long = amount,
+    val adminFee: Long = 0L,
     val fromWalletId: Long?,
     val toWalletId: Long?,
     val timeDiffMillis: Long,

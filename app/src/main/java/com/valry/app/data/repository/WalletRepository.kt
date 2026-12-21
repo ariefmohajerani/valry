@@ -203,8 +203,9 @@ class WalletRepository @Inject constructor(
         amount: Long,
         note: String,
         epochDay: Long,
+        inflowAmount: Long = amount,
     ) {
-        if (fromWallet.id == toWallet.id || amount <= 0L) return
+        if (fromWallet.id == toWallet.id || amount <= 0L || inflowAmount <= 0L) return
         categoryRepository.ensureSeeded()
         val categories = categoryDao.observeActiveCategories().first()
         val expenseCatId = categories
@@ -251,7 +252,7 @@ class WalletRepository @Inject constructor(
                 ),
                 TransactionEntity(
                     id = inId,
-                    amount = amount,
+                    amount = inflowAmount,
                     type = TransactionType.INCOME,
                     categoryId = incomeCatId,
                     walletId = toWallet.id,
