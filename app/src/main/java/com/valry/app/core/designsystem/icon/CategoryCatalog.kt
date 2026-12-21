@@ -212,8 +212,107 @@ object CategoryCatalog {
         ),
     )
 
+    val walletBrandColors: List<ValryColorToken> = listOf(
+        ValryColorToken(
+            key = "gopay",
+            label = "GoPay",
+            accentLight = Color(0xFF0C703B),
+            containerLight = Color(0xFFD9F2E3),
+            accentDark = Color(0xFF84D9A6),
+            containerDark = Color(0xFF163A26),
+        ),
+        ValryColorToken(
+            key = "dana",
+            label = "DANA",
+            accentLight = Color(0xFF0A62B8),
+            containerLight = Color(0xFFD8ECFF),
+            accentDark = Color(0xFF8CC4FF),
+            containerDark = Color(0xFF163250),
+        ),
+        ValryColorToken(
+            key = "ovo",
+            label = "OVO",
+            accentLight = Color(0xFF5B35A6),
+            containerLight = Color(0xFFEAE0FA),
+            accentDark = Color(0xFFCCB3FF),
+            containerDark = Color(0xFF2F2052),
+        ),
+        ValryColorToken(
+            key = "shopeepay",
+            label = "ShopeePay",
+            accentLight = Color(0xFFB83514),
+            containerLight = Color(0xFFFCE1D8),
+            accentDark = Color(0xFFFFA68B),
+            containerDark = Color(0xFF4A1F14),
+        ),
+        ValryColorToken(
+            key = "bca",
+            label = "BCA",
+            accentLight = Color(0xFF0B4EA2),
+            containerLight = Color(0xFFDCE8FA),
+            accentDark = Color(0xFF94C0FF),
+            containerDark = Color(0xFF162E52),
+        ),
+        ValryColorToken(
+            key = "mandiri",
+            label = "Mandiri",
+            accentLight = Color(0xFF1B4080),
+            containerLight = Color(0xFFDDE6F7),
+            accentDark = Color(0xFF9DBBFF),
+            containerDark = Color(0xFF1B2C4D),
+        ),
+        ValryColorToken(
+            key = "bri",
+            label = "BRI",
+            accentLight = Color(0xFF0056A3),
+            containerLight = Color(0xFFD8E9FA),
+            accentDark = Color(0xFF8EC4FF),
+            containerDark = Color(0xFF142F4D),
+        ),
+        ValryColorToken(
+            key = "bni",
+            label = "BNI",
+            accentLight = Color(0xFF006570),
+            containerLight = Color(0xFFD6EEF0),
+            accentDark = Color(0xFF82D4DE),
+            containerDark = Color(0xFF14373D),
+        ),
+        ValryColorToken(
+            key = "bsi",
+            label = "BSI",
+            accentLight = Color(0xFF006E63),
+            containerLight = Color(0xFFD6F0EC),
+            accentDark = Color(0xFF7DD8CD),
+            containerDark = Color(0xFF133A36),
+        ),
+        ValryColorToken(
+            key = "jago",
+            label = "Jago",
+            accentLight = Color(0xFF8A5200),
+            containerLight = Color(0xFFF9EAD0),
+            accentDark = Color(0xFFF0C165),
+            containerDark = Color(0xFF422C0D),
+        ),
+        ValryColorToken(
+            key = "seabank",
+            label = "SeaBank",
+            accentLight = Color(0xFFB34209),
+            containerLight = Color(0xFFFBE3D4),
+            accentDark = Color(0xFFFFB082),
+            containerDark = Color(0xFF472210),
+        ),
+        ValryColorToken(
+            key = "blu",
+            label = "blu",
+            accentLight = Color(0xFF006587),
+            containerLight = Color(0xFFD6EEF7),
+            accentDark = Color(0xFF7FD2F0),
+            containerDark = Color(0xFF143542),
+        ),
+    )
+
     private val iconMap = icons.associateBy { it.key }
-    private val colorMap = colors.associateBy { it.key }
+    private val colorMap = (colors + walletBrandColors).associateBy { it.key }
 
     fun iconFor(key: String): ImageVector = iconMap[key]?.icon ?: Icons.Rounded.Category
 
