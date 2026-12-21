@@ -89,17 +89,26 @@ object DraftNotificationNotifier {
         if (transferPair != null) {
             val fromApp = transferPair.outflowDraft.sourceAppName
             val toApp = transferPair.inflowDraft.sourceAppName
+            val pairAmount = CurrencyFormatter.formatRupiah(transferPair.amount)
             builder.setContentTitle(
                 lang.pick(
-                    "Terdeteksi transfer $formattedAmount",
-                    "Transfer detected $formattedAmount",
+                    "Terdeteksi transfer $pairAmount",
+                    "Transfer detected $pairAmount",
                 ),
             )
             builder.setContentText(
-                lang.pick(
-                    "$fromApp ke $toApp · Ketuk untuk gabung jadi Transfer",
-                    "$fromApp to $toApp · Tap to merge as Transfer",
-                ),
+                if (transferPair.adminFee > 0L) {
+                    val feeText = CurrencyFormatter.formatRupiah(transferPair.adminFee)
+                    lang.pick(
+                        "$fromApp ke $toApp (admin $feeText) · Ketuk untuk gabung jadi Transfer",
+                        "$fromApp to $toApp ($feeText fee) · Tap to merge as Transfer",
+                    )
+                } else {
+                    lang.pick(
+                        "$fromApp ke $toApp · Ketuk untuk gabung jadi Transfer",
+                        "$fromApp to $toApp · Tap to merge as Transfer",
+                    )
+                },
             )
 
             val mergeIntent = Intent(appContext, DraftNotificationActionReceiver::class.java).apply {

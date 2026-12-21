@@ -1,5 +1,6 @@
 package com.valry.app.data.repository
 
+import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.data.local.CategoryLearningStore
 import com.valry.app.data.local.NotificationCapturePreferences
 import com.valry.app.data.local.dao.CategoryDao
@@ -148,14 +149,24 @@ class NotificationDraftRepository @Inject constructor(
         val existingPending = detectedDraftDao.getSnapshotByStatus(DetectedDraftStatus.PENDING)
             .map { it.toDomain() }
 
+        val candidateDraft = DetectedTransactionDraft(
+            id = 0L,
+            fingerprint = fingerprint,
+            sourceAppKey = app.appKey,
+            sourceAppName = app.shortLabel,
+            sourcePackage = packageName,
+            amount = parsed.amount,
+            type = parsed.type,
+            merchantOrTitle = parsed.merchant,
+            suggestedNote = parsed.suggestedNote,
+            suggestedCategoryId = resolvedCategoryId,
+            suggestedWalletId = resolvedWalletId,
+            detectedAtMillis = postedAtMillis,
+            epochDay = epochDay,
+            isSimulation = isSimulation,
+        )
         val hasOppositeTransferCandidate = existingPending.any { other ->
-            other.type != parsed.type &&
-                other.amount == parsed.amount &&
-                kotlin.math.abs(other.detectedAtMillis - postedAtMillis) <= TransferPairDetector.DEFAULT_TRANSFER_WINDOW_MS &&
-                (
-                    other.sourceAppKey != app.appKey ||
-                        (other.suggestedWalletId != null && resolvedWalletId != null && other.suggestedWalletId != resolvedWalletId)
-                    )
+            TransferPairDetector.isCompatiblePair(candidateDraft, other)
         }
 
         val shouldAutoSave = config.autoSave && !isSimulation && !hasOppositeTransferCandidate && resolvedCategoryId != null
@@ -357,11 +368,17 @@ class NotificationDraftRepository @Inject constructor(
             return DraftApprovalResult.InsufficientBalance(check)
         }
 
-        val note = "${outflow.sourceAppName} -> ${inflow.sourceAppName}"
+        val adminFee = (outflow.amount - inflow.amount).coerceAtLeast(0L)
+        val note = if (adminFee > 0L) {
+            "${outflow.sourceAppName} -> ${inflow.sourceAppName} (admin ${CurrencyFormatter.formatRupiah(adminFee)})"
+        } else {
+            "${outflow.sourceAppName} -> ${inflow.sourceAppName}"
+        }
         walletRepository.transferBetweenWallets(
             fromWallet = fromWallet,
             toWallet = toWallet,
             amount = outflow.amount,
+            inflowAmount = inflow.amount,
             note = note,
             epochDay = outflow.epochDay,
         )

@@ -56,8 +56,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
+import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.designsystem.theme.walletExpressiveShape
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.notifcapture.NotificationListenerHelper
@@ -345,6 +347,7 @@ fun NotificationCaptureSheet(
                 filteredApps.forEachIndexed { idx, app ->
                     val cfg = settings.configFor(app.appKey)
                     val isEwallet = app.category == PaymentAppCategory.EWALLET
+                    val brandColor = CategoryCatalog.colorFor(app.appKey)
                     Surface(
                         shape = groupedItemShape(idx, filteredApps.size, outerRadius = 20.dp, innerRadius = 6.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -361,15 +364,9 @@ fun NotificationCaptureSheet(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isEwallet) {
-                                                MaterialTheme.colorScheme.tertiaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.secondaryContainer
-                                            },
-                                        ),
+                                        .size(38.dp)
+                                        .clip(walletExpressiveShape(walletId = 0L, fallbackSeed = app.appKey))
+                                        .background(brandColor.container(valryColors.isDark)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
@@ -379,12 +376,8 @@ fun NotificationCaptureSheet(
                                             Icons.Rounded.AccountBalance
                                         },
                                         contentDescription = null,
-                                        tint = if (isEwallet) {
-                                            MaterialTheme.colorScheme.onTertiaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSecondaryContainer
-                                        },
-                                        modifier = Modifier.size(18.dp),
+                                        tint = brandColor.accent(valryColors.isDark),
+                                        modifier = Modifier.size(19.dp),
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {

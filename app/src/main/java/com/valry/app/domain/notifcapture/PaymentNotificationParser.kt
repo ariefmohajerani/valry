@@ -95,6 +95,9 @@ object PaymentNotificationParser {
         "menerima dana",
         "diterima dari",
         "received",
+        "incoming transfer",
+        "menerima sebesar",
+        "masuk sebesar",
         "credited",
         "kredit sebesar",
         "saldo bertambah",
@@ -138,6 +141,15 @@ object PaymentNotificationParser {
         "payment successful",
         "you paid",
         "paid ",
+        "you spent",
+        "spent ",
+        "kamu menghabiskan",
+        "pembayaran sebesar",
+        "pembelian sebesar",
+        "bayar sebesar",
+        "transaksi sebesar",
+        "pengeluaran sebesar",
+        "transfer sebesar",
         "debited",
         "pembayaran qris",
         "qris",
@@ -149,12 +161,28 @@ object PaymentNotificationParser {
         "transaksi berhasil",
     )
 
+    private val EXPENSE_SUCCESS_PATTERN = Regex(
+        """(?i)\b(?:pembayaran|pembelian|bayar|transaksi|transfer|kirim\s+(?:uang|dana))\b.*\b(?:berhasil|sukses|selesai|successful|completed)\b""",
+    )
+
     private val GENERIC_TITLES = setOf(
         "transaksi berhasil",
         "pembayaran berhasil",
         "pembayaran sukses",
         "transfer berhasil",
         "top up berhasil",
+        "isi saldo berhasil",
+        "isi saldo",
+        "pengisian saldo",
+        "top-up completed",
+        "top up completed",
+        "financial diary",
+        "mybca",
+        "m-bca",
+        "bca mobile",
+        "pembayaran",
+        "pembelian",
+        "transaksi",
         "notifikasi transaksi",
         "info transaksi",
         "dana masuk",
@@ -292,6 +320,9 @@ object PaymentNotificationParser {
         if (EXPENSE_SIGNALS.any { lower.contains(it) }) {
             return TransactionType.EXPENSE
         }
+        if (EXPENSE_SUCCESS_PATTERN.containsMatchIn(lower)) {
+            return TransactionType.EXPENSE
+        }
         return null
     }
 
@@ -342,7 +373,9 @@ object PaymentNotificationParser {
         val norm = candidate.lowercase().trim()
         if (norm.isEmpty()) return true
         if (norm in GENERIC_TITLES) return true
-        if (norm == app.shortLabel.lowercase() || norm == app.displayName.lowercase()) return true
+        val shortLower = app.shortLabel.lowercase()
+        if (norm == shortLower || norm == app.displayName.lowercase()) return true
+        if (norm == "$shortLower-mu" || norm == "${shortLower}mu") return true
         return norm.startsWith("rp") || norm.startsWith("idr") || norm.all { it.isDigit() || it == '.' || it == ',' }
     }
 

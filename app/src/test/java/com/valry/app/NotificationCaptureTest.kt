@@ -325,6 +325,122 @@ class NotificationCaptureTest {
         assertTrue(idPhoneA <= com.valry.app.core.util.SyncIdGenerator.MAX_SAFE_ID)
     }
 
+    @Test
+    fun parsesMyBcaFinancialDiaryEnglishSpentNotification() {
+        val result = PaymentNotificationParser.parse(
+            app = bca,
+            title = "Financial Diary",
+            text = "You spent IDR 35,000.00 at Shopping.",
+        )
+        assertNotNull(result)
+        assertEquals(35_000L, result!!.amount)
+        assertEquals(TransactionType.EXPENSE, result.type)
+        assertEquals("Shopping", result.merchant)
+    }
+
+    @Test
+    fun parsesMyBcaEnglishYouReceivedIncomingNotifications() {
+        val withSender = PaymentNotificationParser.parse(
+            app = bca,
+            title = "Financial Diary",
+            text = "You Received IDR 250,000.00 from Budi Santoso.",
+        )
+        assertNotNull(withSender)
+        assertEquals(250_000L, withSender!!.amount)
+        assertEquals(TransactionType.INCOME, withSender.type)
+        assertEquals("Budi Santoso", withSender.merchant)
+
+        val withoutSender = PaymentNotificationParser.parse(
+            app = bca,
+            title = "myBCA",
+            text = "You Received IDR 100,000.00.",
+        )
+        assertNotNull(withoutSender)
+        assertEquals(100_000L, withoutSender!!.amount)
+        assertEquals(TransactionType.INCOME, withoutSender.type)
+        assertEquals("Transfer Masuk", withoutSender.merchant)
+    }
+
+    @Test
+    fun parsesShopeePayStandalonePaymentNotificationWithAmountInMiddle() {
+        val result = PaymentNotificationParser.parse(
+            app = shopeepay,
+            title = "Pembayaran sebesar Rp32.400 berhasil",
+            text = "Pembayaran sebesar Rp32.400 dengan ShopeePay telah berhasil.",
+        )
+        assertNotNull(result)
+        assertEquals(32_400L, result!!.amount)
+        assertEquals(TransactionType.EXPENSE, result.type)
+    }
+
+    @Test
+    fun parsesShopeePayTopUpNotificationWithoutGenericPossessiveMerchant() {
+        val result = PaymentNotificationParser.parse(
+            app = shopeepay,
+            title = "Isi Saldo Berhasil",
+            text = "Pengisian saldo sebesar Rp34.500 telah ditambahkan ke ShopeePay-mu. Saldo saat ini sebesar Rp54.074.",
+        )
+        assertNotNull(result)
+        assertEquals(34_500L, result!!.amount)
+        assertEquals(TransactionType.INCOME, result.type)
+        assertEquals("Top Up", result.merchant)
+    }
+
+    @Test
+    fun detectsTransferPairWithTopUpAdminFee() {
+        val now = 1_760_000_000_000L
+        val bcaOut = sampleDraft(
+            id = 10L,
+            appKey = "bca",
+            type = TransactionType.EXPENSE,
+            amount = 35_000L,
+            walletId = 1L,
+            detectedAtMillis = now,
+        )
+        val spayIn = sampleDraft(
+            id = 11L,
+            appKey = "shopeepay",
+            type = TransactionType.INCOME,
+            amount = 34_500L,
+            walletId = 2L,
+            detectedAtMillis = now + 45_000L,
+            merchantOrTitle = "Top Up",
+            suggestedNote = "Top Up · ShopeePay",
+        )
+
+        val pairs = TransferPairDetector.detectTransferPairs(listOf(bcaOut, spayIn))
+        assertEquals(1, pairs.size)
+        assertEquals(35_000L, pairs.first().amount)
+        assertEquals(34_500L, pairs.first().inflowAmount)
+        assertEquals(500L, pairs.first().adminFee)
+
+        val tooLargeDiffIn = sampleDraft(
+            id = 12L,
+            appKey = "shopeepay",
+            type = TransactionType.INCOME,
+            amount = 20_000L,
+            walletId = 2L,
+            detectedAtMillis = now + 45_000L,
+            merchantOrTitle = "Top Up",
+            suggestedNote = "Top Up · ShopeePay",
+        )
+        assertTrue(TransferPairDetector.detectTransferPairs(listOf(bcaOut, tooLargeDiffIn)).isEmpty())
+    }
+
+    @Test
+    fun allSupportedPaymentAppsHaveMatchingBrandColors() {
+        val brandColorKeys = com.valry.app.core.designsystem.icon.CategoryCatalog.walletBrandColors
+            .map { it.key }
+            .toSet()
+        assertEquals(PaymentAppCatalog.apps.size, brandColorKeys.size)
+        PaymentAppCatalog.apps.forEach { app ->
+            assertTrue(
+                "Missing brand color token for ${app.appKey}",
+                app.appKey in brandColorKeys,
+            )
+        }
+    }
+
     private fun sampleDraft(
         id: Long,
         appKey: String,
@@ -332,6 +448,8 @@ class NotificationCaptureTest {
         amount: Long,
         walletId: Long?,
         detectedAtMillis: Long,
+        merchantOrTitle: String = "Sample",
+        suggestedNote: String = "Sample",
     ): DetectedTransactionDraft = DetectedTransactionDraft(
         id = id,
         fingerprint = "$appKey|$type|$amount|$id",
@@ -340,8 +458,8 @@ class NotificationCaptureTest {
         sourcePackage = "pkg.$appKey",
         amount = amount,
         type = type,
-        merchantOrTitle = "Sample",
-        suggestedNote = "Sample",
+        merchantOrTitle = merchantOrTitle,
+        suggestedNote = suggestedNote,
         suggestedCategoryId = 1L,
         suggestedWalletId = walletId,
         detectedAtMillis = detectedAtMillis,

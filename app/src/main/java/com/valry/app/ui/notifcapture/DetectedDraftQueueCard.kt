@@ -183,10 +183,27 @@ fun DetectedDraftQueueCard(
                             )
                         }
                         Text(
-                            text = tr(
-                                "Dua notifikasi nominal sama berdekatan terdeteksi. Gabungkan agar tidak tercatat dobel.",
-                                "Two matching notifications arrived close together. Merge to avoid double-counting.",
-                            ),
+                            text = if (pair.adminFee > 0L) {
+                                if (hideAmounts) {
+                                    tr(
+                                        "Nominal keluar dan masuk berbeda karena biaya admin. Gabungkan agar saldo kedua dompet akurat.",
+                                        "Outflow and inflow differ due to an admin fee. Merge to keep both wallet balances accurate.",
+                                    )
+                                } else {
+                                    val outText = CurrencyFormatter.formatRupiah(pair.amount)
+                                    val inText = CurrencyFormatter.formatRupiah(pair.inflowAmount)
+                                    val feeText = CurrencyFormatter.formatRupiah(pair.adminFee)
+                                    tr(
+                                        "Keluar $outText, masuk $inText (admin $feeText). Gabungkan agar saldo kedua dompet akurat.",
+                                        "Outflow $outText, inflow $inText ($feeText fee). Merge to keep both wallet balances accurate.",
+                                    )
+                                }
+                            } else {
+                                tr(
+                                    "Dua notifikasi nominal sama berdekatan terdeteksi. Gabungkan agar tidak tercatat dobel.",
+                                    "Two matching notifications arrived close together. Merge to avoid double-counting.",
+                                )
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
