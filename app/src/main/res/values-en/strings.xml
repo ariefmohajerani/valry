@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_listener_service_label">Valry Transaction Detection</string>
+    <string name="shortcut_add_expense_short">+ Expense</string>
+    <string name="shortcut_add_expense_long">Log New Expense</string>
+    <string name="shortcut_add_income_short">+ Income</string>
+    <string name="shortcut_add_income_long">Log New Income</string>
+</resources>

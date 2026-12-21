@@ -31,6 +31,7 @@ class DraftNotificationActionReceiver : BroadcastReceiver() {
                         if (draftId <= 0L) return@launch
                         when (val result = repo.approveDraft(draftId)) {
                             is DraftApprovalResult.Saved,
+                            DraftApprovalResult.AlreadyRecorded,
                             DraftApprovalResult.NotFound,
                             -> DraftNotificationNotifier.cancelDraftNotification(appContext, draftId)
                             is DraftApprovalResult.InsufficientBalance -> {
@@ -58,7 +59,9 @@ class DraftNotificationActionReceiver : BroadcastReceiver() {
                         val inflowId = intent.getLongExtra(DraftNotificationNotifier.EXTRA_INFLOW_DRAFT_ID, -1L)
                         if (outflowId <= 0L || inflowId <= 0L) return@launch
                         when (val result = repo.mergeTransferPair(outflowId, inflowId)) {
-                            is DraftApprovalResult.Saved -> {
+                            is DraftApprovalResult.Saved,
+                            DraftApprovalResult.AlreadyRecorded,
+                            -> {
                                 DraftNotificationNotifier.cancelDraftNotification(appContext, outflowId)
                                 DraftNotificationNotifier.cancelDraftNotification(appContext, inflowId)
                             }

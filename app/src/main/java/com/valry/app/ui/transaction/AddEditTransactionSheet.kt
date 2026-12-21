@@ -63,6 +63,7 @@ import com.valry.app.core.designsystem.motion.BoundsHolder
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
+import com.valry.app.core.designsystem.theme.walletExpressiveShape
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.DateRangeHelper
@@ -225,7 +226,8 @@ fun AddEditTransactionSheet(
                         ?: MaterialTheme.colorScheme.secondaryContainer,
                     iconTint = walletToken?.accent(valryColors.isDark)
                         ?: MaterialTheme.colorScheme.onSecondaryContainer,
-                    badgeShape = RoundedCornerShape(11.dp),
+                    badgeShape = selectedWallet?.let { walletExpressiveShape(it.id, it.name) }
+                        ?: RoundedCornerShape(11.dp),
                     onClick = { onOpenWalletPicker(walletSelectorBounds.rect) },
                     modifier = Modifier
                         .weight(1f)

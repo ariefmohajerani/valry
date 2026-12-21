@@ -72,6 +72,7 @@ import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.groupedItemShape
+import com.valry.app.core.designsystem.theme.walletExpressiveShape
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
@@ -265,7 +266,7 @@ fun WalletScreen(
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(walletExpressiveShape(wallet.id, wallet.name))
                                     .background(colorToken.container(valryColors.isDark)),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -437,7 +438,7 @@ fun WalletScreen(
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .clip(RoundedCornerShape(11.dp))
+                                    .clip(walletExpressiveShape(archived.id, archived.name))
                                     .background(colorToken.container(valryColors.isDark)),
                                 contentAlignment = Alignment.Center,
                             ) {

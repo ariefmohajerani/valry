@@ -23,7 +23,9 @@ import com.valry.app.core.designsystem.theme.rememberValryPreferencesController
 import com.valry.app.core.notifcapture.DraftNotificationNotifier
 import com.valry.app.core.reminder.DailyReminderScheduler
 import com.valry.app.core.util.AdaptiveRefreshRateManager
+import com.valry.app.core.util.ValryDeepLinkActions
 import com.valry.app.data.repository.AuthStage
+import com.valry.app.domain.model.TransactionType
 import com.valry.app.ui.ValryRootScreen
 import com.valry.app.ui.auth.AuthViewModel
 import com.valry.app.ui.auth.ValryAuthScreen
@@ -34,10 +36,11 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val pendingEditDraftIdState = mutableStateOf<Long?>(null)
+    private val pendingQuickAddTypeState = mutableStateOf<TransactionType?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        captureDraftEditIntent(intent)
+        captureDeepLinkIntent(intent)
         enableEdgeToEdge()
         AdaptiveRefreshRateManager.observeAdaptiveRefreshRate(this)
         AdaptiveRefreshRateManager.applyAdaptiveRefreshRate(this)
@@ -137,6 +140,8 @@ class MainActivity : ComponentActivity() {
                             authViewModel = authViewModel,
                             pendingEditDraftId = pendingEditDraftIdState.value,
                             onPendingEditDraftConsumed = { pendingEditDraftIdState.value = null },
+                            pendingQuickAddType = pendingQuickAddTypeState.value,
+                            onPendingQuickAddConsumed = { pendingQuickAddTypeState.value = null },
                         )
                     }
                 }
@@ -147,15 +152,26 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        captureDraftEditIntent(intent)
+        captureDeepLinkIntent(intent)
     }
 
-    private fun captureDraftEditIntent(intent: Intent?) {
-        if (intent?.hasExtra(DraftNotificationNotifier.EXTRA_DRAFT_ID) == true) {
+    private fun captureDeepLinkIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.hasExtra(DraftNotificationNotifier.EXTRA_DRAFT_ID)) {
             val draftId = intent.getLongExtra(DraftNotificationNotifier.EXTRA_DRAFT_ID, -1L)
             if (draftId > 0L) {
                 pendingEditDraftIdState.value = draftId
                 intent.removeExtra(DraftNotificationNotifier.EXTRA_DRAFT_ID)
+            }
+        }
+        when (intent.action) {
+            ValryDeepLinkActions.ACTION_QUICK_ADD_EXPENSE -> {
+                pendingQuickAddTypeState.value = TransactionType.EXPENSE
+                intent.action = null
+            }
+            ValryDeepLinkActions.ACTION_QUICK_ADD_INCOME -> {
+                pendingQuickAddTypeState.value = TransactionType.INCOME
+                intent.action = null
             }
         }
     }

@@ -254,6 +254,8 @@ fun ValryRootScreen(
     authViewModel: AuthViewModel = hiltViewModel(),
     pendingEditDraftId: Long? = null,
     onPendingEditDraftConsumed: () -> Unit = {},
+    pendingQuickAddType: TransactionType? = null,
+    onPendingQuickAddConsumed: () -> Unit = {},
 ) {
     val prefs = preferencesController.preferences
     val lang = ValryThemeTokens.language
@@ -570,6 +572,12 @@ fun ValryRootScreen(
                         isEnglish = lang == ValryLanguage.ENGLISH,
                     ),
                 )
+                DraftApprovalResult.AlreadyRecorded -> showInfoSnackbar(
+                    lang.pick(
+                        "Transaksi serupa sudah tercatat sebelumnya",
+                        "A matching transaction is already recorded",
+                    ),
+                )
                 DraftApprovalResult.NotFound -> showInfoSnackbar(
                     lang.pick("Draft sudah diproses atau tidak ditemukan", "Draft already handled or missing"),
                 )
@@ -590,6 +598,12 @@ fun ValryRootScreen(
                     formatInsufficientBalanceMessage(
                         check = result.check,
                         isEnglish = lang == ValryLanguage.ENGLISH,
+                    ),
+                )
+                DraftApprovalResult.AlreadyRecorded -> showInfoSnackbar(
+                    lang.pick(
+                        "Transaksi serupa sudah tercatat sebelumnya",
+                        "A matching transaction is already recorded",
                     ),
                 )
                 DraftApprovalResult.NotFound -> {
@@ -628,6 +642,21 @@ fun ValryRootScreen(
             openEditDraft(loaded)
         }
         onPendingEditDraftConsumed()
+    }
+
+    LaunchedEffect(pendingQuickAddType) {
+        val targetType = pendingQuickAddType ?: return@LaunchedEffect
+        val originColor = if (targetType == TransactionType.INCOME) {
+            valryColors.positiveContainer
+        } else {
+            valryColors.negativeContainer
+        }
+        openQuickAddFromSpeedDial(
+            type = targetType,
+            originBounds = null,
+            originColor = originColor,
+        )
+        onPendingQuickAddConsumed()
     }
 
     fun openWalletEditor(wallet: Wallet?, originBounds: Rect?, fromFab: Boolean = false) {

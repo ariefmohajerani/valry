@@ -304,6 +304,27 @@ class NotificationCaptureTest {
         assertEquals(3L, resolved.second.mappedWalletId)
     }
 
+    @Test
+    fun deterministicAutoSaveIdMatchesWithinBucketAndStaysInSafeRange() {
+        val fpA = NotificationDeduplicator.buildFingerprint("gopay", TransactionType.EXPENSE, 35_000L, "Kopi Kenangan")
+        val fpB = NotificationDeduplicator.buildFingerprint("gopay", TransactionType.EXPENSE, 35_000L, "Mixue")
+        val bucketStart = 1_760_000_040_000L // Exact multiple of 120_000L.
+
+        val idPhoneA = NotificationDeduplicator.buildDeterministicAutoSaveId(fpA, bucketStart + 5_000L)
+        val idPhoneB = NotificationDeduplicator.buildDeterministicAutoSaveId(fpA, bucketStart + 90_000L)
+        val idOtherMerchant = NotificationDeduplicator.buildDeterministicAutoSaveId(fpB, bucketStart + 5_000L)
+        val idNextBucket = NotificationDeduplicator.buildDeterministicAutoSaveId(
+            fpA,
+            bucketStart + NotificationDeduplicator.AUTO_SAVE_BUCKET_MS + 1_000L,
+        )
+
+        assertEquals(idPhoneA, idPhoneB)
+        assertTrue(idPhoneA != idOtherMerchant)
+        assertTrue(idPhoneA != idNextBucket)
+        assertTrue(idPhoneA > com.valry.app.core.util.SyncIdGenerator.SEED_MAX_ID)
+        assertTrue(idPhoneA <= com.valry.app.core.util.SyncIdGenerator.MAX_SAFE_ID)
+    }
+
     private fun sampleDraft(
         id: Long,
         appKey: String,

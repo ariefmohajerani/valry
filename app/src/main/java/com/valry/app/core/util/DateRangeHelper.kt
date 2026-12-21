@@ -1,8 +1,10 @@
 package com.valry.app.core.util
 
 import com.valry.app.core.i18n.ValryLanguage
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -129,6 +131,35 @@ object DateRangeHelper {
         val start = today.minusDays(safeDays - 1L).toEpochDay()
         val end = today.toEpochDay()
         return start..end
+    }
+
+    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+
+    fun formatLocalTime(
+        epochMillis: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): String = Instant.ofEpochMilli(epochMillis)
+        .atZone(zoneId)
+        .toLocalTime()
+        .format(timeFormatter)
+
+    fun formatDraftTimestamp(
+        detectedAtMillis: Long,
+        today: LocalDate = LocalDate.now(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        language: ValryLanguage = ValryLanguage.INDONESIAN,
+    ): String {
+        val zoned = Instant.ofEpochMilli(detectedAtMillis).atZone(zoneId)
+        val time = zoned.toLocalTime().format(timeFormatter)
+        val date = zoned.toLocalDate()
+        return when (date) {
+            today -> time
+            today.minusDays(1) -> {
+                val yesterday = if (language == ValryLanguage.ENGLISH) "Yesterday" else "Kemarin"
+                "$yesterday, $time"
+            }
+            else -> "${formatShortDate(date.toEpochDay(), language)}, $time"
+        }
     }
 
     fun lastThreeMonthsBounds(anchorMonth: YearMonth): ClosedRange<Long> {
