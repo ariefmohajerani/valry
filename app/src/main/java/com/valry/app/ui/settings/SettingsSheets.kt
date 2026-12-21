@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
@@ -43,6 +44,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,6 +62,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,6 +81,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.valry.app.BuildConfig
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.motion.tactilePress
@@ -89,6 +95,7 @@ import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.i18n.localizedLabel
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
+import com.valry.app.core.reminder.DailyReminderScheduler
 import com.valry.app.core.util.ApkInstallHelper
 import com.valry.app.core.util.PlayStoreHelper
 import com.valry.app.domain.update.AppReleaseInfo
@@ -683,11 +690,33 @@ fun DailyReminderSheet(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lang = ValryThemeTokens.language
     var draftEnabled by remember(enabled) { mutableStateOf(enabled) }
     var draftHour by remember(hour) { mutableIntStateOf(hour.coerceIn(0, 23)) }
     var draftMinute by remember(minute) { mutableIntStateOf(minute.coerceIn(0, 59)) }
     var showCustomTimeDialog by remember { mutableStateOf(false) }
     var useKeyboardTimeInput by remember { mutableStateOf(false) }
+    var canExactAlarm by remember {
+        mutableStateOf(DailyReminderScheduler.canScheduleExactAlarms(context))
+    }
+    var testStatusMessage by remember { mutableStateOf<String?>(null) }
+    val deviceTimeZoneLabel = remember { DailyReminderScheduler.formatDeviceTimeZoneLabel() }
+
+    DisposableEffect(lifecycleOwner, draftEnabled, draftHour, draftMinute) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val allowed = DailyReminderScheduler.canScheduleExactAlarms(context)
+                val justGranted = !canExactAlarm && allowed
+                canExactAlarm = allowed
+                if (justGranted && draftEnabled) {
+                    DailyReminderScheduler.scheduleOrCancel(context, true, draftHour, draftMinute)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -791,6 +820,15 @@ fun DailyReminderSheet(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tr(
+                                "Zona waktu HP: $deviceTimeZoneLabel (otomatis)",
+                                "Device time zone: $deviceTimeZoneLabel (auto)",
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
 
                     Spacer(modifier = Modifier.width(12.dp))
@@ -893,6 +931,96 @@ fun DailyReminderSheet(
                         }
                     }
                 }
+            }
+
+            if (!canExactAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = tr(
+                                "Izin Alarm Tepat Waktu Belum Aktif",
+                                "Exact Alarm Permission Not Enabled",
+                            ),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        Text(
+                            text = tr(
+                                "Tanpa izin ini, Android bisa menunda pengingat beberapa menit saat mode hemat daya. Aktifkan agar notifikasi muncul tepat waktu.",
+                                "Without this permission, Android may delay reminders by a few minutes in Doze mode. Enable it for on-time delivery.",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        FilledTonalButton(
+                            onClick = {
+                                val opened = DailyReminderScheduler.openExactAlarmSettings(context)
+                                if (!opened) {
+                                    testStatusMessage = lang.pick(
+                                        "Buka Pengaturan > Aplikasi > Valry > Alarm & Pengingat",
+                                        "Open Settings > Apps > Valry > Alarms & Reminders",
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 44.dp),
+                            shape = RoundedCornerShape(16.dp),
+                        ) {
+                            Text(
+                                text = tr("Izinkan Alarm Tepat Waktu", "Allow Exact Alarm"),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    val posted = DailyReminderScheduler.showReminderNotification(context)
+                    testStatusMessage = if (posted) {
+                        lang.pick(
+                            "Notifikasi tes dikirim. Cek bar notifikasi HP kamu.",
+                            "Test notification sent. Check your notification shade.",
+                        )
+                    } else {
+                        lang.pick(
+                            "Izin notifikasi belum aktif. Aktifkan di Pengaturan HP.",
+                            "Notification permission is off. Enable it in system settings.",
+                        )
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 46.dp),
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.NotificationsActive,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = tr("Kirim Notifikasi Tes", "Send Test Notification"),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+
+            testStatusMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 

@@ -1,5 +1,6 @@
 package com.valry.app.core.reminder
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,10 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
@@ -14,7 +19,9 @@ import com.valry.app.MainActivity
 import com.valry.app.R
 import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.i18n.pick
-import java.util.Calendar
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlin.math.abs
 
 object DailyReminderScheduler {
     const val ACTION_DAILY_REMINDER = "com.valry.app.ACTION_DAILY_REMINDER"
@@ -25,6 +32,71 @@ object DailyReminderScheduler {
     private const val KEY_ENABLED = "enabled"
     private const val KEY_HOUR = "hour"
     private const val KEY_MINUTE = "minute"
+
+    fun computeNextReminderTriggerMillis(
+        hour: Int,
+        minute: Int,
+        now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault()),
+    ): Long {
+        val clampedHour = hour.coerceIn(0, 23)
+        val clampedMinute = minute.coerceIn(0, 59)
+        var target = now
+            .withHour(clampedHour)
+            .withMinute(clampedMinute)
+            .withSecond(0)
+            .withNano(0)
+        if (!target.isAfter(now)) {
+            target = target.plusDays(1)
+        }
+        return target.toInstant().toEpochMilli()
+    }
+
+    fun formatDeviceTimeZoneLabel(
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        now: ZonedDateTime = ZonedDateTime.now(zoneId),
+    ): String {
+        val totalSeconds = now.offset.totalSeconds
+        val offsetLabel = if (totalSeconds == 0) {
+            "UTC"
+        } else {
+            val sign = if (totalSeconds > 0) "+" else "-"
+            val absSeconds = abs(totalSeconds)
+            val hours = absSeconds / 3600
+            val minutes = (absSeconds % 3600) / 60
+            if (minutes == 0) {
+                "UTC$sign$hours"
+            } else {
+                "UTC$sign$hours:%02d".format(minutes)
+            }
+        }
+        val name = when (zoneId.id) {
+            "Asia/Jakarta", "Asia/Pontianak" -> "WIB"
+            "Asia/Makassar" -> "WITA"
+            "Asia/Jayapura" -> "WIT"
+            else -> zoneId.id
+        }
+        return "$name ($offsetLabel)"
+    }
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarmManager = context.applicationContext
+            .getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        return alarmManager.canScheduleExactAlarms()
+    }
+
+    fun openExactAlarmSettings(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return runCatching {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                Uri.parse("package:${context.packageName}"),
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.isSuccess
+    }
 
     fun scheduleOrCancel(
         context: Context,
@@ -45,27 +117,35 @@ object DailyReminderScheduler {
         val pendingIntent = buildAlarmPendingIntent(appContext)
         alarmManager.cancel(pendingIntent)
 
-        if (enabled) {
-            val now = Calendar.getInstance()
-            val target = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, clampedHour)
-                set(Calendar.MINUTE, clampedMinute)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-                if (!after(now)) {
-                    add(Calendar.DAY_OF_YEAR, 1)
-                }
-            }
-            alarmManager.setInexactRepeating(
+        if (!enabled) return
+
+        val triggerAtMillis = computeNextReminderTriggerMillis(
+            hour = clampedHour,
+            minute = clampedMinute,
+            now = ZonedDateTime.now(ZoneId.systemDefault()),
+        )
+
+        if (canScheduleExactAlarms(appContext)) {
+            val scheduledExact = runCatching {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtMillis,
+                    pendingIntent,
+                )
+            }.isSuccess
+            if (scheduledExact) return
+        }
+
+        runCatching {
+            alarmManager.setAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
-                target.timeInMillis,
-                AlarmManager.INTERVAL_DAY,
+                triggerAtMillis,
                 pendingIntent,
             )
         }
     }
 
-    fun rescheduleIfEnabledOnBoot(context: Context) {
+    fun rescheduleIfEnabled(context: Context) {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS_REMINDER, Context.MODE_PRIVATE)
         val enabled = prefs.getBoolean(KEY_ENABLED, false)
@@ -76,16 +156,29 @@ object DailyReminderScheduler {
         }
     }
 
-    fun showReminderNotification(context: Context) {
+    fun rescheduleIfEnabledOnBoot(context: Context) {
+        rescheduleIfEnabled(context)
+    }
+
+    fun showReminderNotification(context: Context): Boolean {
         val appContext = context.applicationContext
-        val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return false
+        }
+
+        val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
         val uiPrefs = appContext.getSharedPreferences("valry_ui_prefs", Context.MODE_PRIVATE)
         val lang = ValryLanguage.fromCode(uiPrefs.getString("app_language", null))
 
         val channel = NotificationChannel(
             CHANNEL_ID,
             lang.pick("Pengingat Catatan Harian", "Daily Ledger Reminder"),
-            NotificationManager.IMPORTANCE_DEFAULT,
+            NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = lang.pick(
                 "Pengingat harian untuk mencatat transaksi di Valry",
@@ -114,17 +207,18 @@ object DailyReminderScheduler {
                 ),
             )
             .setColor(
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     ContextCompat.getColor(appContext, android.R.color.system_accent1_500)
                 } else {
                     0xFF44538F.toInt()
                 },
             )
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .build()
 
-        runCatching { manager.notify(NOTIFICATION_ID, notification) }
+        return runCatching { manager.notify(NOTIFICATION_ID, notification) }.isSuccess
     }
 
     private fun buildAlarmPendingIntent(context: Context): PendingIntent {
@@ -145,9 +239,15 @@ class DailyReminderReceiver : BroadcastReceiver() {
         when (intent?.action) {
             DailyReminderScheduler.ACTION_DAILY_REMINDER -> {
                 DailyReminderScheduler.showReminderNotification(context)
+                DailyReminderScheduler.rescheduleIfEnabled(context)
             }
-            Intent.ACTION_BOOT_COMPLETED -> {
-                DailyReminderScheduler.rescheduleIfEnabledOnBoot(context)
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+            -> {
+                DailyReminderScheduler.rescheduleIfEnabled(context)
             }
         }
     }
