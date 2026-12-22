@@ -7,10 +7,14 @@ import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.util.CurrencyFormatter
+import com.valry.app.data.local.TransferFeePreferences
 import com.valry.app.data.repository.DeleteWalletResult
 import com.valry.app.data.repository.WalletRepository
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.model.WalletSummary
+import com.valry.app.domain.wallet.SavedTransferFeePreference
+import com.valry.app.domain.wallet.TransferAdminFeeResolver
+import com.valry.app.domain.wallet.TransferFeeMode
 import com.valry.app.domain.wallet.WalletBalanceCheck
 import com.valry.app.domain.wallet.WalletBalanceValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,6 +32,7 @@ data class WalletUiState(
     val walletSummaries: List<WalletSummary> = emptyList(),
     val archivedWallets: List<Wallet> = emptyList(),
     val archivedWalletSummaries: List<WalletSummary> = emptyList(),
+    val savedTransferFees: Map<String, SavedTransferFeePreference> = emptyMap(),
     val totalBalance: Long = 0L,
     val expandedWalletId: Long? = null,
     val isLoading: Boolean = true,
@@ -36,6 +41,7 @@ data class WalletUiState(
 @HiltViewModel
 class WalletViewModel @Inject constructor(
     private val walletRepository: WalletRepository,
+    private val transferFeePreferences: TransferFeePreferences,
 ) : ViewModel() {
 
     private val expandedWalletId = MutableStateFlow<Long?>(null)
@@ -50,12 +56,14 @@ class WalletViewModel @Inject constructor(
         walletRepository.observeWalletSummaries(),
         walletRepository.observeArchivedWalletSummaries(),
         expandedWalletId,
-    ) { summaries, archivedSummaries, expandedId ->
+        transferFeePreferences.observeAll(),
+    ) { summaries, archivedSummaries, expandedId, savedFees ->
         val total = summaries.sumOf { it.currentBalance }
         WalletUiState(
             walletSummaries = summaries,
             archivedWallets = archivedSummaries.map { it.wallet },
             archivedWalletSummaries = archivedSummaries,
+            savedTransferFees = savedFees,
             totalBalance = total,
             expandedWalletId = expandedId,
             isLoading = false,
@@ -223,29 +231,48 @@ class WalletViewModel @Inject constructor(
         amount: Long,
         note: String,
         epochDay: Long,
+        adminFee: Long = 0L,
+        feeMode: TransferFeeMode = TransferFeeMode.ADD_TO_OUTFLOW,
+        rememberFeePreference: Boolean = false,
         onSuccess: () -> Unit,
         onRejected: (WalletBalanceCheck.InsufficientBalance) -> Unit = {},
     ) {
-        if (amount <= 0L || fromWallet.id == toWallet.id) return
+        val breakdown = TransferAdminFeeResolver.calculateBreakdown(amount, adminFee, feeMode)
+        if (!breakdown.isValid || fromWallet.id == toWallet.id) return
         viewModelScope.launch {
             val summaries = walletRepository.observeWalletSummaries().first()
             val fromSummary = summaries.firstOrNull { it.wallet.id == fromWallet.id }
             val check = WalletBalanceValidator.validateTransfer(
                 fromWalletSummary = fromSummary,
                 toWalletId = toWallet.id,
-                amount = amount,
+                amount = breakdown.outflowAmount,
             )
             if (check is WalletBalanceCheck.InsufficientBalance) {
                 onRejected(check)
                 return@launch
             }
+            val formattedNote = TransferAdminFeeResolver.formatTransferNote(note, breakdown.adminFee)
             walletRepository.transferBetweenWallets(
                 fromWallet = fromWallet,
                 toWallet = toWallet,
-                amount = amount,
-                note = note,
+                amount = breakdown.outflowAmount,
+                inflowAmount = breakdown.inflowAmount,
+                note = formattedNote,
                 epochDay = epochDay,
             )
+            if (rememberFeePreference) {
+                val builtIn = TransferAdminFeeResolver.suggestBuiltIn(fromWallet, toWallet)
+                if (breakdown.adminFee == builtIn.fee && feeMode == builtIn.mode) {
+                    transferFeePreferences.clearPreference(fromWallet.id, toWallet.id)
+                } else {
+                    transferFeePreferences.savePreference(
+                        fromWalletId = fromWallet.id,
+                        toWalletId = toWallet.id,
+                        fee = breakdown.adminFee,
+                        mode = feeMode,
+                    )
+                }
+            }
             onSuccess()
         }
     }
