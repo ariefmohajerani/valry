@@ -159,6 +159,7 @@ class MainActivity : FragmentActivity() {
                             )
                             is AuthStage.Onboarding -> ValryOnboardingScreen(
                                 profile = stage.profile,
+                                isLocalOfflineGuest = stage.isLocalOfflineGuest,
                                 authViewModel = authViewModel,
                                 walletViewModel = walletViewModel,
                                 preferencesController = prefsController,

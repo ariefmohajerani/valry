@@ -53,7 +53,8 @@ sealed interface AuthStage {
     ) : AuthStage
 
     data class Onboarding(
-        val profile: AuthenticatedUserProfile,
+        val profile: AuthenticatedUserProfile?,
+        val isLocalOfflineGuest: Boolean = false,
     ) : AuthStage
 
     data class Authenticated(
@@ -64,6 +65,17 @@ sealed interface AuthStage {
 
 fun shouldOfferSampleDataForStage(stage: AuthStage): Boolean =
     stage is AuthStage.Authenticated && stage.isLocalOfflineGuest && stage.profile == null
+
+fun shouldShowGuestOnboarding(
+    guestOnboardingCompleted: Boolean,
+    hasExistingLocalData: Boolean,
+): Boolean = !guestOnboardingCompleted && !hasExistingLocalData
+
+fun shouldSkipGoogleOnboardingAfterGuestUpgrade(
+    wasInGuestMode: Boolean,
+    carryOverLocal: Boolean,
+    guestOnboardingCompleted: Boolean,
+): Boolean = wasInGuestMode && (carryOverLocal || guestOnboardingCompleted)
 
 sealed interface AuthError {
     data class UnregisteredEmail(val email: String) : AuthError
@@ -122,7 +134,7 @@ class AuthRepository @Inject constructor(
                         uid = current.profile.uid,
                         enqueueExistingLocalIfFirstLink = false,
                     )
-                } else if (current is AuthStage.Onboarding) {
+                } else if (current is AuthStage.Onboarding && current.profile != null) {
                     cloudSyncManager.startForUser(
                         uid = current.profile.uid,
                         enqueueExistingLocalIfFirstLink = false,
@@ -150,16 +162,17 @@ class AuthRepository @Inject constructor(
                             _authStage.value = current.copy(profile = nextProfile)
                         }
                         is AuthStage.Onboarding -> {
-                            val nextProfile = current.profile.copy(
-                                displayName = update.displayName.ifBlank { current.profile.displayName },
-                                photoUrl = update.photoUrl.ifBlank { current.profile.photoUrl },
+                            val existing = current.profile ?: return@collect
+                            val nextProfile = existing.copy(
+                                displayName = update.displayName.ifBlank { existing.displayName },
+                                photoUrl = update.photoUrl.ifBlank { existing.photoUrl },
                                 onboardingCompleted = update.onboardingCompleted,
                             )
                             persistSessionProfile(nextProfile, isRegistered = true)
                             _authStage.value = if (nextProfile.onboardingCompleted) {
                                 AuthStage.Authenticated(profile = nextProfile, isLocalOfflineGuest = false)
                             } else {
-                                AuthStage.Onboarding(profile = nextProfile)
+                                AuthStage.Onboarding(profile = nextProfile, isLocalOfflineGuest = false)
                             }
                         }
                         else -> Unit
@@ -204,7 +217,12 @@ class AuthRepository @Inject constructor(
         }
 
         if (sessionPrefs.getBoolean(KEY_LOCAL_GUEST_MODE, false)) {
-            return AuthStage.Authenticated(profile = null, isLocalOfflineGuest = true)
+            val guestOnboardingPending = sessionPrefs.getBoolean(KEY_GUEST_ONBOARDING_PENDING, false)
+            return if (guestOnboardingPending) {
+                AuthStage.Onboarding(profile = null, isLocalOfflineGuest = true)
+            } else {
+                AuthStage.Authenticated(profile = null, isLocalOfflineGuest = true)
+            }
         }
         return AuthStage.Unauthenticated(canContinueLocalOffline = false)
     }
@@ -287,7 +305,12 @@ class AuthRepository @Inject constructor(
             } else {
                 defaultNickname
             }
-            val skipOnboardingBecauseCarriedOver = carryOverLocal && wasInGuestMode
+            val guestAlreadyOnboarded = sessionPrefs.getBoolean(KEY_GUEST_ONBOARDING_DONE, false)
+            val skipOnboardingBecauseCarriedOver = shouldSkipGoogleOnboardingAfterGuestUpgrade(
+                wasInGuestMode = wasInGuestMode,
+                carryOverLocal = carryOverLocal,
+                guestOnboardingCompleted = guestAlreadyOnboarded,
+            )
             val userPayload = mapOf(
                 "uid" to user.uid,
                 "email" to resolvedEmail,
@@ -412,6 +435,15 @@ class AuthRepository @Inject constructor(
 
     suspend fun markOnboardingCompleted(finalDisplayName: String) {
         val current = _authStage.value
+        if (current is AuthStage.Onboarding && (current.isLocalOfflineGuest || current.profile == null)) {
+            sessionPrefs.edit {
+                putBoolean(KEY_LOCAL_GUEST_MODE, true)
+                putBoolean(KEY_GUEST_ONBOARDING_DONE, true)
+                putBoolean(KEY_GUEST_ONBOARDING_PENDING, false)
+            }
+            _authStage.value = AuthStage.Authenticated(profile = null, isLocalOfflineGuest = true)
+            return
+        }
         val activeProfile = when (current) {
             is AuthStage.Onboarding -> current.profile
             is AuthStage.Authenticated -> current.profile
@@ -430,8 +462,24 @@ class AuthRepository @Inject constructor(
 
     suspend fun startOrContinueLocalGuest() {
         cloudSyncManager.ensureDefaultSeedsExist()
-        sessionPrefs.edit { putBoolean(KEY_LOCAL_GUEST_MODE, true) }
-        _authStage.value = AuthStage.Authenticated(profile = null, isLocalOfflineGuest = true)
+        val localSummary = cloudSyncManager.getGuestLocalDataSummarySnapshot()
+        val alreadyDone = sessionPrefs.getBoolean(KEY_GUEST_ONBOARDING_DONE, false)
+        val showOnboarding = shouldShowGuestOnboarding(
+            guestOnboardingCompleted = alreadyDone,
+            hasExistingLocalData = localSummary.hasAnyUserData,
+        )
+        sessionPrefs.edit {
+            putBoolean(KEY_LOCAL_GUEST_MODE, true)
+            putBoolean(KEY_GUEST_ONBOARDING_PENDING, showOnboarding)
+            if (!showOnboarding) {
+                putBoolean(KEY_GUEST_ONBOARDING_DONE, true)
+            }
+        }
+        _authStage.value = if (showOnboarding) {
+            AuthStage.Onboarding(profile = null, isLocalOfflineGuest = true)
+        } else {
+            AuthStage.Authenticated(profile = null, isLocalOfflineGuest = true)
+        }
     }
 
     suspend fun continueOfflineAsLocalGuest() {
@@ -439,7 +487,10 @@ class AuthRepository @Inject constructor(
     }
 
     suspend fun openAuthScreenFromGuestMode() {
-        sessionPrefs.edit { putBoolean(KEY_LOCAL_GUEST_MODE, false) }
+        sessionPrefs.edit {
+            putBoolean(KEY_LOCAL_GUEST_MODE, false)
+            putBoolean(KEY_GUEST_ONBOARDING_PENDING, false)
+        }
         val hasLocalData = cloudSyncManager.getGuestLocalDataSummarySnapshot().hasAnyUserData
         _authStage.value = AuthStage.Unauthenticated(canContinueLocalOffline = hasLocalData)
     }
@@ -465,6 +516,7 @@ class AuthRepository @Inject constructor(
             putBoolean(KEY_ONBOARDING_DONE, profile.onboardingCompleted)
             putBoolean(KEY_IS_REGISTERED, isRegistered)
             putBoolean(KEY_LOCAL_GUEST_MODE, false)
+            putBoolean(KEY_GUEST_ONBOARDING_PENDING, false)
         }
     }
 
@@ -515,5 +567,7 @@ class AuthRepository @Inject constructor(
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_IS_REGISTERED = "is_registered_session"
         private const val KEY_LOCAL_GUEST_MODE = "local_offline_guest"
+        private const val KEY_GUEST_ONBOARDING_DONE = "guest_onboarding_done"
+        private const val KEY_GUEST_ONBOARDING_PENDING = "guest_onboarding_pending"
     }
 }

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
@@ -97,7 +98,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun ValryOnboardingScreen(
-    profile: AuthenticatedUserProfile,
+    profile: AuthenticatedUserProfile?,
+    isLocalOfflineGuest: Boolean = profile == null,
     authViewModel: AuthViewModel,
     walletViewModel: WalletViewModel,
     preferencesController: ValryPreferencesController,
@@ -119,8 +121,11 @@ fun ValryOnboardingScreen(
         label = "onboarding_step_progress",
     )
 
-    var nicknameDraft by remember(profile.uid) {
-        mutableStateOf(profile.displayName.ifBlank { profile.googleDefaultNickname })
+    var nicknameDraft by remember(profile?.uid, isLocalOfflineGuest) {
+        mutableStateOf(
+            profile?.displayName?.ifBlank { profile.googleDefaultNickname }
+                ?: prefs.displayName,
+        )
     }
     val walletBalances = remember { mutableStateMapOf<Long, Long>() }
     var editingWalletId by remember { mutableStateOf<Long?>(null) }
@@ -228,8 +233,14 @@ fun ValryOnboardingScreen(
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             UserProfileAvatar(
-                                photoUrl = profile.photoUrl,
-                                displayName = nicknameDraft,
+                                photoUrl = profile?.photoUrl.orEmpty(),
+                                displayName = nicknameDraft.ifBlank {
+                                    if (isLocalOfflineGuest) {
+                                        tr("Tamu Valry", "Valry Guest")
+                                    } else {
+                                        profile?.googleDefaultNickname.orEmpty()
+                                    }
+                                },
                                 size = 72.dp,
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -239,7 +250,14 @@ fun ValryOnboardingScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = profile.email,
+                                    text = if (profile != null && !isLocalOfflineGuest) {
+                                        profile.email
+                                    } else {
+                                        tr(
+                                            "Mode Tamu · Tersimpan lokal di perangkat ini",
+                                            "Guest Mode · Stored locally on this device",
+                                        )
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -253,7 +271,15 @@ fun ValryOnboardingScreen(
                             onValueChange = { if (it.length <= 40) nicknameDraft = it },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text(tr("Nama panggilan (sapaan Beranda & Tab Me)", "Display nickname (Home & Me tab)")) },
-                            placeholder = { Text(profile.googleDefaultNickname.ifBlank { tr("Nama kamu", "Your name") }) },
+                            placeholder = {
+                                Text(
+                                    if (profile != null && !isLocalOfflineGuest) {
+                                        profile.googleDefaultNickname.ifBlank { tr("Nama kamu", "Your name") }
+                                    } else {
+                                        tr("Tamu Valry", "Valry Guest")
+                                    },
+                                )
+                            },
                             singleLine = true,
                             shape = RoundedCornerShape(18.dp),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -299,14 +325,25 @@ fun ValryOnboardingScreen(
                                         "Organize Cash, Bank, E-Wallet balances alongside monthly budgets and goals.",
                                     ),
                                 )
-                                OnboardingFeatureRow(
-                                    icon = Icons.Rounded.CloudSync,
-                                    title = tr("Offline Cache + Cloud Firestore", "Offline Cache + Cloud Firestore"),
-                                    subtitle = tr(
-                                        "Semua transaksi tersimpan di HP dan tersinkron otomatis ke akun Googlemu.",
-                                        "Every entry saves locally first and syncs seamlessly to your Gmail cloud space.",
-                                    ),
-                                )
+                                if (isLocalOfflineGuest) {
+                                    OnboardingFeatureRow(
+                                        icon = Icons.Rounded.PhoneAndroid,
+                                        title = tr("100% Lokal & Privat di HP", "100% Local & Private on Device"),
+                                        subtitle = tr(
+                                            "Semua catatan tersimpan offline di perangkat ini, bisa backup JSON atau hubungkan Google kapan saja di Tab Me.",
+                                            "All entries stay offline on this device, with JSON backup or Google sync available anytime in Tab Me.",
+                                        ),
+                                    )
+                                } else {
+                                    OnboardingFeatureRow(
+                                        icon = Icons.Rounded.CloudSync,
+                                        title = tr("Offline Cache + Cloud Firestore", "Offline Cache + Cloud Firestore"),
+                                        subtitle = tr(
+                                            "Semua transaksi tersimpan di HP dan tersinkron otomatis ke akun Googlemu.",
+                                            "Every entry saves locally first and syncs automatically to your Google cloud space.",
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }

@@ -14,6 +14,8 @@ import com.valry.app.data.remote.GuestCloudMergePlanner
 import com.valry.app.data.repository.AuthStage
 import com.valry.app.data.repository.AuthenticatedUserProfile
 import com.valry.app.data.repository.shouldOfferSampleDataForStage
+import com.valry.app.data.repository.shouldShowGuestOnboarding
+import com.valry.app.data.repository.shouldSkipGoogleOnboardingAfterGuestUpgrade
 import com.valry.app.domain.model.TransactionType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -290,7 +292,69 @@ class GuestModeMigrationTest {
         )
         assertFalse(
             shouldOfferSampleDataForStage(
+                AuthStage.Onboarding(profile = null, isLocalOfflineGuest = true),
+            ),
+        )
+        assertFalse(
+            shouldOfferSampleDataForStage(
                 AuthStage.Unauthenticated(canContinueLocalOffline = true),
+            ),
+        )
+    }
+
+    @Test
+    fun guestOnboardingDecision_showsOnlyOnceOnCleanInstallAndPreventsDuplicateAfterUpgrade() {
+        assertTrue(
+            shouldShowGuestOnboarding(
+                guestOnboardingCompleted = false,
+                hasExistingLocalData = false,
+            ),
+        )
+        assertFalse(
+            shouldShowGuestOnboarding(
+                guestOnboardingCompleted = true,
+                hasExistingLocalData = false,
+            ),
+        )
+        assertFalse(
+            shouldShowGuestOnboarding(
+                guestOnboardingCompleted = false,
+                hasExistingLocalData = true,
+            ),
+        )
+        assertFalse(
+            shouldShowGuestOnboarding(
+                guestOnboardingCompleted = true,
+                hasExistingLocalData = true,
+            ),
+        )
+
+        assertFalse(
+            shouldSkipGoogleOnboardingAfterGuestUpgrade(
+                wasInGuestMode = false,
+                carryOverLocal = false,
+                guestOnboardingCompleted = false,
+            ),
+        )
+        assertTrue(
+            shouldSkipGoogleOnboardingAfterGuestUpgrade(
+                wasInGuestMode = true,
+                carryOverLocal = true,
+                guestOnboardingCompleted = false,
+            ),
+        )
+        assertTrue(
+            shouldSkipGoogleOnboardingAfterGuestUpgrade(
+                wasInGuestMode = true,
+                carryOverLocal = false,
+                guestOnboardingCompleted = true,
+            ),
+        )
+        assertFalse(
+            shouldSkipGoogleOnboardingAfterGuestUpgrade(
+                wasInGuestMode = true,
+                carryOverLocal = false,
+                guestOnboardingCompleted = false,
             ),
         )
     }
