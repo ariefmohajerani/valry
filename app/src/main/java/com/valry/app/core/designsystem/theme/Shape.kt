@@ -48,9 +48,9 @@ fun categoryExpressiveShape(iconKey: String): Shape {
     val polygon = when (iconKey) {
         "restaurant", "cafe", "spa" -> MaterialShapes.Cookie9Sided
         "car", "flight", "fitness", "flag" -> MaterialShapes.SoftBurst
-        "shopping", "fashion", "gift", "ewallet" -> MaterialShapes.Cookie6Sided
-        "heart", "pets", "home", "wallet" -> MaterialShapes.Clover4Leaf
-        "receipt", "bolt", "phone", "card" -> MaterialShapes.Cookie4Sided
+        "shopping", "fashion", "gift", "ewallet", "transfer" -> MaterialShapes.Cookie6Sided
+        "heart", "pets", "home", "wallet", "transfer_in" -> MaterialShapes.Clover4Leaf
+        "receipt", "bolt", "phone", "card", "transfer_out" -> MaterialShapes.Cookie4Sided
         "payments", "work", "trending", "savings", "bank" -> MaterialShapes.Sunny
         "movie", "gaming" -> MaterialShapes.Puffy
         else -> MaterialShapes.Pentagon

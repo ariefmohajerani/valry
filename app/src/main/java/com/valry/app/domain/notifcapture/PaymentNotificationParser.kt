@@ -226,12 +226,21 @@ object PaymentNotificationParser {
             "apotek", "kimia farma", "k24", "century", "halodoc", "alodokter",
             "rumah sakit", "klinik", "dokter", "rs ", "obat", "vitamin",
         ),
+        "Transfer Keluar" to listOf(
+            "top up", "top-up", "topup", "isi saldo", "transfer keluar",
+            "transfer ke ", "kirim uang", "kirim dana", "tarik tunai",
+        ),
     )
 
     private val INCOME_CATEGORY_HINTS: List<Pair<String, List<String>>> = listOf(
         "Gaji" to listOf("gaji", "payroll", "salary", "upah"),
         "Bonus" to listOf("bonus", "thr", "cashback", "hadiah", "reward", "refund", "bunga"),
         "Proyek" to listOf("proyek", "project", "freelance", "invoice", "fee"),
+        "Transfer Masuk" to listOf(
+            "top up", "top-up", "topup", "isi saldo", "pengisian saldo",
+            "transfer masuk", "transfer dari", "dana masuk", "uang masuk",
+            "saldo masuk", "you received",
+        ),
     )
 
     fun parse(
@@ -390,9 +399,11 @@ object PaymentNotificationParser {
 
     private fun detectCategoryHint(type: TransactionType, haystack: String): String? {
         val lower = haystack.lowercase()
+        val sanitizedForShopping = lower.replace("shopeepay", " ")
         val table = if (type == TransactionType.EXPENSE) EXPENSE_CATEGORY_HINTS else INCOME_CATEGORY_HINTS
-        return table.firstOrNull { (_, keywords) ->
-            keywords.any { lower.contains(it) }
+        return table.firstOrNull { (label, keywords) ->
+            val target = if (label == "Belanja") sanitizedForShopping else lower
+            keywords.any { target.contains(it) }
         }?.first
     }
 }

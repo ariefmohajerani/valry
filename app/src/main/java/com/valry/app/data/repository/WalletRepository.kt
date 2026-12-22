@@ -18,6 +18,7 @@ import com.valry.app.data.local.entity.toEntity
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.model.WalletSummary
+import com.valry.app.domain.wallet.TransferCategoryResolver
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -208,14 +209,14 @@ class WalletRepository @Inject constructor(
         if (fromWallet.id == toWallet.id || amount <= 0L || inflowAmount <= 0L) return
         categoryRepository.ensureSeeded()
         val categories = categoryDao.observeActiveCategories().first()
-        val expenseCatId = categories
-            .filter { it.type == TransactionType.EXPENSE }
-            .let { list -> list.firstOrNull { it.name.equals("Lainnya", ignoreCase = true) } ?: list.firstOrNull() }
-            ?.id ?: return
-        val incomeCatId = categories
-            .filter { it.type == TransactionType.INCOME }
-            .let { list -> list.firstOrNull { it.name.equals("Lainnya", ignoreCase = true) } ?: list.lastOrNull() }
-            ?.id ?: return
+        val expenseCatId = TransferCategoryResolver.resolveTransferCategoryId(
+            categories = categories,
+            type = TransactionType.EXPENSE,
+        ) ?: return
+        val incomeCatId = TransferCategoryResolver.resolveTransferCategoryId(
+            categories = categories,
+            type = TransactionType.INCOME,
+        ) ?: return
 
         val now = System.currentTimeMillis()
         val outId = SyncIdGenerator.nextId(nowMillis = now)
@@ -280,14 +281,14 @@ class WalletRepository @Inject constructor(
         if (fromWallet.id == toWallet.id || amount <= 0L) return
         categoryRepository.ensureSeeded()
         val categories = categoryDao.observeActiveCategories().first()
-        val expenseCatId = categories
-            .filter { it.type == TransactionType.EXPENSE }
-            .let { list -> list.firstOrNull { it.name.equals("Lainnya", ignoreCase = true) } ?: list.firstOrNull() }
-            ?.id ?: return
-        val incomeCatId = categories
-            .filter { it.type == TransactionType.INCOME }
-            .let { list -> list.firstOrNull { it.name.equals("Lainnya", ignoreCase = true) } ?: list.lastOrNull() }
-            ?.id ?: return
+        val expenseCatId = TransferCategoryResolver.resolveTransferCategoryId(
+            categories = categories,
+            type = TransactionType.EXPENSE,
+        ) ?: return
+        val incomeCatId = TransferCategoryResolver.resolveTransferCategoryId(
+            categories = categories,
+            type = TransactionType.INCOME,
+        ) ?: return
 
         val now = System.currentTimeMillis()
         val outId = SyncIdGenerator.nextId(nowMillis = now)

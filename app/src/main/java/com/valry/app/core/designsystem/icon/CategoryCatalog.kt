@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.QrCode2
@@ -27,8 +28,10 @@ import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
@@ -85,6 +88,9 @@ object CategoryCatalog {
         CategoryIconOption("card", "Kartu", Icons.Rounded.CreditCard),
         CategoryIconOption("ewallet", "E-Wallet", Icons.Rounded.QrCode2),
         CategoryIconOption("flag", "Target", Icons.Rounded.Flag),
+        CategoryIconOption("transfer_out", "Transfer Keluar", Icons.Rounded.NorthEast),
+        CategoryIconOption("transfer_in", "Transfer Masuk", Icons.Rounded.SouthWest),
+        CategoryIconOption("transfer", "Transfer", Icons.Rounded.SwapHoriz),
     )
 
     private val walletKeys = setOf(

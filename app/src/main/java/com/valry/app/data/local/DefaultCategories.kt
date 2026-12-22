@@ -4,6 +4,31 @@ import com.valry.app.data.local.entity.CategoryEntity
 import com.valry.app.domain.model.TransactionType
 
 object DefaultCategories {
+    const val TRANSFER_OUT_ID = 13L
+    const val TRANSFER_IN_ID = 14L
+
+    val transferOutSeed = CategoryEntity(
+        id = TRANSFER_OUT_ID,
+        name = "Transfer Keluar",
+        type = TransactionType.EXPENSE,
+        iconKey = "transfer_out",
+        colorKey = "indigo",
+        isDefault = true,
+        sortOrder = 13,
+    )
+
+    val transferInSeed = CategoryEntity(
+        id = TRANSFER_IN_ID,
+        name = "Transfer Masuk",
+        type = TransactionType.INCOME,
+        iconKey = "transfer_in",
+        colorKey = "teal",
+        isDefault = true,
+        sortOrder = 14,
+    )
+
+    val transferSeeds: List<CategoryEntity> = listOf(transferOutSeed, transferInSeed)
+
     val initialSeeds: List<CategoryEntity> = listOf(
         CategoryEntity(
             id = 1L,
@@ -113,5 +138,7 @@ object DefaultCategories {
             isDefault = true,
             sortOrder = 12,
         ),
+        transferOutSeed,
+        transferInSeed,
     )
 }
