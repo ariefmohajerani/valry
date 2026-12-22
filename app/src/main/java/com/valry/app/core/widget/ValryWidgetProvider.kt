@@ -13,6 +13,7 @@ import com.valry.app.R
 import com.valry.app.core.i18n.ValryLanguage
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.ValryDeepLinkActions
+import com.valry.app.data.local.dao.CategoryDao
 import com.valry.app.data.local.dao.TransactionDao
 import com.valry.app.data.local.dao.WalletDao
 import com.valry.app.domain.widget.computeWidgetSnapshot
@@ -31,6 +32,7 @@ import java.time.LocalDate
 interface ValryWidgetEntryPoint {
     fun walletDao(): WalletDao
     fun transactionDao(): TransactionDao
+    fun categoryDao(): CategoryDao
 }
 
 object ValryWidgetUpdater {
@@ -110,12 +112,14 @@ class ValryWidgetProvider : AppWidgetProvider() {
                 )
                 val wallets = entryPoint.walletDao().getAllSnapshot()
                 val transactions = entryPoint.transactionDao().getAllEntitiesSnapshot()
+                val categories = entryPoint.categoryDao().getAllSnapshot()
                 val snapshot = computeWidgetSnapshot(
                     wallets = wallets,
                     transactions = transactions,
                     todayEpochDay = LocalDate.now().toEpochDay(),
                     hideBalance = ValryWidgetUpdater.readHideBalance(appContext),
                     language = ValryWidgetUpdater.readLanguage(appContext),
+                    categories = categories,
                 )
                 val views = buildRemoteViews(appContext, snapshot)
                 for (widgetId in appWidgetIds) {

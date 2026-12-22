@@ -239,36 +239,89 @@ class WalletRepository @Inject constructor(
             }
         }
 
-        transactionDao.insertAll(
-            listOf(
-                TransactionEntity(
-                    id = outId,
-                    amount = amount,
-                    type = TransactionType.EXPENSE,
-                    categoryId = expenseCatId,
-                    walletId = fromWallet.id,
-                    note = outNote,
-                    epochDay = epochDay,
-                    createdAtMillis = now,
+        val adminFee = (amount - inflowAmount).coerceAtLeast(0L)
+        val feeCatId = if (adminFee > 0L) {
+            TransferCategoryResolver.resolveAdminFeeCategoryId(categories)
+        } else {
+            null
+        }
+
+        if (adminFee > 0L && feeCatId != null) {
+            val principal = inflowAmount
+            val feeId = outId + 2L
+            transactionDao.insertAll(
+                listOf(
+                    TransactionEntity(
+                        id = outId,
+                        amount = principal,
+                        type = TransactionType.EXPENSE,
+                        categoryId = expenseCatId,
+                        walletId = fromWallet.id,
+                        note = outNote,
+                        epochDay = epochDay,
+                        createdAtMillis = now,
+                    ),
+                    TransactionEntity(
+                        id = inId,
+                        amount = principal,
+                        type = TransactionType.INCOME,
+                        categoryId = incomeCatId,
+                        walletId = toWallet.id,
+                        note = inNote,
+                        epochDay = epochDay,
+                        createdAtMillis = now + 1L,
+                    ),
+                    TransactionEntity(
+                        id = feeId,
+                        amount = adminFee,
+                        type = TransactionType.EXPENSE,
+                        categoryId = feeCatId,
+                        walletId = fromWallet.id,
+                        note = "Biaya admin transfer ke ${toWallet.name}",
+                        epochDay = epochDay,
+                        createdAtMillis = now + 2L,
+                    ),
                 ),
-                TransactionEntity(
-                    id = inId,
-                    amount = inflowAmount,
-                    type = TransactionType.INCOME,
-                    categoryId = incomeCatId,
-                    walletId = toWallet.id,
-                    note = inNote,
-                    epochDay = epochDay,
-                    createdAtMillis = now + 1L,
+            )
+            syncOutboxHelper.recordBulkUpserts(
+                listOf(
+                    PendingSyncEntity(SyncEntityType.TRANSACTION, outId, SyncAction.UPSERT, now),
+                    PendingSyncEntity(SyncEntityType.TRANSACTION, inId, SyncAction.UPSERT, now + 1L),
+                    PendingSyncEntity(SyncEntityType.TRANSACTION, feeId, SyncAction.UPSERT, now + 2L),
                 ),
-            ),
-        )
-        syncOutboxHelper.recordBulkUpserts(
-            listOf(
-                PendingSyncEntity(SyncEntityType.TRANSACTION, outId, SyncAction.UPSERT, now),
-                PendingSyncEntity(SyncEntityType.TRANSACTION, inId, SyncAction.UPSERT, now + 1L),
-            ),
-        )
+            )
+        } else {
+            transactionDao.insertAll(
+                listOf(
+                    TransactionEntity(
+                        id = outId,
+                        amount = amount,
+                        type = TransactionType.EXPENSE,
+                        categoryId = expenseCatId,
+                        walletId = fromWallet.id,
+                        note = outNote,
+                        epochDay = epochDay,
+                        createdAtMillis = now,
+                    ),
+                    TransactionEntity(
+                        id = inId,
+                        amount = inflowAmount,
+                        type = TransactionType.INCOME,
+                        categoryId = incomeCatId,
+                        walletId = toWallet.id,
+                        note = inNote,
+                        epochDay = epochDay,
+                        createdAtMillis = now + 1L,
+                    ),
+                ),
+            )
+            syncOutboxHelper.recordBulkUpserts(
+                listOf(
+                    PendingSyncEntity(SyncEntityType.TRANSACTION, outId, SyncAction.UPSERT, now),
+                    PendingSyncEntity(SyncEntityType.TRANSACTION, inId, SyncAction.UPSERT, now + 1L),
+                ),
+            )
+        }
     }
 
     suspend fun transferAndArchiveWallet(

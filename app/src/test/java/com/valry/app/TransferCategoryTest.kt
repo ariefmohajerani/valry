@@ -172,4 +172,76 @@ class TransferCategoryTest {
         )
         assertEquals("Belanja", indomaretTransfer?.categoryHintKey)
     }
+
+    @Test
+    fun isTransferCategoryMatchesSeedIdsAndNamesWithoutMatchingCustomIconReuse() {
+        val outSeed = DefaultCategories.transferOutSeed
+        val inSeed = DefaultCategories.transferInSeed
+        val recreatedOut = CategoryEntity(
+            id = 2001L,
+            name = "Transfer Out",
+            type = TransactionType.EXPENSE,
+            iconKey = "other",
+            colorKey = "indigo",
+        )
+        val recreatedIn = CategoryEntity(
+            id = 2002L,
+            name = "  transfer masuk ",
+            type = TransactionType.INCOME,
+            iconKey = "other",
+            colorKey = "teal",
+        )
+        val customIconReuse = CategoryEntity(
+            id = 2003L,
+            name = "Kirim Ortu",
+            type = TransactionType.EXPENSE,
+            iconKey = "transfer_out",
+            colorKey = "rose",
+        )
+        val normalFood = DefaultCategories.initialSeeds.first { it.id == 1L }
+
+        assertTrue(TransferCategoryResolver.isTransferCategory(outSeed))
+        assertTrue(TransferCategoryResolver.isTransferCategory(inSeed))
+        assertTrue(TransferCategoryResolver.isTransferCategory(recreatedOut))
+        assertTrue(TransferCategoryResolver.isTransferCategory(recreatedIn))
+        assertTrue(TransferCategoryResolver.isTransferCategory(outSeed.toDomain()))
+        assertTrue(TransferCategoryResolver.isTransferCategory(inSeed.toDomain()))
+
+        val customTx = com.valry.app.domain.model.Transaction(
+            id = 99L,
+            amount = 500_000L,
+            type = TransactionType.EXPENSE,
+            category = customIconReuse.toDomain(),
+            note = "Uang bulanan ortu",
+            epochDay = 20_400L,
+            createdAtMillis = 1_000L,
+        )
+        val transferTx = customTx.copy(id = 100L, category = outSeed.toDomain())
+
+        org.junit.Assert.assertFalse(TransferCategoryResolver.isTransferCategory(customIconReuse))
+        org.junit.Assert.assertFalse(TransferCategoryResolver.isTransferCategory(normalFood))
+        org.junit.Assert.assertFalse(TransferCategoryResolver.isInternalTransfer(customTx))
+        assertTrue(TransferCategoryResolver.isInternalTransfer(transferTx))
+    }
+
+    @Test
+    fun resolveAdminFeeCategoryIdPrefersLainnyaAndNeverReturnsTransferCategory() {
+        assertEquals(
+            8L,
+            TransferCategoryResolver.resolveAdminFeeCategoryId(DefaultCategories.initialSeeds),
+        )
+
+        val archivedLainnya = DefaultCategories.initialSeeds.map {
+            if (it.id == 8L) it.copy(isArchived = true) else it
+        }
+        val fallbackId = TransferCategoryResolver.resolveAdminFeeCategoryId(archivedLainnya)
+        assertNotNull(fallbackId)
+        assertTrue(fallbackId != DefaultCategories.TRANSFER_OUT_ID)
+
+        val onlyTransferExpense = listOf(
+            DefaultCategories.transferOutSeed,
+            DefaultCategories.transferInSeed,
+        )
+        assertNull(TransferCategoryResolver.resolveAdminFeeCategoryId(onlyTransferExpense))
+    }
 }

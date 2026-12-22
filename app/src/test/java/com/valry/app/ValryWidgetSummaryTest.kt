@@ -1,6 +1,8 @@
 package com.valry.app
 
 import com.valry.app.core.i18n.ValryLanguage
+import com.valry.app.data.local.DefaultCategories
+import com.valry.app.data.local.entity.CategoryEntity
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.data.local.entity.WalletEntity
 import com.valry.app.domain.model.TransactionType
@@ -41,5 +43,49 @@ class ValryWidgetSummaryTest {
         assertEquals(50_000L, snapshot.todayExpense)
         assertTrue(snapshot.hideBalance)
         assertEquals(ValryLanguage.ENGLISH, snapshot.language)
+    }
+
+    @Test
+    fun computeWidgetSnapshotExcludesInternalTransfersFromTodayTotalsWhileKeepingBalanceExact() {
+        val today = 20_400L
+        val recreatedTransferOutId = 2001L
+        val wallets = listOf(
+            WalletEntity(1L, "BCA", "bank", "bca", 1_000_000L, isArchived = false, sortOrder = 1),
+            WalletEntity(2L, "GoPay", "ewallet", "gopay", 100_000L, isArchived = false, sortOrder = 2),
+        )
+        val categories = DefaultCategories.initialSeeds + CategoryEntity(
+            id = recreatedTransferOutId,
+            name = "Transfer Keluar",
+            type = TransactionType.EXPENSE,
+            iconKey = "other",
+            colorKey = "indigo",
+            isDefault = false,
+            sortOrder = 50,
+        )
+        val transactions = listOf(
+            // Seeded transfer pair + separate admin fee expense
+            TransactionEntity(1L, 200_000L, TransactionType.EXPENSE, DefaultCategories.TRANSFER_OUT_ID, 1L, "Transfer ke GoPay", today, 1_000L),
+            TransactionEntity(2L, 200_000L, TransactionType.INCOME, DefaultCategories.TRANSFER_IN_ID, 2L, "Transfer dari BCA", today, 1_001L),
+            TransactionEntity(3L, 1_000L, TransactionType.EXPENSE, 8L, 1L, "Biaya admin transfer ke GoPay", today, 1_002L),
+            // Recreated transfer out category
+            TransactionEntity(4L, 50_000L, TransactionType.EXPENSE, recreatedTransferOutId, 1L, "Transfer ke Tunai", today, 1_003L),
+            // Real income and expense
+            TransactionEntity(5L, 300_000L, TransactionType.INCOME, 9L, 1L, "Freelance", today, 1_004L),
+            TransactionEntity(6L, 25_000L, TransactionType.EXPENSE, 1L, 2L, "Makan siang", today, 1_005L),
+        )
+
+        val snapshot = computeWidgetSnapshot(
+            wallets = wallets,
+            transactions = transactions,
+            todayEpochDay = today,
+            hideBalance = false,
+            language = ValryLanguage.INDONESIAN,
+            categories = categories,
+        )
+
+        // Initial = 1_100_000; active net = (-200k + 200k - 1k - 50k + 300k - 25k) = +224_000
+        assertEquals(1_324_000L, snapshot.totalBalance)
+        assertEquals(300_000L, snapshot.todayIncome)
+        assertEquals(26_000L, snapshot.todayExpense)
     }
 }

@@ -8,6 +8,7 @@ import com.valry.app.domain.model.DailySpendPoint
 import com.valry.app.domain.model.SpendingAnalytics
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
+import com.valry.app.domain.wallet.TransferCategoryResolver
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -28,7 +29,9 @@ object SpendingAnalyticsCalculator {
         val safeStart = minOf(startEpochDay, endEpochDay)
         val safeEnd = maxOf(startEpochDay, endEpochDay)
 
-        val scopedTransactions = transactions.filter { it.epochDay in safeStart..safeEnd }
+        val scopedTransactions = transactions.filter { tx ->
+            tx.epochDay in safeStart..safeEnd && !TransferCategoryResolver.isInternalTransfer(tx)
+        }
 
         val expenseTransactions = scopedTransactions.filter { it.type == TransactionType.EXPENSE }
         val incomeTransactions = scopedTransactions.filter { it.type == TransactionType.INCOME }

@@ -16,6 +16,7 @@ import com.valry.app.domain.model.SavingGoal
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.wallet.BalanceRejectionReason
+import com.valry.app.domain.wallet.TransferCategoryResolver
 import com.valry.app.domain.wallet.WalletBalanceCheck
 import com.valry.app.domain.wallet.WalletBalanceValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -105,7 +106,9 @@ class PlanningViewModel @Inject constructor(
             budgetOverview = overview,
             bills = bills,
             savingGoals = goals,
-            expenseCategories = categories.filter { it.type == TransactionType.EXPENSE },
+            expenseCategories = categories.filter {
+                it.type == TransactionType.EXPENSE && !TransferCategoryResolver.isTransferCategory(it)
+            },
             wallets = wallets,
             isLoading = false,
         )
