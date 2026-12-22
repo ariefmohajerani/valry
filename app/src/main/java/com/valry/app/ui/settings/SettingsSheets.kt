@@ -1350,6 +1350,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.11",
+        title = "Biaya Admin Transfer Otomatis, Fleksibel, dan Tersimpan per Pasangan Dompet",
+        notes = listOf(
+            "Menambahkan field Biaya Admin di Transfer Antar Dompet dengan chip cepat (Gratis, Rp 500, Rp 1.000, Rp 2.500, Rp 6.500), input manual bebas, serta deteksi tarif otomatis antar bank dan e-wallet Indonesia.",
+            "Mendukung dua mode biaya admin (Di luar nominal atau Potong nominal) yang otomatis menyesuaikan kebiasaan aplikasi (misalnya potong nominal untuk top-up ShopeePay) dan bisa diubah dalam 1 ketukan lengkap dengan ringkasan saldo keluar/masuk secara langsung.",
+            "Mengingat tarif dan mode biaya admin terakhir untuk setiap pasangan dompet jika diedit manual, serta otomatis terisi saat menggabungkan pasangan transfer dari notifikasi.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.10",
         title = "Perbaikan Deteksi myBCA & ShopeePay, Gabung Top-Up dengan Biaya Admin, dan Ikon Aplikasi Ekspresif",
         notes = listOf(

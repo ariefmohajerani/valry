@@ -2,6 +2,14 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.11] - 2026-12-22
+
+### Added
+- **Transfer Admin Fee with Auto-Detection & Per-Pair Memory (`TransferAdminFeeResolver`, `TransferFeePreferences`, `WalletTransferSheet`, `WalletViewModel`, `ValryRootScreen`, `CurrencyFormatter`)**: Added an editable **Biaya Admin** section to **Transfer Antar Dompet** with grouped Rupiah input, quick preset chips (`Gratis`, `Rp 500`, `Rp 1.000`, `Rp 2.500`, `Rp 6.500`), automatic Indonesian bank/e-wallet tariff and mode detection (defaulting to `Potong nominal` for bank-to-ShopeePay top-ups and `Di luar nominal` for standard bank/e-wallet transfers), 1-tap `ExpressiveSegmentedControl` mode switcher, real-time outflow/inflow summary, sender balance validation including fees, local per-wallet-pair memory (`valry_transfer_fee_prefs`), and automatic pre-fill from detected notification transfer pairs.
+
+### Tested
+- **`TransferAdminFeeResolverTest`**: Added 5 unit tests covering provider detection (`colorKey`, `name`, `iconKey`), built-in Indonesian tariff and mode suggestions, remembered pair overrides, breakdown math and invalid fee bounds, and transfer note formatting (129 tests passing per flavor).
+
 ## [v1.9.10] - 2026-12-21
 
 ### Added
