@@ -96,6 +96,14 @@ object SmartCategoryClassifier {
             "bonus", "thr", "cashback", "hadiah", "reward", "refund",
             "pengembalian", "angpao", "gift", "prize", "kompensasi",
         ),
+        "transfer_out" to listOf(
+            "transfer keluar", "transfer ke", "kirim uang", "kirim dana",
+            "top up", "topup", "isi saldo", "tarik tunai", "pindah saldo",
+        ),
+        "transfer_in" to listOf(
+            "transfer masuk", "transfer dari", "top up", "topup", "isi saldo",
+            "dana masuk", "uang masuk", "saldo masuk", "pindah saldo",
+        ),
     )
 
     private val HINT_KEY_TO_ICON: Map<String, String> = mapOf(
@@ -110,6 +118,8 @@ object SmartCategoryClassifier {
         "proyek" to "work",
         "investasi" to "trending",
         "bonus" to "gift",
+        "transfer keluar" to "transfer_out",
+        "transfer masuk" to "transfer_in",
     )
 
     fun tokenize(text: String): List<String> {

@@ -136,6 +136,8 @@ private val defaultCategoryEnglishMap = mapOf(
     "Proyek & Freelance" to "Freelance & Projects",
     "Investasi" to "Investments",
     "Bonus & Hadiah" to "Bonus & Gifts",
+    "Transfer Keluar" to "Transfer Out",
+    "Transfer Masuk" to "Transfer In",
 )
 
 private val defaultWalletEnglishMap = mapOf(
@@ -174,6 +176,9 @@ private val iconEnglishMap = mapOf(
     "card" to "Card",
     "ewallet" to "E-Wallet",
     "flag" to "Goal",
+    "transfer_out" to "Transfer Out",
+    "transfer_in" to "Transfer In",
+    "transfer" to "Transfer",
 )
 
 fun CategoryIconOption.localizedLabel(lang: ValryLanguage): String =
