@@ -347,4 +347,131 @@ class SpendingAnalyticsCalculatorTest {
         assertEquals(0L, emptyBaseline.dailySafeLimit)
         assertEquals(com.valry.app.ui.home.SpendingBrakeLevel.SAFE, emptyBaseline.level)
     }
+
+    @Test
+    fun calculate_excludesInternalTransfersWhileKeepingAdminFeeAndCustomIconReuse() {
+        val zone = java.time.ZoneId.of("Asia/Jakarta")
+        val day1 = LocalDate.of(2026, 12, 20)
+        val day2 = LocalDate.of(2026, 12, 21)
+        val day1Epoch = day1.toEpochDay()
+        val day2Epoch = day2.toEpochDay()
+
+        fun millisAt(date: LocalDate, hour: Int): Long =
+            date.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+
+        val catTransferOut = Category(
+            id = com.valry.app.data.local.DefaultCategories.TRANSFER_OUT_ID,
+            name = "Transfer Keluar",
+            type = TransactionType.EXPENSE,
+            iconKey = "transfer_out",
+            colorKey = "indigo",
+        )
+        val catTransferIn = Category(
+            id = com.valry.app.data.local.DefaultCategories.TRANSFER_IN_ID,
+            name = "Transfer Masuk",
+            type = TransactionType.INCOME,
+            iconKey = "transfer_in",
+            colorKey = "teal",
+        )
+        val catOther = Category(
+            id = 8L,
+            name = "Lainnya",
+            type = TransactionType.EXPENSE,
+            iconKey = "other",
+            colorKey = "slate",
+        )
+        val catCustomIconReuse = Category(
+            id = 2005L,
+            name = "Kirim Ortu",
+            type = TransactionType.EXPENSE,
+            iconKey = "transfer_out",
+            colorKey = "rose",
+        )
+
+        val txs = listOf(
+            // Large internal transfer on day1 (must be excluded from analytics)
+            Transaction(
+                id = 101L,
+                amount = 500_000L,
+                type = TransactionType.EXPENSE,
+                category = catTransferOut,
+                note = "Transfer ke GoPay",
+                epochDay = day1Epoch,
+                createdAtMillis = millisAt(day1, 10),
+            ),
+            Transaction(
+                id = 102L,
+                amount = 500_000L,
+                type = TransactionType.INCOME,
+                category = catTransferIn,
+                note = "Transfer dari BCA",
+                epochDay = day1Epoch,
+                createdAtMillis = millisAt(day1, 10),
+            ),
+            // Separate admin fee on day1 (must stay included)
+            Transaction(
+                id = 103L,
+                amount = 1_000L,
+                type = TransactionType.EXPENSE,
+                category = catOther,
+                note = "Biaya admin transfer ke GoPay",
+                epochDay = day1Epoch,
+                createdAtMillis = millisAt(day1, 10),
+            ),
+            // Custom expense reusing transfer_out icon on day2 (must stay included)
+            Transaction(
+                id = 104L,
+                amount = 200_000L,
+                type = TransactionType.EXPENSE,
+                category = catCustomIconReuse,
+                note = "Uang bulanan ortu",
+                epochDay = day2Epoch,
+                createdAtMillis = millisAt(day2, 14),
+            ),
+            // Real income on day2
+            Transaction(
+                id = 105L,
+                amount = 1_000_000L,
+                type = TransactionType.INCOME,
+                category = catSalary,
+                note = "Bonus",
+                epochDay = day2Epoch,
+                createdAtMillis = millisAt(day2, 9),
+            ),
+        )
+
+        val rangeResult = SpendingAnalyticsCalculator.calculate(
+            transactions = txs,
+            period = AnalyticsPeriod.SEVEN_DAYS,
+            focusType = TransactionType.EXPENSE,
+            startEpochDay = day1Epoch,
+            endEpochDay = day2Epoch,
+            todayEpochDay = day2Epoch,
+            zoneId = zone,
+        )
+        assertEquals(201_000L, rangeResult.totalExpense)
+        assertEquals(1_000_000L, rangeResult.totalIncome)
+        assertEquals(799_000L, rangeResult.netBalance)
+        assertEquals(1_000L, rangeResult.dailySeries[0].expenseAmount)
+        assertEquals(0L, rangeResult.dailySeries[0].incomeAmount)
+        assertEquals(200_000L, rangeResult.dailySeries[1].expenseAmount)
+        assertEquals(day2Epoch, rangeResult.peakDay?.epochDay)
+        assertEquals(listOf(2005L, 8L), rangeResult.categorySlices.map { it.category.id })
+
+        val todayResult = SpendingAnalyticsCalculator.calculate(
+            transactions = txs,
+            period = AnalyticsPeriod.TODAY,
+            focusType = TransactionType.EXPENSE,
+            startEpochDay = day1Epoch,
+            endEpochDay = day1Epoch,
+            todayEpochDay = day1Epoch,
+            zoneId = zone,
+        )
+        assertEquals(1_000L, todayResult.totalExpense)
+        assertEquals(0L, todayResult.totalIncome)
+        assertEquals(1_000L, todayResult.dailySeries[2].expenseAmount)
+        assertEquals(0L, todayResult.dailySeries[2].incomeAmount)
+        assertEquals("08:00", todayResult.peakDay?.shortLabel)
+        assertEquals(listOf(8L), todayResult.categorySlices.map { it.category.id })
+    }
 }

@@ -19,6 +19,7 @@ import com.valry.app.domain.model.CategoryBudget
 import com.valry.app.domain.model.PlannedBill
 import com.valry.app.domain.model.SavingGoal
 import com.valry.app.domain.model.TransactionType
+import com.valry.app.domain.wallet.TransferCategoryResolver
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -47,7 +48,10 @@ class PlanningRepository @Inject constructor(
             transactionDao.observeTransactionsInRange(bounds.start, bounds.endInclusive),
         ) { budgetEntities, categories, monthTxs ->
             val categoryMap = categories.associateBy { it.id }
-            val expenses = monthTxs.filter { it.transaction.type == TransactionType.EXPENSE }
+            val expenses = monthTxs.filter { tx ->
+                tx.transaction.type == TransactionType.EXPENSE &&
+                    !TransferCategoryResolver.isInternalTransfer(tx)
+            }
             val totalSpent = expenses.sumOf { it.transaction.amount }
             val spentByCategory = expenses
                 .groupBy { it.transaction.categoryId }

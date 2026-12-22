@@ -26,6 +26,7 @@ import com.valry.app.domain.model.SavingGoal
 import com.valry.app.domain.model.SpendingAnalytics
 import com.valry.app.domain.model.Transaction
 import com.valry.app.domain.model.TransactionType
+import com.valry.app.domain.wallet.TransferCategoryResolver
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -365,18 +366,23 @@ class HomeViewModel @Inject constructor(
         val today = LocalDate.now()
         val todayEpochDay = today.toEpochDay()
         val currentMonth = YearMonth.now()
-        val expenseTransactions = transactions.filter { it.type == TransactionType.EXPENSE }
+        val cashflowTransactions = transactions.filterNot(TransferCategoryResolver::isInternalTransfer)
+        val expenseTransactions = cashflowTransactions.filter { it.type == TransactionType.EXPENSE }
         val totalExpense = expenseTransactions.sumOf { it.amount }
-        val totalIncome = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
+        val totalIncome = cashflowTransactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
         val netBalance = totalIncome - totalExpense
 
-        val spentToday = contextBundle.rollingSevenDayTxs
+        val rollingCashflowTxs = contextBundle.rollingSevenDayTxs
+            .filterNot(TransferCategoryResolver::isInternalTransfer)
+        val previousCashflowTxs = contextBundle.previousSevenDayTxs
+            .filterNot(TransferCategoryResolver::isInternalTransfer)
+        val spentToday = rollingCashflowTxs
             .filter { it.epochDay == todayEpochDay && it.type == TransactionType.EXPENSE }
             .sumOf { it.amount }
-        val rollingSevenDayExpense = contextBundle.rollingSevenDayTxs
+        val rollingSevenDayExpense = rollingCashflowTxs
             .filter { it.type == TransactionType.EXPENSE }
             .sumOf { it.amount }
-        val previousSevenDayExpense = contextBundle.previousSevenDayTxs
+        val previousSevenDayExpense = previousCashflowTxs
             .filter { it.type == TransactionType.EXPENSE }
             .sumOf { it.amount }
         val remainingDaysInMonth = (currentMonth.lengthOfMonth() - today.dayOfMonth + 1).coerceAtLeast(1)
