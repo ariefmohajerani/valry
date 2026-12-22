@@ -1350,6 +1350,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.13",
+        title = "Onboarding Interaktif 4 Langkah untuk Mode Tamu Baru",
+        notes = listOf(
+            "Menghadirkan layar pengenalan interaktif 4 langkah (nama panggilan & bahasa, live preview Tema + Liquid Glass Dock, saldo awal dompet & privasi, serta target anggaran bulanan) saat pertama kali masuk Mode Tamu setelah instalasi baru.",
+            "Menampilkan informasi penyimpanan lokal yang sesuai untuk Mode Tamu, meneruskan nama panggilan dari sheet intro secara otomatis, dan melanjutkan langkah jika aplikasi sempat tertutup di tengah proses.",
+            "Pengguna Mode Tamu lama tetap langsung masuk ke Beranda tanpa terganggu, dan pengguna tamu yang sudah selesai onboarding tidak akan diminta mengulang lagi saat nanti menghubungkan akun Google.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.12",
         title = "Kategori & Ikon Transfer Khusus serta Arus Kas Bersih dari Transfer Internal",
         notes = listOf(

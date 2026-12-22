@@ -2,6 +2,14 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.13] - 2026-12-22
+
+### Added
+- **First-Time Guest Mode Onboarding (`AuthRepository`, `MainActivity`, `ValryOnboardingScreen`)**: Enabled the 4-step interactive onboarding flow (nickname and language setup, live Theme/Accent/Liquid Glass Dock Haze `2.2.0` preview, optional opening wallet balances and auto-hide privacy toggle, and optional monthly budget target) once for fresh-install Guest Mode sessions using separate `guest_onboarding_done` and `guest_onboarding_pending` flags. Existing upgraded Guest users are unaffected, local Guest onboarding never triggers cloud profile sync, and linking a Google account later skips duplicate onboarding automatically.
+
+### Tested
+- **`GuestModeMigrationTest`**: Extended with first-time guest onboarding and duplicate-upgrade prevention assertions (140 unit tests passing per flavor).
+
 ## [v1.9.12] - 2026-12-22
 
 ### Added
