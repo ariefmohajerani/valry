@@ -87,6 +87,7 @@ import com.valry.app.core.i18n.localizedActionLabel
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.reminder.DailyReminderScheduler
+import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.data.remote.GuestDataMigrationChoice
 import com.valry.app.data.repository.AuthMode
@@ -219,6 +220,8 @@ private data class WalletTransferRequest(
     val initialFromWallet: Wallet?,
     val initialToWalletId: Long? = null,
     val initialAmount: Long = 0L,
+    val initialAdminFee: Long? = null,
+    val initialFeeMode: com.valry.app.domain.wallet.TransferFeeMode? = null,
     val initialNote: String = "",
     val linkedDraftPairIds: Pair<Long, Long>? = null,
 )
@@ -625,6 +628,12 @@ fun ValryRootScreen(
                             initialFromWallet = fromWallet,
                             initialToWalletId = pair.toWalletId,
                             initialAmount = pair.amount,
+                            initialAdminFee = pair.adminFee,
+                            initialFeeMode = if (pair.adminFee > 0L) {
+                                com.valry.app.domain.wallet.TransferFeeMode.DEDUCT_FROM_INFLOW
+                            } else {
+                                null
+                            },
                             initialNote = "${pair.outflowDraft.sourceAppName} -> ${pair.inflowDraft.sourceAppName}",
                             linkedDraftPairIds = pair.outflowDraft.id to pair.inflowDraft.id,
                         )
@@ -1440,25 +1449,41 @@ fun ValryRootScreen(
                     wallets = activeWallets,
                     initialFromWallet = req.initialFromWallet,
                     walletSummaries = walletState.walletSummaries,
+                    savedTransferFees = walletState.savedTransferFees,
                     initialToWalletId = req.initialToWalletId,
                     initialAmount = req.initialAmount,
+                    initialAdminFee = req.initialAdminFee,
+                    initialFeeMode = req.initialFeeMode,
                     initialNote = req.initialNote,
-                    onConfirmTransfer = { fromWallet, toWallet, amount, note, epochDay ->
+                    onConfirmTransfer = { fromWallet, toWallet, amount, adminFee, feeMode, rememberFeePreference, note, epochDay ->
                         walletViewModel.transferBetweenWallets(
                             fromWallet = fromWallet,
                             toWallet = toWallet,
                             amount = amount,
                             note = note,
                             epochDay = epochDay,
+                            adminFee = adminFee,
+                            feeMode = feeMode,
+                            rememberFeePreference = rememberFeePreference,
                             onSuccess = {
                                 req.linkedDraftPairIds?.let { (outId, inId) ->
                                     notificationCaptureViewModel.markTransferPairMerged(outId, inId)
                                 }
                                 walletTransferRequest = null
+                                val feeSuffixId = if (adminFee > 0L) {
+                                    " (admin ${CurrencyFormatter.formatRupiah(adminFee)})"
+                                } else {
+                                    ""
+                                }
+                                val feeSuffixEn = if (adminFee > 0L) {
+                                    " (${CurrencyFormatter.formatRupiah(adminFee)} fee)"
+                                } else {
+                                    ""
+                                }
                                 showInfoSnackbar(
                                     lang.pick(
-                                        "Transfer dari ${fromWallet.name} ke ${toWallet.name} dicatat",
-                                        "Transfer from ${fromWallet.name} to ${toWallet.name} recorded",
+                                        "Transfer dari ${fromWallet.name} ke ${toWallet.name}$feeSuffixId dicatat",
+                                        "Transfer from ${fromWallet.name} to ${toWallet.name}$feeSuffixEn recorded",
                                     ),
                                 )
                             },

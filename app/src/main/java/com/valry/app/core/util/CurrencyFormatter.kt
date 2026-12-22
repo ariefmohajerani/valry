@@ -16,6 +16,8 @@ object CurrencyFormatter {
         return nf.format(value)
     }
 
+    fun formatGroupedNumber(amount: Long): String = groupedInteger(abs(amount))
+
     fun formatRupiah(
         amount: Long,
         type: TransactionType? = null,

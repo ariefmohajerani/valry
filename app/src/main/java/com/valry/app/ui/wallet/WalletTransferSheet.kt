@@ -1,27 +1,38 @@
 package com.valry.app.ui.wallet
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,49 +44,128 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import com.valry.app.core.designsystem.component.FluidCurrencyDisplay
+import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
+import com.valry.app.core.designsystem.component.InsufficientBalanceBanner
+import com.valry.app.core.designsystem.component.NativeAmountInputCard
+import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
-import com.valry.app.core.util.KeypadInputReducer
+import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
-import com.valry.app.ui.transaction.components.TactileAmountKeypad
+import com.valry.app.domain.model.WalletSummary
+import com.valry.app.domain.wallet.SavedTransferFeePreference
+import com.valry.app.domain.wallet.TransferAdminFeeResolver
+import com.valry.app.domain.wallet.TransferFeeMode
+import com.valry.app.domain.wallet.WalletBalanceCheck
+import com.valry.app.domain.wallet.WalletBalanceValidator
 import java.time.LocalDate
 
 @Composable
 fun WalletTransferSheet(
     wallets: List<Wallet>,
     initialFromWallet: Wallet?,
-    walletSummaries: List<com.valry.app.domain.model.WalletSummary> = emptyList(),
+    walletSummaries: List<WalletSummary> = emptyList(),
+    savedTransferFees: Map<String, SavedTransferFeePreference> = emptyMap(),
     initialToWalletId: Long? = null,
     initialAmount: Long = 0L,
+    initialAdminFee: Long? = null,
+    initialFeeMode: TransferFeeMode? = null,
     initialNote: String = "",
-    onConfirmTransfer: (fromWallet: Wallet, toWallet: Wallet, amount: Long, note: String, epochDay: Long) -> Unit,
+    onConfirmTransfer: (
+        fromWallet: Wallet,
+        toWallet: Wallet,
+        amount: Long,
+        adminFee: Long,
+        feeMode: TransferFeeMode,
+        rememberFeePreference: Boolean,
+        note: String,
+        epochDay: Long,
+    ) -> Unit,
 ) {
     if (wallets.size < 2) return
+    val lang = ValryThemeTokens.language
+    val valryColors = ValryThemeTokens.colors
+    val numericType = ValryThemeTokens.numeric
+
     val defaultFrom = initialFromWallet?.id ?: wallets.first().id
     val defaultTo = initialToWalletId
         ?.takeIf { candidate -> candidate != defaultFrom && wallets.any { it.id == candidate } }
         ?: wallets.first { it.id != defaultFrom }.id
+
+    val initialFrom = wallets.firstOrNull { it.id == defaultFrom } ?: wallets.first()
+    val initialTo = wallets.firstOrNull { it.id == defaultTo } ?: wallets.first { it.id != initialFrom.id }
+    val initialSuggestion = remember(initialFrom, initialTo, savedTransferFees) {
+        TransferAdminFeeResolver.suggest(initialFrom, initialTo, savedTransferFees)
+    }
+
     var fromId by remember(wallets, defaultFrom) { mutableLongStateOf(defaultFrom) }
     var toId by remember(wallets, defaultFrom, defaultTo) { mutableLongStateOf(defaultTo) }
     var amount by remember(initialAmount) { mutableLongStateOf(initialAmount.coerceAtLeast(0L)) }
+    var adminFee by remember(wallets, defaultFrom, defaultTo, initialAdminFee) {
+        mutableLongStateOf((initialAdminFee ?: initialSuggestion.fee).coerceAtLeast(0L))
+    }
+    var feeMode by remember(wallets, defaultFrom, defaultTo, initialFeeMode) {
+        mutableStateOf(initialFeeMode ?: initialSuggestion.mode)
+    }
+    var userEditedFeeOrMode by remember(wallets, defaultFrom, defaultTo, initialAdminFee, initialFeeMode) {
+        mutableStateOf(false)
+    }
     var note by remember(initialNote) { mutableStateOf(initialNote) }
 
     val fromWallet = wallets.firstOrNull { it.id == fromId } ?: wallets.first()
     val toWallet = wallets.firstOrNull { it.id == toId } ?: wallets.first { it.id != fromWallet.id }
+    val currentSuggestion = remember(fromWallet, toWallet, savedTransferFees) {
+        TransferAdminFeeResolver.suggest(fromWallet, toWallet, savedTransferFees)
+    }
+
+    LaunchedEffect(savedTransferFees) {
+        if (!userEditedFeeOrMode && initialAdminFee == null) {
+            val suggestion = TransferAdminFeeResolver.suggest(fromWallet, toWallet, savedTransferFees)
+            adminFee = suggestion.fee
+            if (initialFeeMode == null) {
+                feeMode = suggestion.mode
+            }
+        }
+    }
+
+    fun applySuggestionForPair(nextFromId: Long, nextToId: Long) {
+        val nextFrom = wallets.firstOrNull { it.id == nextFromId } ?: return
+        val nextTo = wallets.firstOrNull { it.id == nextToId } ?: return
+        val suggestion = TransferAdminFeeResolver.suggest(nextFrom, nextTo, savedTransferFees)
+        adminFee = suggestion.fee
+        feeMode = suggestion.mode
+        userEditedFeeOrMode = false
+    }
+
     val fromSummary = walletSummaries.firstOrNull { it.wallet.id == fromWallet.id }
-    val balanceCheck = com.valry.app.domain.wallet.WalletBalanceValidator.validateTransfer(
+    val breakdown = TransferAdminFeeResolver.calculateBreakdown(amount, adminFee, feeMode)
+    val balanceCheck = WalletBalanceValidator.validateTransfer(
         fromWalletSummary = fromSummary,
         toWalletId = toWallet.id,
-        amount = amount,
+        amount = breakdown.outflowAmount,
     )
+    val isFeeTooLarge = amount > 0L && adminFee > 0L && !breakdown.isValid
     val canConfirm = fromWallet.id != toWallet.id &&
-        amount > 0L &&
-        balanceCheck is com.valry.app.domain.wallet.WalletBalanceCheck.Valid
+        breakdown.isValid &&
+        balanceCheck is WalletBalanceCheck.Valid
+
+    val formattedFeeText = if (adminFee > 0L) CurrencyFormatter.formatGroupedNumber(adminFee) else ""
+    val feeFieldValue = TextFieldValue(
+        text = formattedFeeText,
+        selection = TextRange(formattedFeeText.length),
+    )
+
+    val addedModeLabel = tr("Di luar nominal", "Added to sender")
+    val deductedModeLabel = tr("Potong nominal", "Deducted")
 
     Column(
         modifier = Modifier
@@ -122,10 +212,15 @@ fun WalletTransferSheet(
                         wallet = wallet,
                         selected = wallet.id == fromWallet.id,
                         onClick = {
-                            fromId = wallet.id
-                            if (toId == wallet.id) {
-                                toId = wallets.first { it.id != wallet.id }.id
+                            val nextFromId = wallet.id
+                            val nextToId = if (toId == nextFromId) {
+                                wallets.first { it.id != nextFromId }.id
+                            } else {
+                                toId
                             }
+                            fromId = nextFromId
+                            toId = nextToId
+                            applySuggestionForPair(nextFromId, nextToId)
                         },
                     )
                 }
@@ -146,18 +241,21 @@ fun WalletTransferSheet(
                     TransferWalletChip(
                         wallet = wallet,
                         selected = wallet.id == toWallet.id,
-                        onClick = { toId = wallet.id },
+                        onClick = {
+                            toId = wallet.id
+                            applySuggestionForPair(fromId, wallet.id)
+                        },
                     )
                 }
             }
         }
 
-        com.valry.app.core.designsystem.component.NativeAmountInputCard(
+        NativeAmountInputCard(
             amount = amount,
             onAmountChange = { amount = it },
             label = tr("Nominal Transfer", "Transfer Amount"),
             amountColor = when {
-                balanceCheck is com.valry.app.domain.wallet.WalletBalanceCheck.InsufficientBalance ->
+                balanceCheck is WalletBalanceCheck.InsufficientBalance ->
                     MaterialTheme.colorScheme.error
                 amount > 0L -> MaterialTheme.colorScheme.onSurface
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -165,6 +263,280 @@ fun WalletTransferSheet(
             autoFocusOnAppear = false,
             showQuickIncrements = true,
         )
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = tr("Biaya Admin", "Admin Fee"),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+
+                    val badgeText = when {
+                        userEditedFeeOrMode -> tr("Diedit", "Edited")
+                        currentSuggestion.isRemembered -> tr("Diingat", "Remembered")
+                        currentSuggestion.isAutoDetected -> tr("Otomatis", "Auto")
+                        else -> null
+                    }
+                    if (badgeText != null) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (userEditedFeeOrMode) {
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            },
+                        ) {
+                            Text(
+                                text = badgeText,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (userEditedFeeOrMode) {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = feeFieldValue,
+                    onValueChange = { next ->
+                        adminFee = CurrencyFormatter.parseDigitsToAmount(next.text)
+                            .coerceAtMost(TransferAdminFeeResolver.MAX_ADMIN_FEE)
+                        userEditedFeeOrMode = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    prefix = {
+                        Text(
+                            text = "Rp ",
+                            style = numericType.labelMetric,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            text = tr("0 (Gratis)", "0 (Free)"),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    trailingIcon = if (adminFee > 0L) {
+                        {
+                            IconButton(
+                                onClick = {
+                                    adminFee = 0L
+                                    userEditedFeeOrMode = true
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = tr("Atur gratis", "Set free"),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    textStyle = MaterialTheme.typography.titleMedium.copy(
+                        fontFeatureSettings = "tnum",
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                )
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(horizontal = 2.dp),
+                ) {
+                    items(TransferAdminFeeResolver.QUICK_FEE_PRESETS, key = { it }) { preset ->
+                        val isSelected = adminFee == preset
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .tactilePress(withHaptic = true) {
+                                    adminFee = preset
+                                    userEditedFeeOrMode = true
+                                }
+                                .semantics {
+                                    role = Role.RadioButton
+                                    selected = isSelected
+                                },
+                            shape = RoundedCornerShape(if (isSelected) 20.dp else 14.dp),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = if (preset == 0L) {
+                                        tr("Gratis", "Free")
+                                    } else {
+                                        CurrencyFormatter.formatRupiah(preset)
+                                    },
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = adminFee > 0L,
+                    enter = expandVertically(MotionSpecs.gentleSpring()) + fadeIn(MotionSpecs.gentleSpring()),
+                    exit = shrinkVertically(MotionSpecs.gentleSpring()) + fadeOut(MotionSpecs.gentleSpring()),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ExpressiveSegmentedControl(
+                            items = listOf(TransferFeeMode.ADD_TO_OUTFLOW, TransferFeeMode.DEDUCT_FROM_INFLOW),
+                            selectedItem = feeMode,
+                            onItemSelected = { mode ->
+                                feeMode = mode
+                                userEditedFeeOrMode = true
+                            },
+                            label = { mode ->
+                                when (mode) {
+                                    TransferFeeMode.ADD_TO_OUTFLOW -> addedModeLabel
+                                    TransferFeeMode.DEDUCT_FROM_INFLOW -> deductedModeLabel
+                                }
+                            },
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        when {
+                            isFeeTooLarge -> {
+                                Text(
+                                    text = tr(
+                                        "Biaya admin harus lebih kecil dari nominal transfer.",
+                                        "Admin fee must be smaller than the transfer amount.",
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                            amount > 0L -> {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = tr(
+                                                    "Keluar dari ${fromWallet.localizedName(lang)}",
+                                                    "From ${fromWallet.localizedName(lang)}",
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Text(
+                                                text = CurrencyFormatter.formatRupiah(
+                                                    amount = breakdown.outflowAmount,
+                                                    type = TransactionType.EXPENSE,
+                                                ),
+                                                style = numericType.labelMetric,
+                                                color = valryColors.negative,
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = tr(
+                                                    "Masuk ke ${toWallet.localizedName(lang)}",
+                                                    "To ${toWallet.localizedName(lang)}",
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Text(
+                                                text = CurrencyFormatter.formatRupiah(
+                                                    amount = breakdown.inflowAmount,
+                                                    type = TransactionType.INCOME,
+                                                    includePlusForIncome = true,
+                                                ),
+                                                style = numericType.labelMetric,
+                                                color = valryColors.positive,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            else -> {
+                                Text(
+                                    text = if (feeMode == TransferFeeMode.ADD_TO_OUTFLOW) {
+                                        tr(
+                                            "Biaya admin ditambahkan ke potongan dompet asal.",
+                                            "Admin fee is added to the sender wallet debit.",
+                                        )
+                                    } else {
+                                        tr(
+                                            "Biaya admin dipotong langsung dari nominal yang masuk.",
+                                            "Admin fee is deducted from the received amount.",
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         OutlinedTextField(
             value = note,
@@ -180,14 +552,23 @@ fun WalletTransferSheet(
             ),
         )
 
-        com.valry.app.core.designsystem.component.InsufficientBalanceBanner(
+        InsufficientBalanceBanner(
             check = balanceCheck,
         )
 
         Button(
             onClick = {
                 if (canConfirm) {
-                    onConfirmTransfer(fromWallet, toWallet, amount, note, LocalDate.now().toEpochDay())
+                    onConfirmTransfer(
+                        fromWallet,
+                        toWallet,
+                        amount,
+                        breakdown.adminFee,
+                        feeMode,
+                        userEditedFeeOrMode,
+                        note,
+                        LocalDate.now().toEpochDay(),
+                    )
                 }
             },
             enabled = canConfirm,
