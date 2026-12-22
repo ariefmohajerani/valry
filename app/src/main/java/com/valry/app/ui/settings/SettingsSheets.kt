@@ -1350,6 +1350,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.12",
+        title = "Kategori & Ikon Transfer Khusus serta Arus Kas Bersih dari Transfer Internal",
+        notes = listOf(
+            "Menambahkan kategori bawaan Transfer Keluar dan Transfer Masuk beserta 3 ikon transfer baru (transfer_out, transfer_in, transfer) yang juga bisa dipakai untuk kategori custom, lengkap dengan migrasi otomatis 1x untuk riwayat transfer lama.",
+            "Mengecualikan transfer antar dompet dari total Pengeluaran/Pemasukan Beranda, Grafik Analitik, Rem Harian, Smart Insights/AI, Budget bulanan, dan ringkasan Hari Ini di Widget agar laporan arus kas lebih akurat, sementara saldo tiap dompet tetap terhitung tepat.",
+            "Memisahkan biaya admin transfer sebagai transaksi pengeluaran tersendiri serta menyempurnakan deteksi top-up ShopeePay agar tidak salah masuk ke kategori Belanja.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.11",
         title = "Biaya Admin Transfer Otomatis, Fleksibel, dan Tersimpan per Pasangan Dompet",
         notes = listOf(

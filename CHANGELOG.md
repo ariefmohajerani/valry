@@ -2,6 +2,17 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.12] - 2026-12-22
+
+### Added
+- **Transfer Categories, Icons & 1x Legacy Backfill (`DefaultCategories`, `CategoryCatalog`, `Shape`, `ValryStrings`, `TransferCategoryResolver`, `CategoryRepository`)**: Added dedicated `Transfer Keluar` (`id=13`, `NorthEast`, `indigo`) and `Transfer Masuk` (`id=14`, `SouthWest`, `teal`) default categories, 3 reusable transfer icons (`transfer_out`, `transfer_in`, `transfer`) with MD3 Expressive shapes and English labels, plus a safe one-time startup backfill updating legacy `Transfer ke ...` / `Transfer dari ...` rows with Firestore outbox sync.
+
+### Changed
+- **Internal Transfer Exclusion & Separate Admin Fee Expense (`TransferCategoryResolver`, `WalletRepository`, `SpendingAnalyticsCalculator`, `HomeViewModel`, `PlanningRepository`, `PlanningViewModel`, `ValryWidgetSummary`, `ValryWidgetProvider`)**: Excluded internal transfer categories (`Transfer Keluar` / `Transfer Masuk`) from Home cashflow summary, `SpendingAnalyticsCalculator`, daily spending guardrail, Smart Insights and Gemini Advisor snapshots, monthly/category budgets, and widget today totals while keeping individual wallet balances and total widget balance exact. Positive transfer admin fees in `WalletRepository.transferBetweenWallets` are now recorded as a separate real expense row (`Biaya admin transfer ke ...` under `Lainnya`). Improved `SmartCategoryClassifier` and `PaymentNotificationParser` so ShopeePay top-ups map to transfer hints without misclassifying as `Belanja` or affecting salary/retail transfers.
+
+### Tested
+- **`TransferCategoryTest`, `SpendingAnalyticsCalculatorTest`, `ValryWidgetSummaryTest`**: Added `TransferCategoryTest` (8 tests) and extended `SpendingAnalyticsCalculatorTest` and `ValryWidgetSummaryTest` (139 unit tests passing per flavor).
+
 ## [v1.9.11] - 2026-12-22
 
 ### Added
