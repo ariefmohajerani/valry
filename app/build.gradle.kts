@@ -16,8 +16,8 @@ android {
         applicationId = "com.valry.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 33
-        versionName = "1.9.13"
+        versionCode = 34
+        versionName = "1.9.14"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

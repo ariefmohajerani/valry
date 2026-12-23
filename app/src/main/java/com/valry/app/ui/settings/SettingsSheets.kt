@@ -1350,6 +1350,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.14",
+        title = "Preview Widget Material You & Judul Widget di Launcher",
+        notes = listOf(
+            "Menambahkan live preview widget Material You (previewLayout) untuk Android 12+ lengkap dengan angka contoh realistis yang otomatis mengikuti tema terang, gelap, dan warna wallpaper.",
+            "Menyertakan gambar preview statis beresolusi tinggi (previewImage) sebagai cadangan untuk Android 11 ke bawah atau launcher yang menampilkan preview gambar.",
+            "Memperbarui judul widget di pemilih launcher menjadi Ringkasan Saldo / Balance Summary agar lebih informatif.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.13",
         title = "Onboarding Interaktif 4 Langkah untuk Mode Tamu Baru",
         notes = listOf(

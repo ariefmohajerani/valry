@@ -2,6 +2,11 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.14] - 2026-12-23
+
+### Added
+- **Home-Screen Widget Live Preview & Fallback Image (`widget_valry_preview.xml`, `widget_valry_preview_image.png`, `valry_widget_info.xml`, `AndroidManifest.xml`, `strings.xml`)**: Added a native Android 12+ live Material You widget preview (`android:previewLayout`) with realistic sample figures and automatic light/dark adaptation, paired with a `900x440` static PNG fallback (`android:previewImage`) for Android 11 and below or launchers that use static previews. Updated the widget picker title to `Ringkasan Saldo` / `Balance Summary`.
+
 ## [v1.9.13] - 2026-12-22
 
 ### Added
