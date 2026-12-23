@@ -10,4 +10,8 @@
     <string name="widget_today">Hari ini</string>
     <string name="widget_toggle_balance_cd">Tampilkan atau sembunyikan saldo</string>
     <string name="widget_summary_description">Ringkasan saldo, arus kas hari ini, dan tombol catat cepat Valry.</string>
+    <string name="widget_summary_title">Ringkasan Saldo</string>
+    <string name="widget_preview_balance" translatable="false">Rp 4.850.000</string>
+    <string name="widget_preview_income" translatable="false">+Rp 250rb</string>
+    <string name="widget_preview_expense" translatable="false">-Rp 65rb</string>
 </resources>
