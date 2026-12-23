@@ -9,4 +9,5 @@
     <string name="widget_today">Today</string>
     <string name="widget_toggle_balance_cd">Show or hide balance</string>
     <string name="widget_summary_description">Valry balance summary, today cashflow, and quick-add buttons.</string>
+    <string name="widget_summary_title">Balance Summary</string>
 </resources>
