@@ -133,6 +133,7 @@ fun SettingsScreen(
     val cloudSyncState by viewModel.cloudSyncState.collectAsStateWithLifecycle()
     val meSnapshot by viewModel.meSnapshotState.collectAsStateWithLifecycle()
     val authStage by viewModel.authStage.collectAsStateWithLifecycle()
+    val backupEncryptionSettings by viewModel.backupEncryptionSettings.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val isDark = when (prefs.themeMode) {
         ValryThemeMode.SYSTEM -> systemDark
@@ -760,10 +761,17 @@ fun SettingsScreen(
                     SettingsActionRow(
                         icon = Icons.Rounded.SaveAs,
                         title = tr("Backup & Ekspor Data", "Backup & Export Data"),
-                        subtitle = tr(
-                            "Backup JSON, Auto-Backup & Ekspor CSV",
-                            "JSON backup, Auto-Backup & CSV export",
-                        ),
+                        subtitle = if (backupEncryptionSettings.enabled) {
+                            tr(
+                                "Enkripsi AES-256 aktif · Auto-Backup & CSV",
+                                "AES-256 encryption active · Auto-Backup & CSV",
+                            )
+                        } else {
+                            tr(
+                                "Backup JSON, Auto-Backup & Ekspor CSV",
+                                "JSON backup, Auto-Backup & CSV export",
+                            )
+                        },
                         containerShape = groupedItemShape(2, 4, outerRadius = 24.dp, innerRadius = 6.dp),
                         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,

@@ -2,6 +2,7 @@ package com.valry.app.data.repository
 
 import androidx.room.withTransaction
 import com.valry.app.BuildConfig
+import com.valry.app.data.local.BackupEncryptionPreferences
 import com.valry.app.data.local.SyncOutboxHelper
 import com.valry.app.data.local.ValryDatabase
 import com.valry.app.data.local.dao.CategoryDao
@@ -12,6 +13,7 @@ import com.valry.app.data.local.dao.WalletDao
 import com.valry.app.data.local.entity.PendingSyncEntity
 import com.valry.app.data.local.entity.SyncAction
 import com.valry.app.data.local.entity.SyncEntityType
+import com.valry.app.domain.backup.BackupEncryptionCodec
 import com.valry.app.domain.backup.JsonRestoreMode
 import com.valry.app.domain.backup.ValryBackupPayload
 import com.valry.app.domain.backup.ValryBackupRestorePlanner
@@ -34,6 +36,7 @@ class JsonBackupRepository @Inject constructor(
     private val planningDao: PlanningDao,
     private val pendingSyncDao: PendingSyncDao,
     private val syncOutboxHelper: SyncOutboxHelper,
+    private val backupEncryptionPreferences: BackupEncryptionPreferences,
 ) {
 
     suspend fun getCurrentSnapshotSummary(): ValryBackupSummary = withContext(Dispatchers.IO) {
@@ -66,11 +69,35 @@ class JsonBackupRepository @Inject constructor(
                 savingGoals = planningDao.getAllSavingGoalsSnapshot().map { it.toBackup() },
             )
         }
-        ValryJsonBackupCodec.encode(payload)
+        val plainJson = ValryJsonBackupCodec.encode(payload)
+        val encSettings = backupEncryptionPreferences.readSettings()
+        if (encSettings.enabled) {
+            val recoveryKey = backupEncryptionPreferences.readRecoveryKeyOrNull()
+                ?: throw IllegalStateException(
+                    "Kunci pemulihan lokal tidak tersedia. Buat kunci baru di pengaturan Backup & Ekspor Data.",
+                )
+            BackupEncryptionCodec.encryptPayloadJson(plainJson, recoveryKey)
+        } else {
+            plainJson
+        }
+    }
+
+    fun isEncryptedBackup(rawJson: String): Boolean {
+        return BackupEncryptionCodec.isEncryptedBackupJson(rawJson)
     }
 
     fun parseBackupJson(rawJson: String): Result<ValryBackupPayload> {
         return ValryJsonBackupCodec.decodeAndValidate(rawJson)
+    }
+
+    fun parseEncryptedBackupJson(
+        rawJson: String,
+        recoveryKey: String,
+    ): Result<ValryBackupPayload> {
+        return BackupEncryptionCodec.decryptPayloadJson(rawJson, recoveryKey).fold(
+            onSuccess = { decrypted -> ValryJsonBackupCodec.decodeAndValidate(decrypted) },
+            onFailure = { err -> Result.failure(err) },
+        )
     }
 
     suspend fun restoreBackup(
