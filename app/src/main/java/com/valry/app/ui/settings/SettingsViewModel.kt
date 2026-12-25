@@ -12,6 +12,7 @@ import com.valry.app.core.backup.AutoBackupScheduler
 import com.valry.app.core.reminder.AppUpdateNotifier
 import com.valry.app.core.util.PlayStoreHelper
 import com.valry.app.data.local.AutoBackupPreferences
+import com.valry.app.data.local.BackupEncryptionPreferences
 import com.valry.app.data.remote.CloudSyncManager
 import com.valry.app.data.remote.CloudSyncUiState
 import com.valry.app.data.repository.AppUpdateRepository
@@ -24,6 +25,8 @@ import com.valry.app.data.repository.WalletRepository
 import com.valry.app.domain.backup.AutoBackupFrequency
 import com.valry.app.domain.backup.AutoBackupPolicy
 import com.valry.app.domain.backup.AutoBackupSettings
+import com.valry.app.domain.backup.BackupEncryptionSettings
+import com.valry.app.domain.backup.BackupRecoveryKey
 import com.valry.app.domain.backup.JsonRestoreMode
 import com.valry.app.domain.backup.ValryBackupPayload
 import com.valry.app.domain.backup.ValryBackupSummary
@@ -166,10 +169,17 @@ sealed interface JsonBackupUiState {
     data object Idle : JsonBackupUiState
     data object Working : JsonBackupUiState
 
+    data class RecoveryKeyRequired(
+        val fileName: String,
+        val rawEncryptedJson: String,
+        val errorMessage: String? = null,
+    ) : JsonBackupUiState
+
     data class PreviewReady(
         val fileName: String,
         val payload: ValryBackupPayload,
         val summary: ValryBackupSummary,
+        val wasEncrypted: Boolean = false,
     ) : JsonBackupUiState
 
     data class Completed(
@@ -187,6 +197,7 @@ class SettingsViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val jsonBackupRepository: JsonBackupRepository,
     private val autoBackupPreferences: AutoBackupPreferences,
+    private val backupEncryptionPreferences: BackupEncryptionPreferences,
     private val autoBackupRunner: AutoBackupRunner,
     private val autoBackupSafWriter: AutoBackupSafWriter,
     private val appUpdateRepository: AppUpdateRepository,
@@ -206,6 +217,7 @@ class SettingsViewModel @Inject constructor(
     val localBackupSummary: StateFlow<ValryBackupSummary> = _localBackupSummary.asStateFlow()
 
     val autoBackupSettings: StateFlow<AutoBackupSettings> = autoBackupPreferences.settingsFlow
+    val backupEncryptionSettings: StateFlow<BackupEncryptionSettings> = backupEncryptionPreferences.settingsFlow
 
     private val _isRunningAutoBackup = MutableStateFlow(false)
     val isRunningAutoBackup: StateFlow<Boolean> = _isRunningAutoBackup.asStateFlow()
@@ -332,19 +344,69 @@ class SettingsViewModel @Inject constructor(
         return jsonBackupRepository.exportBackupJson()
     }
 
+    fun generateCandidateRecoveryKey(): String {
+        return BackupRecoveryKey.generate()
+    }
+
+    fun enableOrRotateBackupEncryption(recoveryKey: String): Result<BackupEncryptionSettings> {
+        return backupEncryptionPreferences.saveRecoveryKey(recoveryKey)
+    }
+
+    fun disableBackupEncryption() {
+        backupEncryptionPreferences.disableAndClear()
+    }
+
+    fun readActiveRecoveryKey(): String? {
+        return backupEncryptionPreferences.readRecoveryKeyOrNull()
+    }
+
     fun loadBackupPreview(rawJson: String, fileName: String) {
+        val resolvedName = fileName.ifBlank { "backup.json" }
         _backupState.value = JsonBackupUiState.Working
         viewModelScope.launch(Dispatchers.Default) {
+            if (jsonBackupRepository.isEncryptedBackup(rawJson)) {
+                _backupState.value = JsonBackupUiState.RecoveryKeyRequired(
+                    fileName = resolvedName,
+                    rawEncryptedJson = rawJson,
+                )
+                return@launch
+            }
             val result = jsonBackupRepository.parseBackupJson(rawJson)
             result.onSuccess { payload ->
                 _backupState.value = JsonBackupUiState.PreviewReady(
-                    fileName = fileName.ifBlank { "backup.json" },
+                    fileName = resolvedName,
                     payload = payload,
                     summary = ValryJsonBackupCodec.summarize(payload),
+                    wasEncrypted = false,
                 )
             }.onFailure { err ->
                 _backupState.value = JsonBackupUiState.Error(
                     err.message ?: "Berkas backup JSON tidak dapat dibaca.",
+                )
+            }
+        }
+    }
+
+    fun decryptAndPreviewBackup(recoveryKey: String) {
+        val current = _backupState.value as? JsonBackupUiState.RecoveryKeyRequired ?: return
+        _backupState.value = JsonBackupUiState.Working
+        viewModelScope.launch(Dispatchers.Default) {
+            val result = jsonBackupRepository.parseEncryptedBackupJson(
+                rawJson = current.rawEncryptedJson,
+                recoveryKey = recoveryKey,
+            )
+            result.onSuccess { payload ->
+                _backupState.value = JsonBackupUiState.PreviewReady(
+                    fileName = current.fileName,
+                    payload = payload,
+                    summary = ValryJsonBackupCodec.summarize(payload),
+                    wasEncrypted = true,
+                )
+            }.onFailure { err ->
+                _backupState.value = JsonBackupUiState.RecoveryKeyRequired(
+                    fileName = current.fileName,
+                    rawEncryptedJson = current.rawEncryptedJson,
+                    errorMessage = err.message ?: "Kunci pemulihan salah atau berkas backup rusak.",
                 )
             }
         }

@@ -296,6 +296,7 @@ fun ValryRootScreen(
     val settingsBackupState by settingsViewModel.backupState.collectAsStateWithLifecycle()
     val localBackupSummary by settingsViewModel.localBackupSummary.collectAsStateWithLifecycle()
     val autoBackupSettings by settingsViewModel.autoBackupSettings.collectAsStateWithLifecycle()
+    val backupEncryptionSettings by settingsViewModel.backupEncryptionSettings.collectAsStateWithLifecycle()
     val isRunningAutoBackup by settingsViewModel.isRunningAutoBackup.collectAsStateWithLifecycle()
     val cloudSyncState by settingsViewModel.cloudSyncState.collectAsStateWithLifecycle()
     val meSnapshot by settingsViewModel.meSnapshotState.collectAsStateWithLifecycle()
@@ -1919,13 +1920,20 @@ fun ValryRootScreen(
                         backupState = settingsBackupState,
                         localSummary = localBackupSummary,
                         autoBackupSettings = autoBackupSettings,
+                        encryptionSettings = backupEncryptionSettings,
+                        requireBiometricForKeyReveal = appLockSettings.enabled && appLockSettings.biometricEnabled,
                         isRunningAutoBackup = isRunningAutoBackup,
                         isSignedInToCloud = isSignedInToCloud,
                         onExportBackupJson = settingsViewModel::exportBackupJson,
                         onExportTransactionsCsv = settingsViewModel::exportTransactionsCsv,
                         onBackupFileLoaded = settingsViewModel::loadBackupPreview,
+                        onSubmitRecoveryKey = settingsViewModel::decryptAndPreviewBackup,
                         onBackupFileError = settingsViewModel::reportBackupError,
                         onConfirmRestore = settingsViewModel::confirmRestoreBackup,
+                        onGenerateRecoveryKey = settingsViewModel::generateCandidateRecoveryKey,
+                        onEnableOrRotateEncryption = settingsViewModel::enableOrRotateBackupEncryption,
+                        onDisableEncryption = settingsViewModel::disableBackupEncryption,
+                        onReadActiveRecoveryKey = settingsViewModel::readActiveRecoveryKey,
                         onToggleAutoBackup = settingsViewModel::setAutoBackupEnabled,
                         onSelectAutoBackupFrequency = settingsViewModel::setAutoBackupFrequency,
                         onAutoBackupFolderPicked = { uri ->
