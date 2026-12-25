@@ -1350,6 +1350,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.15",
+        title = "Enkripsi Backup JSON (AES-256) & Kunci Pemulihan",
+        notes = listOf(
+            "Menambahkan opsi Enkripsi Backup AES-256-GCM untuk backup JSON manual maupun Auto-Backup terjadwal menggunakan Kunci Pemulihan 24 karakter yang dibuat otomatis oleh aplikasi.",
+            "Dilengkapi tombol Salin Kunci 1 ketuk, penyimpanan kunci lokal terenkripsi lewat Android Keystore untuk Auto-Backup, verifikasi biometrik saat menampilkan kunci jika Kunci Aplikasi aktif, serta opsi Buat Kunci Baru.",
+            "Saat memulihkan berkas backup terenkripsi, tersedia prompt Kunci Pemulihan dengan tombol Tempel dari Clipboard, sementara berkas backup JSON lama tetap kompatibel sepenuhnya.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.14",
         title = "Preview Widget Material You & Judul Widget di Launcher",
         notes = listOf(

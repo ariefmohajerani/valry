@@ -2,6 +2,14 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.15] - 2026-12-25
+
+### Added
+- **AES-256-GCM Encrypted JSON Backups & 24-Char Recovery Key (`BackupEncryptionCodec`, `BackupEncryptionPreferences`, `JsonBackupRepository`, `SettingsViewModel`, `JsonBackupSheet`, `SettingsScreen`, `ValryRootScreen`)**: Added optional AES-256-GCM (`PBKDF2WithHmacSHA256`, 100,000 iterations, fresh random 16-byte salt and 12-byte IV, AAD-authenticated envelope) encryption for manual and scheduled local JSON backups using an app-generated 24-character unambiguous Recovery Key (`XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`). Stores the Recovery Key locally wrapped with an `AndroidKeyStore` AES-256-GCM key so background `AutoBackupRunner` encrypts rolling snapshots automatically, supports 1-tap Copy (`EXTRA_IS_SENSITIVE` on Android 13+) and Paste, gates Reveal/Copy behind biometrics when App Lock biometric is enabled, supports key rotation and clean disable, keeps CSV exports plain text, and preserves full backward compatibility with unencrypted `valry-backup` files.
+
+### Tested
+- **`BackupEncryptionTest`**: Added 8 unit tests covering key generation format, normalization/rejection, masking, round-trip encryption and decryption, semantic security (fresh salt/IV/ciphertext), wrong-key errors, ciphertext/AAD tampering detection, and envelope validation (148 unit tests passing per flavor).
+
 ## [v1.9.14] - 2026-12-23
 
 ### Added
