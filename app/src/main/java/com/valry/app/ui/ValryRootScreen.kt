@@ -1283,6 +1283,8 @@ fun ValryRootScreen(
                     transactionsViewModel.registerDeletedForUndo(deleted)
                     showUndoDeleteSnackbar()
                 },
+                hideBalance = prefs.hideWalletBalance,
+                glassIntensity = quantizedGlassIntensity,
             )
         }
 
@@ -1336,6 +1338,11 @@ fun ValryRootScreen(
                             transactionSheetViewModel.selectWallet(walletId)
                             activeTxPicker = null
                         },
+                        expenseAmountForGuard = if (transactionSheetState.type == TransactionType.EXPENSE) {
+                            transactionSheetState.amount
+                        } else {
+                            0L
+                        },
                     )
                 }
                 null -> Unit
@@ -1366,6 +1373,8 @@ fun ValryRootScreen(
                     },
                     selectedColorKey = walletEditorColorKey,
                     selectedIconKey = walletEditorIconKey,
+                    hideBalance = prefs.hideWalletBalance,
+                    glassIntensity = quantizedGlassIntensity,
                     onOpenColorPicker = { bounds ->
                         walletPickerOriginBounds = bounds
                         activeWalletPicker = WalletStylePickerModal.COLOR

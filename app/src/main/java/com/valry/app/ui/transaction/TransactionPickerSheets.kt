@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.Icon
@@ -50,8 +51,6 @@ import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
 import com.valry.app.core.designsystem.theme.categoryExpressiveShape
-import com.valry.app.core.designsystem.theme.groupedItemShape
-import com.valry.app.core.designsystem.theme.walletExpressiveShape
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
@@ -271,16 +270,24 @@ fun TransactionWalletPickerSheet(
     hideBalance: Boolean,
     selectedWalletId: Long?,
     onSelectWallet: (Long) -> Unit,
+    expenseAmountForGuard: Long = 0L,
 ) {
     val lang = ValryThemeTokens.language
     val isDark = ValryThemeTokens.colors.isDark
     val numericType = ValryThemeTokens.numeric
+    val stepDp = 62.dp
+    val cardHeightDp = 114.dp
+    val stackHeight = if (wallets.isEmpty()) {
+        0.dp
+    } else {
+        stepDp * (wallets.size - 1) + cardHeightDp + 6.dp
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .padding(bottom = 18.dp),
+            .padding(bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -291,8 +298,8 @@ fun TransactionWalletPickerSheet(
             )
             Text(
                 text = tr(
-                    "Pilih akun kas, bank, atau e-wallet untuk transaksi ini",
-                    "Choose the cash, bank, or e-wallet account for this entry",
+                    "Ketuk kartu dompet untuk langsung pindah ke tengah",
+                    "Tap a wallet card to bring it straight to center",
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -302,94 +309,107 @@ fun TransactionWalletPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 380.dp)
+                .heightIn(max = 420.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            wallets.forEachIndexed { index, wallet ->
-                val isSelected = wallet.id == selectedWalletId
-                val token = CategoryCatalog.colorFor(wallet.colorKey)
-                val accentColor = token.accent(isDark)
-                val containerColor = token.container(isDark)
-                val shape = groupedItemShape(
-                    index = index,
-                    count = wallets.size,
-                    outerRadius = 24.dp,
-                    innerRadius = 6.dp,
-                )
-                val balance = walletBalances[wallet.id] ?: wallet.initialBalance
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(stackHeight),
+            ) {
+                wallets.forEachIndexed { index, wallet ->
+                    val isSelected = wallet.id == selectedWalletId
+                    val balance = walletBalances[wallet.id] ?: wallet.initialBalance
+                    val isInsufficient = expenseAmountForGuard > 0L && expenseAmountForGuard > balance
+                    val palette = com.valry.app.ui.wallet.resolveWalletCardSurface(wallet.colorKey, isDark)
+                    val isLast = index == wallets.lastIndex
 
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 60.dp)
-                        .tactilePress(withHaptic = true, onClick = { onSelectWallet(wallet.id) })
-                        .semantics {
-                            role = Role.RadioButton
-                            selected = isSelected
-                        },
-                    shape = shape,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                    border = if (isSelected) {
-                        BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-                    } else {
-                        null
-                    },
-                ) {
-                    Row(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .height(cardHeightDp)
+                            .align(Alignment.TopCenter)
+                            .offset(y = stepDp * index)
+                            .tactilePress(pressedScale = 0.986f, withHaptic = true, onClick = { onSelectWallet(wallet.id) })
+                            .semantics {
+                                role = Role.RadioButton
+                                selected = isSelected
+                            },
+                        shape = RoundedCornerShape(20.dp),
+                        color = palette.background,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.7f) else palette.borderColor,
+                        ),
+                        shadowElevation = 4.dp,
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(walletExpressiveShape(wallet.id, wallet.name))
-                                .background(containerColor),
-                            contentAlignment = Alignment.Center,
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Icon(
-                                imageVector = CategoryCatalog.iconFor(wallet.iconKey),
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = wallet.localizedName(lang),
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                ),
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
-                            Text(
-                                text = if (hideBalance) "Rp ••••••" else CurrencyFormatter.formatRupiah(balance),
-                                style = numericType.labelMetric,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
-                            )
+                            com.valry.app.ui.wallet.WalletBrandCardHeaderRow(
+                                walletId = wallet.id,
+                                walletName = wallet.localizedName(lang),
+                                walletTypeLabel = com.valry.app.ui.wallet.resolveWalletTypeLabel(wallet.iconKey, lang),
+                                iconKey = wallet.iconKey,
+                                palette = palette,
+                                badgeSize = 32.dp,
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    com.valry.app.core.designsystem.component.PrivacyAnimatedText(
+                                        visibleText = CurrencyFormatter.formatRupiah(balance),
+                                        hiddenText = "Rp \u2022\u2022\u2022\u2022\u2022\u2022",
+                                        isHidden = hideBalance,
+                                        style = numericType.labelMetric.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.content,
+                                    )
+                                    when {
+                                        isSelected -> Surface(
+                                            shape = RoundedCornerShape(100.dp),
+                                            color = androidx.compose.ui.graphics.Color.White,
+                                        ) {
+                                            Text(
+                                                text = tr("Dipilih", "Selected"),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = palette.background,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                        isInsufficient -> Surface(
+                                            shape = RoundedCornerShape(100.dp),
+                                            color = palette.insufficientPillBackground,
+                                        ) {
+                                            Text(
+                                                text = tr("Saldo kurang", "Low balance"),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = palette.insufficientPillContent,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (isLast) {
+                                Text(
+                                    text = if (isSelected) {
+                                        tr("Aktif di tengah tumpukan", "Active in center deck")
+                                    } else {
+                                        tr("Ketuk kartu untuk memakai dompet ini", "Tap card to use this wallet")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.mutedContent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -397,3 +417,4 @@ fun TransactionWalletPickerSheet(
         }
     }
 }
+

@@ -82,6 +82,7 @@ fun WalletColorPickerSheet(
             selectedColorKey = selectedColorKey,
             isDark = isDark,
             animationsEnabled = animationsEnabled,
+            columns = 2,
             onSelectColor = onSelectColor,
         )
 
@@ -97,6 +98,7 @@ fun WalletColorPickerSheet(
             selectedColorKey = selectedColorKey,
             isDark = isDark,
             animationsEnabled = animationsEnabled,
+            columns = 3,
             onSelectColor = onSelectColor,
         )
     }
@@ -108,13 +110,14 @@ private fun WalletColorGrid(
     selectedColorKey: String,
     isDark: Boolean,
     animationsEnabled: Boolean,
+    columns: Int = 3,
     onSelectColor: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        tokens.chunked(3).forEach { rowTokens ->
+        tokens.chunked(columns).forEach { rowTokens ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -177,6 +180,9 @@ private fun WalletColorGrid(
                             )
                         }
                     }
+                }
+                repeat(columns - rowTokens.size) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
