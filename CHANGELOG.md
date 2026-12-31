@@ -2,6 +2,16 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.16] - 2026-12-31
+
+### Added
+- **In-Place Vertical Wallet Card Stack (`WalletScreen`, `WalletCardStackComponents`)**: Replaced flat wallet rows with an interactive overlapping vertical card stack using each wallet's brand palette and MD3 Expressive icon polygon. Tapping a card expands it in place without jumping to the top while neighboring cards above and below glide smoothly with Compose spring animations, staggered `Tutup` pill transitions, a collapse-all header action, smooth up/down reorder elevation, and full reduced-motion support.
+- **Live Wallet Editor Preview & 2-Column Brand Color Grid (`WalletEditorSheet`, `WalletStylePickerSheets`)**: Added a live brand card preview at the top of the wallet editor that reflects color, MD3 Expressive shape, name, type, and starting balance in real time while preserving the centered `Saldo Awal` hero input and quick amount chips. Switched Bank & E-Wallet color options to a 2-column grid so brand labels (`ShopeePay`, `SeaBank`, `Mandiri`) stay readable without truncation.
+- **Horizontal Centered Wallet Fan Deck & Haze 2.2.0 Liquid Glass CTAs (`AddEditTransactionSheet`, `TransactionPickerSheets`, `WalletCardStackComponents`, `ValryRootScreen`)**: Added a horizontal centered fan card picker for selecting wallets during transaction entry (active card centered with symmetric tilted side peeks, drag-to-scrub, tap-to-center, single current balance per card, and `Saldo kurang` warning pill only when an expense exceeds balance), upgraded the `Semua` wallet picker to an overlapping colored card stack, and added pinned Haze `2.2.0` Liquid Glass Save buttons that respect the user's glass intensity setting while preserving all existing animations.
+
+### Tested
+- **`WalletCardStackMathTest`**: Added 7 unit tests covering vertical card stack geometry, in-place expansion spacing, circular fan index wrapping, and fan deck card poses (155 unit tests passing per flavor).
+
 ## [v1.9.15] - 2026-12-25
 
 ### Added

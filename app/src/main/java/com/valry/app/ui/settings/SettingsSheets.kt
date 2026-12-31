@@ -1350,6 +1350,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.16",
+        title = "Tumpukan Kartu Dompet, Preview Live & Fan Deck",
+        notes = listOf(
+            "Merombak Tab Dompet menjadi tumpukan kartu vertikal berwarna sesuai identitas tiap dompet dengan ekspansi langsung di tempat yang mulus, tombol Tutup bertahap, serta animasi geser urutan yang tetap menghormati pengaturan animasi sistem.",
+            "Menambahkan kartu preview dompet secara live di Tambah dan Edit Dompet dengan input Saldo Awal tetap terpusat di tengah serta tampilan grid 2 kolom untuk warna Bank dan E-Wallet agar label tidak terpotong.",
+            "Menghadirkan pemilih dompet model tumpukan kipas horizontal di Tambah dan Edit Transaksi dengan satu angka saldo saat ini, penanda Saldo kurang saat pengeluaran melebihi saldo, serta tombol Simpan bergaya Liquid Glass Haze 2.2.0.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.15",
         title = "Enkripsi Backup JSON (AES-256) & Kunci Pemulihan",
         notes = listOf(
