@@ -1350,6 +1350,15 @@ private data class ReleaseLogEntry(
 
 private val releaseHistory = listOf(
     ReleaseLogEntry(
+        version = "v1.9.17",
+        title = "Widget Responsif, Tagihan Berulang & Split Bill",
+        notes = listOf(
+            "Widget layar beranda kini bisa diubah ukurannya secara fleksibel ke 5 tata letak adaptif (2x1, 4x1, 2x2, 4x2, hingga 4x3 dengan daftar 3 dompet utama).",
+            "Menambahkan siklus Tagihan Berulang (Mingguan, Bulanan, Tahunan) yang otomatis membuat jadwal periode berikutnya saat lunas, lengkap dengan pengingat jatuh tempo lokal jam 09:00 (Hari-H, H-1, H-3).",
+            "Menghadirkan kalkulator Patungan / Split Bill (Bagi Rata atau Per Orang, pajak, service, diskon, salin ringkasan WhatsApp, dan Catat Porsiku) serta menyelaraskan sheet Transfer dan Perencanaan dengan tombol Liquid Glass Haze 2.2.0.",
+        ),
+    ),
+    ReleaseLogEntry(
         version = "v1.9.16",
         title = "Tumpukan Kartu Dompet, Preview Live & Fan Deck",
         notes = listOf(

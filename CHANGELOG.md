@@ -2,6 +2,19 @@
 
 All notable changes to **Valry** are documented in this file.
 
+## [v1.9.17] - 2027-01-02
+
+### Added
+- **Responsive Multi-Size Home-Screen Widget (`valry_widget_info.xml`, `ValryWidgetSummary`, `ValryWidgetProvider`, 4 new layouts)**: Enabled free horizontal and vertical resizing (`minResizeWidth="110dp"`, `minResizeHeight="40dp"`) across 5 adaptive layouts (`2x1` compact, `4x1` horizontal strip, `2x2` square, `4x2` standard, and `4x3` expanded with up to 3 color-coded Top Wallets) using Android 12+ multi-size `RemoteViews` mapping and Android 8 to 11 `onAppWidgetOptionsChanged` fallback.
+- **Recurring Bills & Local Due Reminders (`PlanningModels`, `BillRecurrenceCalculator`, `ValryDatabase` v4->v5, `CloudSyncManager`, `JsonBackupModels`, `PlanningRepository`, `BillReminderScheduler`, `PlanningSheets`, `PlanningScreen`)**: Added bill repeat cycles (`Once`, `Weekly`, `Monthly`, `Yearly`) with automatic deduplicated next-cycle creation when marked paid, plus optional local 09:00 due reminders (`Off`, `Due day`, `H-1`, `H-3`) synced with device timezone, Cloud Firestore, and backward-compatible JSON backups.
+- **Split Bill / Patungan Calculator (`SplitBillCalculator`, `SplitBillSheet`, `PlanningScreen`, `AddEditTransactionSheet`, `TransactionSheetViewModel`, `ValryRootScreen`)**: Added an Option A concise Split Bill tool supporting `Equal` (2 to 20 people) and `By Person` (up to 12 people) modes, proportional Tax %, Service %, and Discount Rp with exact Rupiah remainder distribution, 1-tap plain-text WhatsApp summary copy, and 1-tap `Log My Share` prefilling Add Expense with smart category prediction.
+
+### Changed
+- **Transfer & Planning Sheets Liquid Glass Upgrade (`WalletTransferSheet`, `PlanningSheets`, `WalletScreen`, `ValryRootScreen`)**: Upgraded Transfer Between Wallets with live brand-colored route cards, an animated Swap button, colored MD3 Expressive wallet chips, a Material 3 transfer date picker, and a pinned Haze `2.2.0` Liquid Glass action button; unified `BudgetEditorSheet`, `BillEditorSheet`, `GoalEditorSheet`, and `GoalDepositSheet` with pinned Haze `2.2.0` Liquid Glass Save buttons; shortened Wallets header subtitle to prevent truncation and added the `ReceiptLong` icon to the `History` action.
+
+### Tested
+- **`ValryWidgetSummaryTest`, `RecurringBillAndReminderTest`, `SplitBillCalculatorTest`**: Added 9 unit tests covering responsive widget layout buckets, Top Wallets balance/localization, recurring date clamping, timezone-aware reminder batches, backward-compatible backup JSON serialization, and equal/proportional split bill invariants (164 unit tests passing per flavor).
+
 ## [v1.9.16] - 2026-12-31
 
 ### Added
