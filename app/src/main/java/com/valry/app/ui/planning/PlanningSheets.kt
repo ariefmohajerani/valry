@@ -24,8 +24,6 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +72,9 @@ import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlannedBill
 import com.valry.app.domain.model.SavingGoal
+import com.valry.app.ui.wallet.LiquidGlassSheetSaveButton
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -85,6 +86,7 @@ fun BudgetEditorSheet(
     selectedCategoryId: Long?,
     initialAmount: Long,
     existingBudgetId: Long?,
+    glassIntensity: Float = 0.72f,
     onOpenScopePicker: (Rect?) -> Unit = {},
     onSave: (categoryId: Long?, amount: Long) -> Unit,
     onDelete: (Long) -> Unit,
@@ -93,6 +95,7 @@ fun BudgetEditorSheet(
     val lang = ValryThemeTokens.language
     var amount by remember(selectedCategoryId, initialAmount) { mutableLongStateOf(initialAmount) }
     val scopeCardBounds = remember { BoundsHolder() }
+    val sheetHazeState = rememberHazeState()
 
     val selectedCategory = remember(expenseCategories, selectedCategoryId) {
         selectedCategoryId?.let { id -> expenseCategories.firstOrNull { it.id == id } }
@@ -103,84 +106,83 @@ fun BudgetEditorSheet(
     val scopeIcon = selectedCategory?.let { CategoryCatalog.iconFor(it.iconKey) } ?: Icons.Rounded.AccountBalanceWallet
     val scopeLabel = selectedCategory?.localizedName(lang) ?: tr("Total Bulanan", "Monthly Total")
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .hazeSource(state = sheetHazeState)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = tr("Atur Anggaran", "Set Budget"),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = monthLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            if (existingBudgetId != null) {
-                IconButton(onClick = { onDelete(existingBudgetId) }) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = tr("Hapus anggaran", "Delete budget"),
-                        tint = ValryThemeTokens.colors.negative,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("Atur Anggaran", "Set Budget"),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = monthLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+
+                if (existingBudgetId != null) {
+                    IconButton(onClick = { onDelete(existingBudgetId) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = tr("Hapus anggaran", "Delete budget"),
+                            tint = ValryThemeTokens.colors.negative,
+                        )
+                    }
+                }
             }
+
+            CompactFieldSelectorCard(
+                caption = tr("Cakupan Anggaran", "Budget Scope"),
+                value = scopeLabel,
+                icon = scopeIcon,
+                iconContainerColor = scopeIconContainer,
+                iconTint = scopeIconTint,
+                badgeShape = if (selectedCategory != null) {
+                    categoryExpressiveShape(selectedCategory.iconKey)
+                } else {
+                    RoundedCornerShape(12.dp)
+                },
+                onClick = { onOpenScopePicker(scopeCardBounds.rect) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { scopeCardBounds.rect = it.boundsInRoot() },
+            )
+
+            NativeAmountInputCard(
+                amount = amount,
+                onAmountChange = { amount = it },
+                label = tr("Batas Anggaran", "Budget Limit"),
+                amountColor = if (amount > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                autoFocusOnAppear = true,
+                imeAction = ImeAction.Done,
+                showQuickIncrements = true,
+            )
         }
 
-        CompactFieldSelectorCard(
-            caption = tr("Cakupan Anggaran", "Budget Scope"),
-            value = scopeLabel,
-            icon = scopeIcon,
-            iconContainerColor = scopeIconContainer,
-            iconTint = scopeIconTint,
-            badgeShape = if (selectedCategory != null) {
-                categoryExpressiveShape(selectedCategory.iconKey)
-            } else {
-                RoundedCornerShape(12.dp)
-            },
-            onClick = { onOpenScopePicker(scopeCardBounds.rect) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .onGloballyPositioned { scopeCardBounds.rect = it.boundsInRoot() },
-        )
-
-        NativeAmountInputCard(
-            amount = amount,
-            onAmountChange = { amount = it },
-            label = tr("Batas Anggaran", "Budget Limit"),
-            amountColor = if (amount > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            autoFocusOnAppear = true,
-            imeAction = ImeAction.Done,
-            showQuickIncrements = true,
-        )
-
-        Button(
-            onClick = { if (amount > 0L) onSave(selectedCategoryId, amount) },
+        LiquidGlassSheetSaveButton(
+            text = tr("Simpan Anggaran", "Save Budget"),
             enabled = amount > 0L,
+            hazeState = sheetHazeState,
+            glassIntensity = glassIntensity,
+            onClick = { if (amount > 0L) onSave(selectedCategoryId, amount) },
             modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(22.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        ) {
-            Text(tr("Simpan Anggaran", "Save Budget"), style = MaterialTheme.typography.labelLarge)
-        }
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        )
     }
 }
 
@@ -190,6 +192,7 @@ fun BillEditorSheet(
     editingBill: PlannedBill?,
     expenseCategories: List<Category>,
     selectedCategoryId: Long?,
+    glassIntensity: Float = 0.72f,
     onOpenCategoryPicker: (Rect?) -> Unit = {},
     onSave: (title: String, amount: Long, categoryId: Long, dueEpochDay: Long) -> Unit,
     onDelete: (Long) -> Unit,
@@ -204,6 +207,7 @@ fun BillEditorSheet(
     var showDatePicker by remember { mutableStateOf(false) }
     var showTitleError by remember { mutableStateOf(false) }
     val categoryCardBounds = remember { BoundsHolder() }
+    val sheetHazeState = rememberHazeState()
 
     val resolvedCategory = remember(expenseCategories, selectedCategoryId, editingBill) {
         expenseCategories.firstOrNull { it.id == selectedCategoryId }
@@ -212,119 +216,130 @@ fun BillEditorSheet(
     }
     val canSave = title.isNotBlank() && amount > 0L && resolvedCategory != null
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .hazeSource(state = sheetHazeState)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = if (editingBill == null) tr("Tagihan Baru", "New Bill") else tr("Ubah Tagihan", "Edit Bill"),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (editingBill == null) tr("Tagihan Baru", "New Bill") else tr("Ubah Tagihan", "Edit Bill"),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier
-                        .heightIn(min = 44.dp)
-                        .tactilePress(withHaptic = true, onClick = { showDatePicker = true })
-                        .semantics { role = Role.Button },
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                ) {
-                    Row(
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
                         modifier = Modifier
                             .heightIn(min = 44.dp)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            .tactilePress(withHaptic = true, onClick = { showDatePicker = true })
+                            .semantics { role = Role.Button },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CalendarToday,
-                            contentDescription = tr("Pilih jatuh tempo", "Select due date"),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = DateRangeHelper.formatDateChipLabel(dueEpochDay, language = lang),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarToday,
+                                contentDescription = tr("Pilih jatuh tempo", "Select due date"),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = DateRangeHelper.formatDateChipLabel(dueEpochDay, language = lang),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
-                }
 
-                if (editingBill != null) {
-                    IconButton(onClick = { onDelete(editingBill.id) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = tr("Hapus tagihan", "Delete bill"),
-                            tint = ValryThemeTokens.colors.negative,
-                        )
+                    if (editingBill != null) {
+                        IconButton(onClick = { onDelete(editingBill.id) }) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = tr("Hapus tagihan", "Delete bill"),
+                                tint = ValryThemeTokens.colors.negative,
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        OutlinedTextField(
-            value = title,
-            onValueChange = {
-                if (it.length <= 40) {
-                    title = it
-                    if (showTitleError && it.isNotBlank()) showTitleError = false
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(tr("Nama tagihan", "Bill name")) },
-            placeholder = { Text(tr("Misal: Listrik PLN, WiFi, Kontrakan", "e.g., Electricity, WiFi, Rent")) },
-            isError = showTitleError,
-            supportingText = if (showTitleError) {
-                { Text(tr("Nama tagihan tidak boleh kosong", "Bill name cannot be empty")) }
-            } else {
-                null
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(18.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-        )
+            OutlinedTextField(
+                value = title,
+                onValueChange = {
+                    if (it.length <= 40) {
+                        title = it
+                        if (showTitleError && it.isNotBlank()) showTitleError = false
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(tr("Nama tagihan", "Bill name")) },
+                placeholder = { Text(tr("Misal: Listrik PLN, WiFi, Kontrakan", "e.g., Electricity, WiFi, Rent")) },
+                isError = showTitleError,
+                supportingText = if (showTitleError) {
+                    { Text(tr("Nama tagihan tidak boleh kosong", "Bill name cannot be empty")) }
+                } else {
+                    null
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+            )
 
-        if (resolvedCategory != null) {
-            val catToken = CategoryCatalog.colorFor(resolvedCategory.colorKey)
-            CompactFieldSelectorCard(
-                caption = tr("Kategori Tagihan", "Bill Category"),
-                value = resolvedCategory.localizedName(lang),
-                icon = CategoryCatalog.iconFor(resolvedCategory.iconKey),
-                iconContainerColor = catToken.container(isDark),
-                iconTint = catToken.accent(isDark),
-                badgeShape = categoryExpressiveShape(resolvedCategory.iconKey),
-                onClick = { onOpenCategoryPicker(categoryCardBounds.rect) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onGloballyPositioned { categoryCardBounds.rect = it.boundsInRoot() },
+            if (resolvedCategory != null) {
+                val catToken = CategoryCatalog.colorFor(resolvedCategory.colorKey)
+                CompactFieldSelectorCard(
+                    caption = tr("Kategori Tagihan", "Bill Category"),
+                    value = resolvedCategory.localizedName(lang),
+                    icon = CategoryCatalog.iconFor(resolvedCategory.iconKey),
+                    iconContainerColor = catToken.container(isDark),
+                    iconTint = catToken.accent(isDark),
+                    badgeShape = categoryExpressiveShape(resolvedCategory.iconKey),
+                    onClick = { onOpenCategoryPicker(categoryCardBounds.rect) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { categoryCardBounds.rect = it.boundsInRoot() },
+                )
+            }
+
+            NativeAmountInputCard(
+                amount = amount,
+                onAmountChange = { amount = it },
+                label = tr("Nominal Tagihan", "Bill Amount"),
+                amountColor = if (amount > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                autoFocusOnAppear = false,
+                imeAction = ImeAction.Done,
+                showQuickIncrements = true,
             )
         }
 
-        NativeAmountInputCard(
-            amount = amount,
-            onAmountChange = { amount = it },
-            label = tr("Nominal Tagihan", "Bill Amount"),
-            amountColor = if (amount > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            autoFocusOnAppear = false,
-            imeAction = ImeAction.Done,
-            showQuickIncrements = true,
-        )
-
-        Button(
+        LiquidGlassSheetSaveButton(
+            text = if (editingBill == null) {
+                tr("Simpan Tagihan", "Save Bill")
+            } else {
+                tr("Perbarui Tagihan", "Update Bill")
+            },
+            enabled = canSave,
+            hazeState = sheetHazeState,
+            glassIntensity = glassIntensity,
             onClick = {
                 val catId = resolvedCategory?.id
                 if (title.isBlank()) {
@@ -333,25 +348,10 @@ fun BillEditorSheet(
                     onSave(title, amount, catId, dueEpochDay)
                 }
             },
-            enabled = canSave,
             modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(22.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        ) {
-            Text(
-                text = if (editingBill == null) {
-                    tr("Simpan Tagihan", "Save Bill")
-                } else {
-                    tr("Perbarui Tagihan", "Update Bill")
-                },
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        )
     }
 
     if (showDatePicker) {
@@ -392,6 +392,7 @@ fun GoalEditorSheet(
     editingGoal: SavingGoal?,
     selectedColorKey: String,
     selectedIconKey: String,
+    glassIntensity: Float = 0.72f,
     onOpenColorPicker: (Rect?) -> Unit = {},
     onOpenIconPicker: (Rect?) -> Unit = {},
     onSave: (title: String, targetAmount: Long, currentAmount: Long, iconKey: String, colorKey: String) -> Unit,
@@ -405,6 +406,7 @@ fun GoalEditorSheet(
     var showTitleError by remember { mutableStateOf(false) }
     val colorCardBounds = remember { BoundsHolder() }
     val iconCardBounds = remember { BoundsHolder() }
+    val sheetHazeState = rememberHazeState()
 
     val previewToken = CategoryCatalog.colorFor(selectedColorKey)
     val previewContainerTarget = previewToken.container(isDark)
@@ -422,105 +424,116 @@ fun GoalEditorSheet(
     val previewIconOption = CategoryCatalog.goalIcons.firstOrNull { it.key == selectedIconKey }
         ?: CategoryCatalog.goalIcons.first()
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .hazeSource(state = sheetHazeState)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = if (editingGoal == null) tr("Tujuan Baru", "New Goal") else tr("Ubah Tujuan", "Edit Goal"),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (editingGoal == null) tr("Tujuan Baru", "New Goal") else tr("Ubah Tujuan", "Edit Goal"),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+
+                if (editingGoal != null) {
+                    IconButton(onClick = { onDelete(editingGoal.id) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = tr("Hapus tujuan", "Delete goal"),
+                            tint = ValryThemeTokens.colors.negative,
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = title,
+                onValueChange = {
+                    if (it.length <= 40) {
+                        title = it
+                        if (showTitleError && it.isNotBlank()) showTitleError = false
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(tr("Nama tujuan", "Goal name")) },
+                placeholder = { Text(tr("Misal: Dana Darurat, Laptop, Liburan", "e.g., Emergency Fund, Laptop, Vacation")) },
+                isError = showTitleError,
+                supportingText = if (showTitleError) {
+                    { Text(tr("Nama tujuan tidak boleh kosong", "Goal name cannot be empty")) }
+                } else {
+                    null
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
             )
 
-            if (editingGoal != null) {
-                IconButton(onClick = { onDelete(editingGoal.id) }) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = tr("Hapus tujuan", "Delete goal"),
-                        tint = ValryThemeTokens.colors.negative,
-                    )
-                }
+            NativeAmountInputCard(
+                amount = targetAmount,
+                onAmountChange = { targetAmount = it },
+                label = tr("Target Dana", "Target Amount"),
+                amountColor = if (targetAmount > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                autoFocusOnAppear = false,
+                imeAction = ImeAction.Done,
+                showQuickIncrements = true,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val resolvedContainer = if (animationsEnabled) previewContainer else previewContainerTarget
+                val resolvedAccent = if (animationsEnabled) previewAccent else previewAccentTarget
+
+                CompactFieldSelectorCard(
+                    caption = tr("Warna", "Color"),
+                    value = previewToken.label,
+                    iconContainerColor = resolvedContainer,
+                    leadingDotColor = resolvedAccent,
+                    badgeShape = CircleShape,
+                    onClick = { onOpenColorPicker(colorCardBounds.rect) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .onGloballyPositioned { colorCardBounds.rect = it.boundsInRoot() },
+                )
+
+                CompactFieldSelectorCard(
+                    caption = tr("Ikon", "Icon"),
+                    value = previewIconOption.localizedLabel(lang),
+                    icon = previewIconOption.icon,
+                    iconContainerColor = resolvedContainer,
+                    iconTint = resolvedAccent,
+                    badgeShape = RoundedCornerShape(11.dp),
+                    onClick = { onOpenIconPicker(iconCardBounds.rect) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .onGloballyPositioned { iconCardBounds.rect = it.boundsInRoot() },
+                )
             }
         }
 
-        OutlinedTextField(
-            value = title,
-            onValueChange = {
-                if (it.length <= 40) {
-                    title = it
-                    if (showTitleError && it.isNotBlank()) showTitleError = false
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(tr("Nama tujuan", "Goal name")) },
-            placeholder = { Text(tr("Misal: Dana Darurat, Laptop, Liburan", "e.g., Emergency Fund, Laptop, Vacation")) },
-            isError = showTitleError,
-            supportingText = if (showTitleError) {
-                { Text(tr("Nama tujuan tidak boleh kosong", "Goal name cannot be empty")) }
+        LiquidGlassSheetSaveButton(
+            text = if (editingGoal == null) {
+                tr("Simpan Tujuan", "Save Goal")
             } else {
-                null
+                tr("Perbarui Tujuan", "Update Goal")
             },
-            singleLine = true,
-            shape = RoundedCornerShape(18.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-        )
-
-        NativeAmountInputCard(
-            amount = targetAmount,
-            onAmountChange = { targetAmount = it },
-            label = tr("Target Dana", "Target Amount"),
-            amountColor = if (targetAmount > 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            autoFocusOnAppear = false,
-            imeAction = ImeAction.Done,
-            showQuickIncrements = true,
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            val resolvedContainer = if (animationsEnabled) previewContainer else previewContainerTarget
-            val resolvedAccent = if (animationsEnabled) previewAccent else previewAccentTarget
-
-            CompactFieldSelectorCard(
-                caption = tr("Warna Tujuan", "Goal Color"),
-                value = previewToken.label,
-                iconContainerColor = resolvedContainer,
-                leadingDotColor = resolvedAccent,
-                badgeShape = CircleShape,
-                onClick = { onOpenColorPicker(colorCardBounds.rect) },
-                modifier = Modifier
-                    .weight(1f)
-                    .onGloballyPositioned { colorCardBounds.rect = it.boundsInRoot() },
-            )
-
-            CompactFieldSelectorCard(
-                caption = tr("Ikon Tujuan", "Goal Icon"),
-                value = previewIconOption.localizedLabel(lang),
-                icon = previewIconOption.icon,
-                iconContainerColor = resolvedContainer,
-                iconTint = resolvedAccent,
-                badgeShape = RoundedCornerShape(11.dp),
-                onClick = { onOpenIconPicker(iconCardBounds.rect) },
-                modifier = Modifier
-                    .weight(1f)
-                    .onGloballyPositioned { iconCardBounds.rect = it.boundsInRoot() },
-            )
-        }
-
-        Button(
+            enabled = title.isNotBlank() && targetAmount > 0L,
+            hazeState = sheetHazeState,
+            glassIntensity = glassIntensity,
             onClick = {
                 if (title.isBlank()) {
                     showTitleError = true
@@ -528,83 +541,69 @@ fun GoalEditorSheet(
                     onSave(title, targetAmount, editingGoal?.currentAmount ?: 0L, selectedIconKey, selectedColorKey)
                 }
             },
-            enabled = title.isNotBlank() && targetAmount > 0L,
             modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(22.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        ) {
-            Text(
-                text = if (editingGoal == null) {
-                    tr("Simpan Tujuan", "Save Goal")
-                } else {
-                    tr("Perbarui Tujuan", "Update Goal")
-                },
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        )
     }
 }
 
 @Composable
 fun GoalDepositSheet(
     goal: SavingGoal,
+    glassIntensity: Float = 0.72f,
     onConfirmDeposit: (Long) -> Unit,
 ) {
     var addedAmount by remember(goal.id) { mutableLongStateOf(0L) }
+    val sheetHazeState = rememberHazeState()
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Column {
-            Text(
-                text = tr("Tambah Dana Tujuan", "Add Goal Funds"),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = tr(
-                    "${goal.title} · Sisa target ${CurrencyFormatter.formatRupiah(goal.remainingAmount)}",
-                    "${goal.title} · ${CurrencyFormatter.formatRupiah(goal.remainingAmount)} remaining",
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        NativeAmountInputCard(
-            amount = addedAmount,
-            onAmountChange = { addedAmount = it },
-            label = tr("Nominal Setoran", "Deposit Amount"),
-            amountColor = if (addedAmount > 0L) ValryThemeTokens.colors.positive else MaterialTheme.colorScheme.onSurfaceVariant,
-            autoFocusOnAppear = true,
-            imeAction = ImeAction.Done,
-            showQuickIncrements = true,
-        )
-
-        Button(
-            onClick = { if (addedAmount > 0L) onConfirmDeposit(addedAmount) },
-            enabled = addedAmount > 0L,
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(22.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
+                .hazeSource(state = sheetHazeState)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(tr("Tambahkan ke Tabungan", "Add to Savings"), style = MaterialTheme.typography.labelLarge)
+            Column {
+                Text(
+                    text = tr("Tambah Dana Tujuan", "Add Goal Funds"),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = tr(
+                        "${goal.title} · Sisa target ${CurrencyFormatter.formatRupiah(goal.remainingAmount)}",
+                        "${goal.title} · ${CurrencyFormatter.formatRupiah(goal.remainingAmount)} remaining",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            NativeAmountInputCard(
+                amount = addedAmount,
+                onAmountChange = { addedAmount = it },
+                label = tr("Nominal Setoran", "Deposit Amount"),
+                amountColor = if (addedAmount > 0L) ValryThemeTokens.colors.positive else MaterialTheme.colorScheme.onSurfaceVariant,
+                autoFocusOnAppear = true,
+                imeAction = ImeAction.Done,
+                showQuickIncrements = true,
+            )
         }
+
+        LiquidGlassSheetSaveButton(
+            text = tr("Tambahkan ke Tabungan", "Add to Savings"),
+            enabled = addedAmount > 0L,
+            hazeState = sheetHazeState,
+            glassIntensity = glassIntensity,
+            onClick = { if (addedAmount > 0L) onConfirmDeposit(addedAmount) },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        )
     }
 }
 

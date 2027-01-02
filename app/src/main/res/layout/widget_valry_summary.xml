@@ -38,7 +38,7 @@
                 android:ellipsize="end"
                 android:fontFeatureSettings="tnum"
                 android:maxLines="1"
-                android:text="Rp 0"
+                android:text="@string/widget_placeholder_balance"
                 android:textColor="@color/widget_on_surface"
                 android:textSize="22sp"
                 android:textStyle="bold" />
@@ -86,7 +86,7 @@
             android:fontFeatureSettings="tnum"
             android:gravity="end"
             android:maxLines="1"
-            android:text="+Rp 0"
+            android:text="@string/widget_placeholder_income"
             android:textColor="@color/widget_on_income"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -101,7 +101,7 @@
             android:fontFeatureSettings="tnum"
             android:gravity="end"
             android:maxLines="1"
-            android:text="-Rp 0"
+            android:text="@string/widget_placeholder_expense"
             android:textColor="@color/widget_on_expense"
             android:textSize="11sp"
             android:textStyle="bold" />

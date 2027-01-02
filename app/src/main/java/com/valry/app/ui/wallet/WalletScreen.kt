@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -160,8 +161,8 @@ fun WalletScreen(
                     )
                     Text(
                         text = tr(
-                            "${state.walletSummaries.size} akun aktif, ketuk kartu untuk detail",
-                            "${state.walletSummaries.size} active accounts, tap a card for details",
+                            "${state.walletSummaries.size} dompet aktif",
+                            "${state.walletSummaries.size} active accounts",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -865,11 +866,17 @@ private fun WalletExpandedDetailsDrawer(
                 FilledTonalButton(
                     onClick = onViewTransactions,
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1.08f)
                         .heightIn(min = 44.dp),
                     shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                 ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = tr("Riwayat", "History"),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),

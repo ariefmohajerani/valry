@@ -6,7 +6,9 @@ import com.valry.app.data.local.entity.CategoryEntity
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.data.local.entity.WalletEntity
 import com.valry.app.domain.model.TransactionType
+import com.valry.app.domain.widget.WidgetLayoutMode
 import com.valry.app.domain.widget.computeWidgetSnapshot
+import com.valry.app.domain.widget.resolveWidgetLayoutMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,5 +89,45 @@ class ValryWidgetSummaryTest {
         assertEquals(1_324_000L, snapshot.totalBalance)
         assertEquals(300_000L, snapshot.todayIncome)
         assertEquals(26_000L, snapshot.todayExpense)
+    }
+
+    @Test
+    fun computeWidgetSnapshotBuildsOrderedTopThreeWalletsWithLocalizedNames() {
+        val today = 20_400L
+        val wallets = listOf(
+            WalletEntity(4L, "DANA", "ewallet", "dana", 80_000L, isArchived = false, sortOrder = 4),
+            WalletEntity(1L, "Tunai", "wallet", "indigo", 200_000L, isArchived = false, sortOrder = 2),
+            WalletEntity(2L, "BCA", "bank", "bca", 1_000_000L, isArchived = false, sortOrder = 1),
+            WalletEntity(3L, "Arsip", "wallet", "slate", 5_000_000L, isArchived = true, sortOrder = 0),
+            WalletEntity(5L, "GoPay", "ewallet", "gopay", 150_000L, isArchived = false, sortOrder = 3),
+        )
+        val transactions = listOf(
+            TransactionEntity(1L, 100_000L, TransactionType.EXPENSE, 1L, 2L, "Belanja", today, 1_000L),
+            TransactionEntity(2L, 50_000L, TransactionType.INCOME, 9L, 1L, "Refund", today, 2_000L),
+            TransactionEntity(3L, 20_000L, TransactionType.EXPENSE, 1L, 5L, "Ojek", today, 3_000L),
+        )
+
+        val snapshot = computeWidgetSnapshot(
+            wallets = wallets,
+            transactions = transactions,
+            todayEpochDay = today,
+            hideBalance = false,
+            language = ValryLanguage.ENGLISH,
+        )
+
+        assertEquals(3, snapshot.topWallets.size)
+        assertEquals(listOf("BCA", "Cash", "GoPay"), snapshot.topWallets.map { it.name })
+        assertEquals(listOf(900_000L, 250_000L, 130_000L), snapshot.topWallets.map { it.balance })
+        assertEquals(listOf("bca", "indigo", "gopay"), snapshot.topWallets.map { it.colorKey })
+    }
+
+    @Test
+    fun resolveWidgetLayoutModeMapsAllSizeBuckets() {
+        assertEquals(WidgetLayoutMode.COMPACT_2X1, resolveWidgetLayoutMode(110, 50))
+        assertEquals(WidgetLayoutMode.WIDE_4X1, resolveWidgetLayoutMode(260, 60))
+        assertEquals(WidgetLayoutMode.SQUARE_2X2, resolveWidgetLayoutMode(140, 140))
+        assertEquals(WidgetLayoutMode.SQUARE_2X2, resolveWidgetLayoutMode(140, 240))
+        assertEquals(WidgetLayoutMode.STANDARD_4X2, resolveWidgetLayoutMode(280, 140))
+        assertEquals(WidgetLayoutMode.EXPANDED_4X3, resolveWidgetLayoutMode(280, 220))
     }
 }
