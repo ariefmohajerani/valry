@@ -1465,6 +1465,8 @@ fun ValryRootScreen(
                     initialAdminFee = req.initialAdminFee,
                     initialFeeMode = req.initialFeeMode,
                     initialNote = req.initialNote,
+                    hideBalance = prefs.hideWalletBalance,
+                    glassIntensity = quantizedGlassIntensity,
                     onConfirmTransfer = { fromWallet, toWallet, amount, adminFee, feeMode, rememberFeePreference, note, epochDay ->
                         walletViewModel.transferBetweenWallets(
                             fromWallet = fromWallet,
@@ -1586,6 +1588,7 @@ fun ValryRootScreen(
                     selectedCategoryId = req.categoryId,
                     initialAmount = req.initialAmount,
                     existingBudgetId = req.existingBudgetId,
+                    glassIntensity = quantizedGlassIntensity,
                     onOpenScopePicker = { bounds ->
                         planningPickerOriginBounds = bounds
                         activePlanningPicker = PlanningSubPickerModal.BUDGET_SCOPE
@@ -1612,6 +1615,7 @@ fun ValryRootScreen(
                     editingBill = req.editingBill,
                     expenseCategories = planningState.expenseCategories,
                     selectedCategoryId = billEditorCategoryId,
+                    glassIntensity = quantizedGlassIntensity,
                     onOpenCategoryPicker = { bounds ->
                         planningPickerOriginBounds = bounds
                         activePlanningPicker = PlanningSubPickerModal.BILL_CATEGORY
@@ -1641,6 +1645,7 @@ fun ValryRootScreen(
                     editingGoal = req.editingGoal,
                     selectedColorKey = goalEditorColorKey,
                     selectedIconKey = goalEditorIconKey,
+                    glassIntensity = quantizedGlassIntensity,
                     onOpenColorPicker = { bounds ->
                         planningPickerOriginBounds = bounds
                         activePlanningPicker = PlanningSubPickerModal.GOAL_COLOR
@@ -1674,6 +1679,7 @@ fun ValryRootScreen(
                 )
                 is PlanningSheetRequest.Deposit -> GoalDepositSheet(
                     goal = req.goal,
+                    glassIntensity = quantizedGlassIntensity,
                     onConfirmDeposit = { added ->
                         planningViewModel.addGoalDeposit(
                             goalId = req.goal.id,

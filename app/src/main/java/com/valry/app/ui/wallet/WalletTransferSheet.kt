@@ -1,29 +1,41 @@
 package com.valry.app.ui.wallet
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,16 +43,23 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -49,16 +68,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.valry.app.core.designsystem.component.CompactFieldSelectorCard
 import com.valry.app.core.designsystem.component.ExpressiveSegmentedControl
 import com.valry.app.core.designsystem.component.InsufficientBalanceBanner
 import com.valry.app.core.designsystem.component.NativeAmountInputCard
+import com.valry.app.core.designsystem.component.PrivacyAnimatedText
+import com.valry.app.core.designsystem.icon.CategoryCatalog
 import com.valry.app.core.designsystem.motion.MotionSpecs
 import com.valry.app.core.designsystem.motion.tactilePress
 import com.valry.app.core.designsystem.theme.ValryThemeTokens
+import com.valry.app.core.designsystem.theme.walletExpressiveShape
 import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
+import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.domain.model.TransactionType
 import com.valry.app.domain.model.Wallet
 import com.valry.app.domain.model.WalletSummary
@@ -67,8 +92,13 @@ import com.valry.app.domain.wallet.TransferAdminFeeResolver
 import com.valry.app.domain.wallet.TransferFeeMode
 import com.valry.app.domain.wallet.WalletBalanceCheck
 import com.valry.app.domain.wallet.WalletBalanceValidator
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WalletTransferSheet(
     wallets: List<Wallet>,
@@ -80,6 +110,8 @@ fun WalletTransferSheet(
     initialAdminFee: Long? = null,
     initialFeeMode: TransferFeeMode? = null,
     initialNote: String = "",
+    hideBalance: Boolean = false,
+    glassIntensity: Float = 0.72f,
     onConfirmTransfer: (
         fromWallet: Wallet,
         toWallet: Wallet,
@@ -94,7 +126,10 @@ fun WalletTransferSheet(
     if (wallets.size < 2) return
     val lang = ValryThemeTokens.language
     val valryColors = ValryThemeTokens.colors
+    val isDark = valryColors.isDark
     val numericType = ValryThemeTokens.numeric
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val sheetHazeState = rememberHazeState()
 
     val defaultFrom = initialFromWallet?.id ?: wallets.first().id
     val defaultTo = initialToWalletId
@@ -120,6 +155,9 @@ fun WalletTransferSheet(
         mutableStateOf(false)
     }
     var note by remember(initialNote) { mutableStateOf(initialNote) }
+    var epochDay by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var swapRotationTurns by remember { mutableIntStateOf(0) }
 
     val fromWallet = wallets.firstOrNull { it.id == fromId } ?: wallets.first()
     val toWallet = wallets.firstOrNull { it.id == toId } ?: wallets.first { it.id != fromWallet.id }
@@ -147,6 +185,7 @@ fun WalletTransferSheet(
     }
 
     val fromSummary = walletSummaries.firstOrNull { it.wallet.id == fromWallet.id }
+    val toSummary = walletSummaries.firstOrNull { it.wallet.id == toWallet.id }
     val breakdown = TransferAdminFeeResolver.calculateBreakdown(amount, adminFee, feeMode)
     val balanceCheck = WalletBalanceValidator.validateTransfer(
         fromWalletSummary = fromSummary,
@@ -166,20 +205,89 @@ fun WalletTransferSheet(
 
     val addedModeLabel = tr("Di luar nominal", "Added to sender")
     val deductedModeLabel = tr("Potong nominal", "Deducted")
+    val swapRotation by animateFloatAsState(
+        targetValue = 180f * swapRotationTurns,
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "transfer_swap_rotation",
+    )
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = tr("Transfer Antar Dompet", "Transfer Between Wallets"),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .hazeSource(state = sheetHazeState)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = tr("Transfer Antar Dompet", "Transfer Between Wallets"),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TransferRouteWalletCard(
+                        label = tr("Dari", "From"),
+                        wallet = fromWallet,
+                        balance = fromSummary?.currentBalance ?: fromWallet.initialBalance,
+                        hideBalance = hideBalance,
+                        isDark = isDark,
+                        animationsEnabled = animationsEnabled,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TransferRouteWalletCard(
+                        label = tr("Ke", "To"),
+                        wallet = toWallet,
+                        balance = toSummary?.currentBalance ?: toWallet.initialBalance,
+                        hideBalance = hideBalance,
+                        isDark = isDark,
+                        animationsEnabled = animationsEnabled,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                val swapDesc = tr("Tukar dompet asal dan tujuan", "Swap source and destination wallets")
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(44.dp)
+                        .tactilePress(withHaptic = true) {
+                            val nextFromId = toId
+                            val nextToId = fromId
+                            fromId = nextFromId
+                            toId = nextToId
+                            swapRotationTurns += 1
+                            applySuggestionForPair(nextFromId, nextToId)
+                        }
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = swapDesc
+                        },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shadowElevation = 3.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.SwapHoriz,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .graphicsLayer {
+                                    rotationZ = if (animationsEnabled) swapRotation else 0f
+                                },
+                        )
+                    }
+                }
+            }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
@@ -538,6 +646,17 @@ fun WalletTransferSheet(
             }
         }
 
+        CompactFieldSelectorCard(
+            caption = tr("Tanggal Transfer", "Transfer Date"),
+            value = DateRangeHelper.formatDateChipLabel(epochDay, language = lang),
+            icon = Icons.Rounded.CalendarToday,
+            iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+            badgeShape = RoundedCornerShape(12.dp),
+            onClick = { showDatePicker = true },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
         OutlinedTextField(
             value = note,
             onValueChange = { if (it.length <= 60) note = it },
@@ -555,8 +674,13 @@ fun WalletTransferSheet(
         InsufficientBalanceBanner(
             check = balanceCheck,
         )
+    }
 
-        Button(
+        LiquidGlassSheetSaveButton(
+            text = tr("Transfer Dana", "Transfer Funds"),
+            enabled = canConfirm,
+            hazeState = sheetHazeState,
+            glassIntensity = glassIntensity,
             onClick = {
                 if (canConfirm) {
                     onConfirmTransfer(
@@ -567,23 +691,127 @@ fun WalletTransferSheet(
                         feeMode,
                         userEditedFeeOrMode,
                         note,
-                        LocalDate.now().toEpochDay(),
+                        epochDay,
                     )
                 }
             },
-            enabled = canConfirm,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        )
+    }
+
+    if (showDatePicker) {
+        val initialMillis = LocalDate.ofEpochDay(epochDay)
+            .atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            epochDay = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                                .toEpochDay()
+                        }
+                        showDatePicker = false
+                    },
+                ) {
+                    Text(tr("Pilih", "Select"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text(tr("Batal", "Cancel")) }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+}
+
+@Composable
+private fun TransferRouteWalletCard(
+    label: String,
+    wallet: Wallet,
+    balance: Long,
+    hideBalance: Boolean,
+    isDark: Boolean,
+    animationsEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val lang = ValryThemeTokens.language
+    val numericType = ValryThemeTokens.numeric
+    val palette = resolveWalletCardSurface(wallet.colorKey, isDark)
+    val animatedBg by animateColorAsState(
+        targetValue = palette.background,
+        animationSpec = MotionSpecs.gentleSpring(),
+        label = "transfer_route_bg",
+    )
+    val iconOption = CategoryCatalog.walletIcons.firstOrNull { it.key == wallet.iconKey }
+        ?: CategoryCatalog.walletIcons.first()
+    val badgeShape = walletExpressiveShape(
+        walletId = wallet.id,
+        fallbackSeed = wallet.name.ifBlank { wallet.iconKey },
+    )
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        color = if (animationsEnabled) animatedBg else palette.background,
+        border = BorderStroke(1.dp, palette.borderColor),
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(22.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(badgeShape)
+                        .background(palette.badgeContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = iconOption.icon,
+                        contentDescription = null,
+                        tint = palette.content,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.mutedContent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
             Text(
-                text = tr("Transfer Dana", "Transfer Funds"),
-                style = MaterialTheme.typography.labelLarge,
+                text = wallet.localizedName(lang),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = palette.content,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            PrivacyAnimatedText(
+                visibleText = CurrencyFormatter.formatCompactRupiah(balance),
+                hiddenText = "Rp \u2022\u2022\u2022\u2022",
+                isHidden = hideBalance,
+                style = numericType.labelMetric,
+                color = palette.mutedContent,
             )
         }
     }
@@ -596,6 +824,14 @@ private fun TransferWalletChip(
     onClick: () -> Unit,
 ) {
     val lang = ValryThemeTokens.language
+    val isDark = ValryThemeTokens.colors.isDark
+    val palette = resolveWalletCardSurface(wallet.colorKey, isDark)
+    val iconOption = CategoryCatalog.walletIcons.firstOrNull { it.key == wallet.iconKey }
+        ?: CategoryCatalog.walletIcons.first()
+    val badgeShape = walletExpressiveShape(
+        walletId = wallet.id,
+        fallbackSeed = wallet.name.ifBlank { wallet.iconKey },
+    )
     Surface(
         modifier = Modifier
             .heightIn(min = 44.dp)
@@ -606,7 +842,7 @@ private fun TransferWalletChip(
             },
         shape = RoundedCornerShape(if (selected) 22.dp else 14.dp),
         color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            palette.background
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
@@ -614,17 +850,36 @@ private fun TransferWalletChip(
         Row(
             modifier = Modifier
                 .heightIn(min = 44.dp)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(badgeShape)
+                    .background(if (selected) palette.badgeContainer else palette.background),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = iconOption.icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = wallet.localizedName(lang),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                ),
                 color = if (selected) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
+                    palette.content
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
