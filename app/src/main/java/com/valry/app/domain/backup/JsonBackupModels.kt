@@ -7,6 +7,7 @@ import com.valry.app.data.local.entity.PlannedBillEntity
 import com.valry.app.data.local.entity.SavingGoalEntity
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.data.local.entity.WalletEntity
+import com.valry.app.domain.model.BillRecurrence
 import com.valry.app.domain.model.TransactionType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -64,6 +65,8 @@ data class BackupPlannedBill(
     val dueEpochDay: Long,
     val isPaid: Boolean = false,
     val paidTransactionId: Long? = null,
+    val recurrence: String = BillRecurrence.ONCE.wireKey,
+    val reminderDaysBefore: Int = -1,
 )
 
 @Serializable
@@ -541,6 +544,8 @@ private fun BackupPlannedBill.toEntity(
     dueEpochDay = dueEpochDay,
     isPaid = isPaid,
     paidTransactionId = paidTransactionId,
+    recurrence = BillRecurrence.fromWireKey(recurrence).wireKey,
+    reminderDaysBefore = reminderDaysBefore.coerceIn(-1, 30),
 )
 
 private fun BackupSavingGoal.toEntity(id: Long): SavingGoalEntity = SavingGoalEntity(
@@ -601,6 +606,8 @@ fun PlannedBillEntity.toBackup(): BackupPlannedBill = BackupPlannedBill(
     dueEpochDay = dueEpochDay,
     isPaid = isPaid,
     paidTransactionId = paidTransactionId,
+    recurrence = recurrence,
+    reminderDaysBefore = reminderDaysBefore,
 )
 
 fun SavingGoalEntity.toBackup(): BackupSavingGoal = BackupSavingGoal(

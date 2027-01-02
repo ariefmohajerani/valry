@@ -43,7 +43,10 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -87,6 +90,7 @@ import com.valry.app.core.i18n.pick
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
+import com.valry.app.domain.model.BillRecurrence
 import com.valry.app.domain.model.CategoryBudget
 import com.valry.app.domain.model.PlannedBill
 import com.valry.app.domain.model.PlanningSection
@@ -107,11 +111,13 @@ fun PlanningScreen(
     modifier: Modifier = Modifier,
     hideWalletBalance: Boolean = false,
     onToggleHideBalance: (Boolean) -> Unit = {},
+    onOpenSplitBill: (Rect?) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lang = ValryThemeTokens.language
     val isEnglish = lang == ValryLanguage.ENGLISH
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val splitBillBounds = remember { BoundsHolder() }
     val bottomNavReserve = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 148.dp
 
     LazyColumn(
@@ -141,14 +147,40 @@ fun PlanningScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
 
-                PrivacyEyeToggleButton(
-                    isHidden = hideWalletBalance,
-                    onToggle = { onToggleHideBalance(!hideWalletBalance) },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilledTonalButton(
+                        onClick = { onOpenSplitBill(splitBillBounds.rect) },
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .onGloballyPositioned { splitBillBounds.rect = it.boundsInRoot() },
+                        shape = RoundedCornerShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Groups,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tr("Patungan", "Split Bill"),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                        )
+                    }
+
+                    PrivacyEyeToggleButton(
+                        isHidden = hideWalletBalance,
+                        onToggle = { onToggleHideBalance(!hideWalletBalance) },
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
         }
 
@@ -959,6 +991,74 @@ private fun PlannedBillRowCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isOverdue) valryColors.negative else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val showRecurrencePill = bill.recurrence != BillRecurrence.ONCE
+                    val showReminderPill = !bill.isPaid && bill.reminderDaysBefore >= 0
+                    if (showRecurrencePill || showReminderPill) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (showRecurrencePill) {
+                                val cycleLabel = when (bill.recurrence) {
+                                    BillRecurrence.WEEKLY -> tr("Mingguan", "Weekly")
+                                    BillRecurrence.MONTHLY -> tr("Bulanan", "Monthly")
+                                    BillRecurrence.YEARLY -> tr("Tahunan", "Yearly")
+                                    BillRecurrence.ONCE -> ""
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Repeat,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = cycleLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        )
+                                    }
+                                }
+                            }
+                            if (showReminderPill) {
+                                val reminderLabel = when (bill.reminderDaysBefore) {
+                                    0 -> tr("Hari-H", "Due day")
+                                    else -> tr("H-${bill.reminderDaysBefore}", "${bill.reminderDaysBefore}d before")
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.NotificationsActive,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = reminderLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 PrivacyAnimatedText(
                     visibleText = CurrencyFormatter.formatRupiah(bill.amount),

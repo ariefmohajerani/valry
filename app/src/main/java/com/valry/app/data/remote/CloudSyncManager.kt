@@ -32,6 +32,7 @@ import com.valry.app.data.local.entity.SyncAction
 import com.valry.app.data.local.entity.SyncEntityType
 import com.valry.app.data.local.entity.TransactionEntity
 import com.valry.app.data.local.entity.WalletEntity
+import com.valry.app.domain.model.BillRecurrence
 import com.valry.app.domain.model.TransactionType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -868,6 +869,8 @@ class CloudSyncManager @Inject constructor(
         "dueEpochDay" to dueEpochDay,
         "isPaid" to isPaid,
         "paidTransactionId" to paidTransactionId,
+        "recurrence" to recurrence,
+        "reminderDaysBefore" to reminderDaysBefore,
         "updatedAtMillis" to updatedAtMillis,
     )
 
@@ -957,6 +960,8 @@ class CloudSyncManager @Inject constructor(
             dueEpochDay = dueEpochDay,
             isPaid = getBoolean("isPaid") ?: false,
             paidTransactionId = getLong("paidTransactionId"),
+            recurrence = BillRecurrence.fromWireKey(getString("recurrence")).wireKey,
+            reminderDaysBefore = (getLong("reminderDaysBefore") ?: -1L).toInt(),
         )
     }
 

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.DatePicker
@@ -118,6 +119,7 @@ fun AddEditTransactionSheet(
     onTransactionDeleted: (Transaction) -> Unit,
     hideBalance: Boolean = false,
     glassIntensity: Float = DEFAULT_GLASS_INTENSITY,
+    onOpenSplitBill: (Rect?) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lang = ValryThemeTokens.language
@@ -128,6 +130,7 @@ fun AddEditTransactionSheet(
 
     val categorySelectorBounds = remember { BoundsHolder() }
     val walletSelectorBounds = remember { BoundsHolder() }
+    val splitBillBounds = remember { BoundsHolder() }
 
     val selectedCategory = remember(state.categories, state.allActiveCategories, state.selectedCategoryId) {
         state.categories.firstOrNull { it.id == state.selectedCategoryId }
@@ -233,6 +236,44 @@ fun AddEditTransactionSheet(
                 imeAction = ImeAction.Next,
                 showQuickIncrements = true,
             )
+
+            if (!state.isEditing && state.type == TransactionType.EXPENSE) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .onGloballyPositioned { splitBillBounds.rect = it.boundsInRoot() }
+                        .tactilePress(withHaptic = true) {
+                            onOpenSplitBill(splitBillBounds.rect)
+                        }
+                        .semantics { role = Role.Button },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Groups,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = tr("Hitung Patungan / Split Bill", "Calculate Split Bill"),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
 
             if (state.wallets.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

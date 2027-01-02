@@ -148,6 +148,7 @@ import com.valry.app.ui.settings.SettingsScreen
 import com.valry.app.ui.settings.SettingsViewModel
 import com.valry.app.ui.settings.SignOutConfirmSheet
 import com.valry.app.ui.settings.UpdatesAndChangelogSheet
+import com.valry.app.ui.splitbill.SplitBillSheet
 import com.valry.app.ui.transaction.AddEditTransactionSheet
 import com.valry.app.ui.transaction.TransactionCategoryPickerSheet
 import com.valry.app.ui.transaction.TransactionSheetViewModel
@@ -345,6 +346,11 @@ fun ValryRootScreen(
     var txPickerOriginBounds by remember { mutableStateOf<Rect?>(null) }
     var txPickerOriginColor by remember { mutableStateOf(Color.Unspecified) }
     var txPickerProgress by remember { mutableFloatStateOf(0f) }
+
+    var showSplitBillSheet by remember { mutableStateOf(false) }
+    var splitBillFromTransactionSheet by remember { mutableStateOf(false) }
+    var splitBillOriginBounds by remember { mutableStateOf<Rect?>(null) }
+    var splitBillSheetProgress by remember { mutableFloatStateOf(0f) }
 
     var categoryEditorRequest by remember { mutableStateOf<CategoryEditorRequest?>(null) }
     var lastCategoryEditorRequest by remember { mutableStateOf<CategoryEditorRequest?>(null) }
@@ -827,6 +833,7 @@ fun ValryRootScreen(
                             walletPickerProgress,
                             planningPickerProgress,
                             geminiSheetProgress,
+                            splitBillSheetProgress,
                         ).coerceIn(0f, 1f)
                         val stageScale = lerp(1f, 0.968f, topSheetProgress)
                         scaleX = stageScale
@@ -1002,6 +1009,11 @@ fun ValryRootScreen(
                         modifier = pageModifier,
                         hideWalletBalance = prefs.hideWalletBalance,
                         onToggleHideBalance = preferencesController.onToggleHideWalletBalance,
+                        onOpenSplitBill = { bounds ->
+                            splitBillFromTransactionSheet = false
+                            splitBillOriginBounds = bounds
+                            showSplitBillSheet = true
+                        },
                     )
 
                     ValryTab.SETTINGS -> {
@@ -1285,6 +1297,48 @@ fun ValryRootScreen(
                 },
                 hideBalance = prefs.hideWalletBalance,
                 glassIntensity = quantizedGlassIntensity,
+                onOpenSplitBill = { bounds ->
+                    splitBillFromTransactionSheet = true
+                    splitBillOriginBounds = bounds
+                    showSplitBillSheet = true
+                },
+            )
+        }
+
+        FluidMorphSheet(
+            visible = showSplitBillSheet,
+            originBoundsInRoot = splitBillOriginBounds,
+            originContainerColor = tonalCtaColor,
+            sheetContainerColor = sheetSurfaceColor,
+            originCornerRadius = 18.dp,
+            onDismissRequest = { showSplitBillSheet = false },
+            onProgressChanged = { splitBillSheetProgress = it },
+        ) {
+            SplitBillSheet(
+                glassIntensity = quantizedGlassIntensity,
+                initialTotalAmount = if (splitBillFromTransactionSheet) transactionSheetState.amount else 0L,
+                onCopiedSummary = {
+                    showInfoSnackbar(
+                        lang.pick(
+                            "Ringkasan patungan disalin ke clipboard",
+                            "Split bill summary copied to clipboard",
+                        ),
+                    )
+                },
+                onApplyMyShare = { myShare, note ->
+                    showSplitBillSheet = false
+                    if (splitBillFromTransactionSheet) {
+                        transactionSheetViewModel.applyPrefill(myShare, note)
+                    } else {
+                        transactionSheetViewModel.startNew(defaultType = TransactionType.EXPENSE)
+                        transactionSheetViewModel.applyPrefill(myShare, note)
+                        transactionOriginBounds = splitBillOriginBounds
+                        transactionOriginColor = primaryFabOriginColor
+                        transactionOriginCorner = 24.dp
+                        transactionOriginIsFab = false
+                        showTransactionSheet = true
+                    }
+                },
             )
         }
 
@@ -1620,13 +1674,15 @@ fun ValryRootScreen(
                         planningPickerOriginBounds = bounds
                         activePlanningPicker = PlanningSubPickerModal.BILL_CATEGORY
                     },
-                    onSave = { title, amount, categoryId, dueEpochDay ->
+                    onSave = { title, amount, categoryId, dueEpochDay, recurrence, reminderDaysBefore ->
                         planningViewModel.saveBill(
                             editingBill = req.editingBill,
                             title = title,
                             amount = amount,
                             categoryId = categoryId,
                             dueEpochDay = dueEpochDay,
+                            recurrence = recurrence,
+                            reminderDaysBefore = reminderDaysBefore,
                             onSaved = {
                                 activePlanningPicker = null
                                 planningSheetRequest = null

@@ -14,11 +14,13 @@ import com.valry.app.data.local.entity.SavingGoalEntity
 import com.valry.app.data.local.entity.SyncAction
 import com.valry.app.data.local.entity.SyncEntityType
 import com.valry.app.data.local.entity.TransactionEntity
+import com.valry.app.domain.model.BillRecurrence
 import com.valry.app.domain.model.BudgetOverview
 import com.valry.app.domain.model.CategoryBudget
 import com.valry.app.domain.model.PlannedBill
 import com.valry.app.domain.model.SavingGoal
 import com.valry.app.domain.model.TransactionType
+import com.valry.app.domain.planning.BillRecurrenceCalculator
 import com.valry.app.domain.wallet.TransferCategoryResolver
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -28,6 +30,11 @@ import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
+
+data class MarkBillPaidResult(
+    val transactionId: Long?,
+    val nextRecurringBillId: Long? = null,
+)
 
 @Singleton
 class PlanningRepository @Inject constructor(
@@ -134,6 +141,8 @@ class PlanningRepository @Inject constructor(
         dueEpochDay: Long,
         isPaid: Boolean = false,
         paidTransactionId: Long? = null,
+        recurrence: BillRecurrence = BillRecurrence.ONCE,
+        reminderDaysBefore: Int = -1,
     ): Long {
         val assignedId = if (id == 0L) SyncIdGenerator.nextId() else id
         val entity = PlannedBillEntity(
@@ -144,6 +153,8 @@ class PlanningRepository @Inject constructor(
             dueEpochDay = dueEpochDay,
             isPaid = isPaid,
             paidTransactionId = paidTransactionId,
+            recurrence = recurrence.wireKey,
+            reminderDaysBefore = reminderDaysBefore.coerceIn(-1, 30),
         )
         if (id == 0L) {
             planningDao.insertBill(entity)
@@ -154,8 +165,8 @@ class PlanningRepository @Inject constructor(
         return assignedId
     }
 
-    suspend fun markBillPaid(bill: PlannedBill, walletId: Long?): Long? {
-        if (bill.isPaid) return bill.paidTransactionId
+    suspend fun markBillPaid(bill: PlannedBill, walletId: Long?): MarkBillPaidResult {
+        if (bill.isPaid) return MarkBillPaidResult(transactionId = bill.paidTransactionId)
         walletRepository.ensureSeeded()
         val resolvedWalletId = walletId ?: walletDao.observeActiveWallets().first().firstOrNull()?.id
         val now = System.currentTimeMillis()
@@ -181,15 +192,52 @@ class PlanningRepository @Inject constructor(
                 dueEpochDay = bill.dueEpochDay,
                 isPaid = true,
                 paidTransactionId = txId,
+                recurrence = bill.recurrence.wireKey,
+                reminderDaysBefore = bill.reminderDaysBefore,
             ),
         )
-        syncOutboxHelper.recordBulkUpserts(
-            listOf(
-                PendingSyncEntity(SyncEntityType.TRANSACTION, txId, SyncAction.UPSERT, now),
-                PendingSyncEntity(SyncEntityType.BILL, bill.id, SyncAction.UPSERT, now + 1L),
-            ),
+
+        val outboxOps = mutableListOf(
+            PendingSyncEntity(SyncEntityType.TRANSACTION, txId, SyncAction.UPSERT, now),
+            PendingSyncEntity(SyncEntityType.BILL, bill.id, SyncAction.UPSERT, now + 1L),
         )
-        return txId
+
+        var nextRecurringId: Long? = null
+        val nextDueEpochDay = BillRecurrenceCalculator.nextDueEpochDay(
+            currentDueEpochDay = bill.dueEpochDay,
+            recurrence = bill.recurrence,
+        )
+        if (nextDueEpochDay != null) {
+            val trimmedTitle = bill.title.trim()
+            val alreadyExists = planningDao.getAllBillsSnapshot().any { existing ->
+                existing.dueEpochDay == nextDueEpochDay &&
+                    existing.categoryId == bill.category.id &&
+                    existing.title.trim().equals(trimmedTitle, ignoreCase = true)
+            }
+            if (!alreadyExists) {
+                val createdId = SyncIdGenerator.nextId(nowMillis = now + 2L)
+                planningDao.insertBill(
+                    PlannedBillEntity(
+                        id = createdId,
+                        title = trimmedTitle,
+                        amount = bill.amount,
+                        categoryId = bill.category.id,
+                        dueEpochDay = nextDueEpochDay,
+                        isPaid = false,
+                        paidTransactionId = null,
+                        recurrence = bill.recurrence.wireKey,
+                        reminderDaysBefore = bill.reminderDaysBefore,
+                    ),
+                )
+                outboxOps.add(
+                    PendingSyncEntity(SyncEntityType.BILL, createdId, SyncAction.UPSERT, now + 2L),
+                )
+                nextRecurringId = createdId
+            }
+        }
+
+        syncOutboxHelper.recordBulkUpserts(outboxOps)
+        return MarkBillPaidResult(transactionId = txId, nextRecurringBillId = nextRecurringId)
     }
 
     suspend fun markBillUnpaid(bill: PlannedBill) {
@@ -202,6 +250,8 @@ class PlanningRepository @Inject constructor(
                 dueEpochDay = bill.dueEpochDay,
                 isPaid = false,
                 paidTransactionId = null,
+                recurrence = bill.recurrence.wireKey,
+                reminderDaysBefore = bill.reminderDaysBefore,
             ),
         )
         syncOutboxHelper.recordUpsert(SyncEntityType.BILL, bill.id)
