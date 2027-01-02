@@ -6,6 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.valry.app.domain.model.BillRecurrence
 import com.valry.app.domain.model.PlannedBill
 
 @Entity(
@@ -32,6 +33,8 @@ data class PlannedBillEntity(
     val dueEpochDay: Long,
     val isPaid: Boolean = false,
     val paidTransactionId: Long? = null,
+    val recurrence: String = BillRecurrence.ONCE.wireKey,
+    val reminderDaysBefore: Int = -1,
 )
 
 data class PlannedBillWithCategory(
@@ -51,5 +54,7 @@ data class PlannedBillWithCategory(
         dueEpochDay = bill.dueEpochDay,
         isPaid = bill.isPaid,
         paidTransactionId = bill.paidTransactionId,
+        recurrence = BillRecurrence.fromWireKey(bill.recurrence),
+        reminderDaysBefore = bill.reminderDaysBefore,
     )
 }

@@ -32,6 +32,19 @@ data class BudgetOverview(
     val categoryBudgets: List<CategoryBudget> = emptyList(),
 )
 
+enum class BillRecurrence(val wireKey: String) {
+    ONCE("ONCE"),
+    WEEKLY("WEEKLY"),
+    MONTHLY("MONTHLY"),
+    YEARLY("YEARLY"),
+    ;
+
+    companion object {
+        fun fromWireKey(raw: String?): BillRecurrence =
+            entries.firstOrNull { it.wireKey.equals(raw, ignoreCase = true) } ?: ONCE
+    }
+}
+
 @Immutable
 data class PlannedBill(
     val id: Long = 0L,
@@ -41,6 +54,8 @@ data class PlannedBill(
     val dueEpochDay: Long,
     val isPaid: Boolean,
     val paidTransactionId: Long? = null,
+    val recurrence: BillRecurrence = BillRecurrence.ONCE,
+    val reminderDaysBefore: Int = -1,
 )
 
 @Immutable

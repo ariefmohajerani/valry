@@ -31,7 +31,7 @@ import com.valry.app.data.local.entity.WalletEntity
         PendingSyncEntity::class,
         DetectedDraftEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -186,6 +186,13 @@ object ValryMigrations {
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_detected_transaction_drafts_status` ON `detected_transaction_drafts` (`status`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_detected_transaction_drafts_detectedAtMillis` ON `detected_transaction_drafts` (`detectedAtMillis`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_detected_transaction_drafts_fingerprint` ON `detected_transaction_drafts` (`fingerprint`)")
+        }
+    }
+
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `planned_bills` ADD COLUMN `recurrence` TEXT NOT NULL DEFAULT 'ONCE'")
+            db.execSQL("ALTER TABLE `planned_bills` ADD COLUMN `reminderDaysBefore` INTEGER NOT NULL DEFAULT -1")
         }
     }
 }

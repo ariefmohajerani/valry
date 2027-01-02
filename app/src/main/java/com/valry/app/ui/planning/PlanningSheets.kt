@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +26,8 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +58,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.valry.app.core.designsystem.component.CompactFieldSelectorCard
@@ -69,6 +75,7 @@ import com.valry.app.core.i18n.localizedName
 import com.valry.app.core.i18n.tr
 import com.valry.app.core.util.CurrencyFormatter
 import com.valry.app.core.util.DateRangeHelper
+import com.valry.app.domain.model.BillRecurrence
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlannedBill
 import com.valry.app.domain.model.SavingGoal
@@ -194,7 +201,14 @@ fun BillEditorSheet(
     selectedCategoryId: Long?,
     glassIntensity: Float = 0.72f,
     onOpenCategoryPicker: (Rect?) -> Unit = {},
-    onSave: (title: String, amount: Long, categoryId: Long, dueEpochDay: Long) -> Unit,
+    onSave: (
+        title: String,
+        amount: Long,
+        categoryId: Long,
+        dueEpochDay: Long,
+        recurrence: BillRecurrence,
+        reminderDaysBefore: Int,
+    ) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     val isDark = ValryThemeTokens.colors.isDark
@@ -203,6 +217,12 @@ fun BillEditorSheet(
     var amount by remember(editingBill) { mutableLongStateOf(editingBill?.amount ?: 0L) }
     var dueEpochDay by remember(editingBill) {
         mutableLongStateOf(editingBill?.dueEpochDay ?: LocalDate.now().toEpochDay())
+    }
+    var recurrence by remember(editingBill) {
+        mutableStateOf(editingBill?.recurrence ?: BillRecurrence.ONCE)
+    }
+    var reminderDaysBefore by remember(editingBill) {
+        mutableIntStateOf(editingBill?.reminderDaysBefore ?: -1)
     }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTitleError by remember { mutableStateOf(false) }
@@ -329,6 +349,148 @@ fun BillEditorSheet(
                 imeAction = ImeAction.Done,
                 showQuickIncrements = true,
             )
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Repeat,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = tr("Siklus Tagihan", "Repeat"),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+
+                    val cycles = listOf(
+                        BillRecurrence.ONCE to tr("Sekali", "Once"),
+                        BillRecurrence.WEEKLY to tr("Mingguan", "Weekly"),
+                        BillRecurrence.MONTHLY to tr("Bulanan", "Monthly"),
+                        BillRecurrence.YEARLY to tr("Tahunan", "Yearly"),
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(cycles, key = { it.first.wireKey }) { (cycle, label) ->
+                            val isSelected = recurrence == cycle
+                            Surface(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .tactilePress(withHaptic = true) { recurrence = cycle }
+                                    .semantics {
+                                        role = Role.RadioButton
+                                        selected = isSelected
+                                    },
+                                shape = RoundedCornerShape(if (isSelected) 20.dp else 14.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsActive,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = tr("Pengingat Jatuh Tempo", "Due Reminder"),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+
+                    val reminders = listOf(
+                        -1 to tr("Mati", "Off"),
+                        0 to tr("Hari-H", "Due day"),
+                        1 to tr("H-1", "1d before"),
+                        3 to tr("H-3", "3d before"),
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(reminders, key = { it.first }) { (days, label) ->
+                            val isSelected = reminderDaysBefore == days
+                            Surface(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .tactilePress(withHaptic = true) { reminderDaysBefore = days }
+                                    .semantics {
+                                        role = Role.RadioButton
+                                        selected = isSelected
+                                    },
+                                shape = RoundedCornerShape(if (isSelected) 20.dp else 14.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (reminderDaysBefore >= 0) {
+                        Text(
+                            text = tr(
+                                "Notifikasi jam 09:00 sesuai zona waktu perangkat",
+                                "Notifies at 09:00 device local time",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
 
         LiquidGlassSheetSaveButton(
@@ -345,7 +507,7 @@ fun BillEditorSheet(
                 if (title.isBlank()) {
                     showTitleError = true
                 } else if (catId != null && amount > 0L) {
-                    onSave(title, amount, catId, dueEpochDay)
+                    onSave(title, amount, catId, dueEpochDay, recurrence, reminderDaysBefore)
                 }
             },
             modifier = Modifier

@@ -283,6 +283,11 @@ class TransactionSheetViewModel @Inject constructor(
         )
     }
 
+    fun applyPrefill(amount: Long, note: String) {
+        updateAmount(amount)
+        updateNote(note)
+    }
+
     fun onDigitTap(digit: Int) {
         draft.value = draft.value.copy(
             amount = KeypadInputReducer.appendDigit(draft.value.amount, digit),
