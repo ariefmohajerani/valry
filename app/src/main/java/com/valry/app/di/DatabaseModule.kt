@@ -39,6 +39,7 @@ object DatabaseModule {
                 ValryMigrations.MIGRATION_1_2,
                 ValryMigrations.MIGRATION_2_3,
                 ValryMigrations.MIGRATION_3_4,
+                ValryMigrations.MIGRATION_4_5,
             )
             .build()
     }

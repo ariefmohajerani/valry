@@ -28,6 +28,7 @@ import com.valry.app.core.designsystem.theme.ValryThemeMode
 import com.valry.app.core.designsystem.theme.rememberValryPreferencesController
 import com.valry.app.core.i18n.pick
 import com.valry.app.core.notifcapture.DraftNotificationNotifier
+import com.valry.app.core.reminder.BillReminderScheduler
 import com.valry.app.core.reminder.DailyReminderScheduler
 import com.valry.app.core.security.AppLockBiometricHelper
 import com.valry.app.core.util.AdaptiveRefreshRateManager
@@ -103,6 +104,9 @@ class MainActivity : FragmentActivity() {
                         minute = prefs.dailyReminderMinute,
                     )
                 }
+            }
+            LaunchedEffect(Unit) {
+                BillReminderScheduler.syncScheduleAsync(this@MainActivity)
             }
             ValryTheme(
                 themeMode = prefs.themeMode,

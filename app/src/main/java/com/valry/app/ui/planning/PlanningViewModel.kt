@@ -1,13 +1,16 @@
 package com.valry.app.ui.planning
 
+import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valry.app.core.designsystem.component.formatInsufficientBalanceMessage
+import com.valry.app.core.reminder.BillReminderScheduler
 import com.valry.app.core.util.DateRangeHelper
 import com.valry.app.data.repository.CategoryRepository
 import com.valry.app.data.repository.PlanningRepository
 import com.valry.app.data.repository.WalletRepository
+import com.valry.app.domain.model.BillRecurrence
 import com.valry.app.domain.model.BudgetOverview
 import com.valry.app.domain.model.Category
 import com.valry.app.domain.model.PlannedBill
@@ -20,6 +23,7 @@ import com.valry.app.domain.wallet.TransferCategoryResolver
 import com.valry.app.domain.wallet.WalletBalanceCheck
 import com.valry.app.domain.wallet.WalletBalanceValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -55,6 +59,7 @@ data class PlanningUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PlanningViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val planningRepository: PlanningRepository,
     private val categoryRepository: CategoryRepository,
     private val walletRepository: WalletRepository,
@@ -158,6 +163,8 @@ class PlanningViewModel @Inject constructor(
         amount: Long,
         categoryId: Long,
         dueEpochDay: Long,
+        recurrence: BillRecurrence = BillRecurrence.ONCE,
+        reminderDaysBefore: Int = -1,
         onSaved: () -> Unit,
     ) {
         if (title.isBlank() || amount <= 0L) return
@@ -170,7 +177,10 @@ class PlanningViewModel @Inject constructor(
                 dueEpochDay = dueEpochDay,
                 isPaid = editingBill?.isPaid ?: false,
                 paidTransactionId = editingBill?.paidTransactionId,
+                recurrence = recurrence,
+                reminderDaysBefore = reminderDaysBefore,
             )
+            BillReminderScheduler.syncScheduleAsync(appContext)
             onSaved()
         }
     }
@@ -184,6 +194,7 @@ class PlanningViewModel @Inject constructor(
         viewModelScope.launch {
             if (bill.isPaid) {
                 planningRepository.markBillUnpaid(bill)
+                BillReminderScheduler.syncScheduleAsync(appContext)
                 onMessage(
                     if (isEnglish) "Bill \"${bill.title}\" marked as unpaid"
                     else "Status tagihan \"${bill.title}\" diubah ke belum bayar",
@@ -203,10 +214,19 @@ class PlanningViewModel @Inject constructor(
                     onMessage(formatInsufficientBalanceMessage(balanceCheck, isEnglish = isEnglish))
                     return@launch
                 }
-                planningRepository.markBillPaid(bill, resolvedWalletId)
+                val result = planningRepository.markBillPaid(bill, resolvedWalletId)
+                BillReminderScheduler.syncScheduleAsync(appContext)
                 onMessage(
-                    if (isEnglish) "Bill \"${bill.title}\" marked as paid and logged"
-                    else "Tagihan \"${bill.title}\" ditandai lunas dan dicatat ke transaksi",
+                    when {
+                        result.nextRecurringBillId != null && isEnglish ->
+                            "Bill \"${bill.title}\" marked paid and next cycle scheduled"
+                        result.nextRecurringBillId != null ->
+                            "Tagihan \"${bill.title}\" lunas dan jadwal periode berikutnya dibuat"
+                        isEnglish ->
+                            "Bill \"${bill.title}\" marked as paid and logged"
+                        else ->
+                            "Tagihan \"${bill.title}\" ditandai lunas dan dicatat ke transaksi"
+                    },
                 )
             }
         }
@@ -215,6 +235,7 @@ class PlanningViewModel @Inject constructor(
     fun deleteBill(billId: Long) {
         viewModelScope.launch {
             planningRepository.deleteBill(billId)
+            BillReminderScheduler.syncScheduleAsync(appContext)
         }
     }
 
